@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Nexus Hybrid | Kaggle Security Analysis</title>
+<style>
+:root{color-scheme:dark;font-family:Inter,Segoe UI,Arial,sans-serif;background:#070d1d;color:#e9f0ff}*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 10% 10%,#172d58 0,transparent 42%),radial-gradient(ellipse at 90% 0%,#2a1747 0,transparent 38%),#070d1d;min-height:100vh}main{max-width:1140px;margin:auto;padding:35px 22px 70px}a{color:#a9c9ff}.back{display:inline-block;margin-bottom:25px;text-decoration:none}.eyebrow{color:#9fbaff;letter-spacing:.15em;font-size:12px;font-weight:700;text-transform:uppercase}h1{font-size:clamp(28px,4vw,45px);margin:9px 0 8px}h2{font-size:20px;margin:0 0 18px}.sub{color:#b4c4e2;line-height:1.6;max-width:850px}.pill{display:inline-block;border:1px solid #6276ad;border-radius:999px;padding:6px 12px;color:#c8d8fb;font-size:12px;margin:12px 0 24px}.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}.card{background:#111d36d9;border:1px solid #354566;border-radius:16px;padding:20px;box-shadow:0 10px 30px #02071355}.number{font-size:30px;font-weight:800;margin:10px 0 4px}.small{font-size:13px;color:#b1c1df}.section{margin-top:20px}.two{display:grid;grid-template-columns:1fr 1fr;gap:20px}.tablewrap{overflow:auto}table{border-collapse:collapse;width:100%;font-size:14px}th,td{padding:13px 10px;border-bottom:1px solid #2d3b59;text-align:right}th:first-child,td:first-child{text-align:left}th{color:#c7d6f1}td strong{color:#88e8db}.barrow{display:grid;grid-template-columns:120px 1fr 60px;gap:12px;align-items:center;margin:15px 0;font-size:13px}.track{height:16px;background:#2b3853;border-radius:12px;overflow:hidden}.fill{height:100%;border-radius:12px;background:linear-gradient(90deg,#6688ff,#67e5d4)}.muted{color:#b4c4e2;line-height:1.6}.danger{color:#ffb3bf}.good{color:#86e6d4}button{border:1px solid #6276ad;border-radius:9px;background:#243d69;color:white;padding:10px 15px;cursor:pointer;margin-right:7px}button[aria-pressed=true]{background:#386c88;border-color:#85e6d5}.metric{font-size:25px;font-weight:800}.foot{font-size:12px;color:#a8badb;margin-top:20px;line-height:1.6}@media(max-width:800px){.grid{grid-template-columns:repeat(2,1fr)}.two{grid-template-columns:1fr}}@media(max-width:480px){.grid{grid-template-columns:1fr}.barrow{grid-template-columns:105px 1fr 45px}}
+</style></head><body><main>
+<a class="back" href="/">← Return to Nexus Hybrid</a><div class="eyebrow">Nexus Hybrid · Cybersecurity Research</div><h1>Kaggle Intrusion Detection Analysis</h1><p class="sub">Comparison of two machine learning approaches for classifying benign and malicious network flows using the CIC-IDS2017-derived dataset.</p><span class="pill">OFFLINE HISTORICAL DATASET · NOT LIVE DETECTION</span>
+<div class="grid"><div class="card"><div class="small">Source traffic records</div><div class="number">2,313,810</div><div class="small">8 Parquet files</div></div><div class="card"><div class="small">Cleaned analysis sample</div><div class="number">70,000</div><div class="small">35,000 benign / 35,000 attack</div></div><div class="card"><div class="small">Training records</div><div class="number">52,500</div><div class="small">75% split</div></div><div class="card"><div class="small">Test records</div><div class="number">17,500</div><div class="small">25% split</div></div></div>
+<div class="card section"><h2>Model performance comparison</h2><div class="tablewrap"><table><thead><tr><th>Metric</th><th>Logistic Regression</th><th>Random Forest</th></tr></thead><tbody><tr><td>Accuracy</td><td>93.3%</td><td><strong>99.5%</strong></td></tr><tr><td>Precision</td><td>92.2%</td><td><strong>99.8%</strong></td></tr><tr><td>Recall</td><td>94.5%</td><td><strong>99.1%</strong></td></tr><tr><td>F1-score</td><td>93.3%</td><td><strong>99.5%</strong></td></tr><tr><td>False positives</td><td>702</td><td><strong>20</strong></td></tr><tr><td>False negatives</td><td>478</td><td><strong>75</strong></td></tr></tbody></table></div></div>
+<div class="two section"><div class="card"><h2>Accuracy by model</h2><div class="barrow"><span>Logistic Reg.</span><div class="track"><div class="fill" style="width:93.3%"></div></div><b>93.3%</b></div><div class="barrow"><span>Random Forest</span><div class="track"><div class="fill" style="width:99.5%"></div></div><b>99.5%</b></div><p class="small">Higher is better on this held-out test sample.</p></div><div class="card"><h2>Classification errors</h2><div class="barrow"><span>LR false positives</span><div class="track"><div class="fill" style="width:100%"></div></div><b>702</b></div><div class="barrow"><span>RF false positives</span><div class="track"><div class="fill" style="width:2.85%"></div></div><b>20</b></div><div class="barrow"><span>LR false negatives</span><div class="track"><div class="fill" style="width:68.1%"></div></div><b>478</b></div><div class="barrow"><span>RF false negatives</span><div class="track"><div class="fill" style="width:10.7%"></div></div><b>75</b></div><p class="small">Bars scaled to maximum count (702). Lower is better.</p></div></div>
+<div class="card section"><h2>Presentation mode: compare individual models</h2><button id="lr" aria-pressed="false">Logistic Regression</button><button id="rf" aria-pressed="true">Random Forest</button><div style="margin-top:22px"><div class="eyebrow" id="modelName">Random Forest</div><div class="metric" id="modelAccuracy">99.5% accuracy</div><p class="muted" id="modelText">On the balanced test sample, Random Forest had 20 false positives and 75 false negatives. It performed better than Logistic Regression across the reported metrics.</p></div></div>
+
+<section class="card section" id="live-demo" aria-label="Interactive model demonstration">
+  <h2>Test Network Traffic — Real Model Demonstration</h2>
+  <p class="muted">Choose a genuine held-out CIC-IDS2017 record and run both saved Python models against it. Predictions are calculated when you click the button, not simulated or hardcoded. This uses historical test data, not live network traffic.</p>
+  <div style="display:flex;gap:12px;flex-wrap:wrap;align-items:center;margin:16px 0">
+    <label for="samplePick">Test record</label>
+    <select id="samplePick" style="background:#172844;color:#e9f0ff;border:1px solid #6276ad;border-radius:9px;padding:10px;min-width:200px" disabled><option>Connecting to Python...</option></select>
+    <button id="runDetection" disabled>Run Detection</button>
+    <button id="refreshSamples">Reconnect</button>
+  </div>
+  <p class="small" id="demoStatus" role="status">Waiting for the local Python model server at 127.0.0.1:8765...</p>
+  <div id="demoResults" hidden>
+    <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(180px,1fr));margin-top:18px">
+      <div class="card"><div class="small">Actual test label</div><div class="number" id="actualLabel">—</div></div>
+      <div class="card"><div class="small">Logistic Regression</div><div class="number" id="lrLabel">—</div><div class="small" id="lrDetail"></div></div>
+      <div class="card"><div class="small">Random Forest</div><div class="number" id="rfLabel">—</div><div class="small" id="rfDetail"></div></div>
+    </div>
+    <p class="muted" id="demoInterpretation"></p>
+    <details><summary style="cursor:pointer;color:#a9c9ff">View original network-flow features used in this test</summary><pre id="demoFeatures" style="white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px;color:#b4c4e2"></pre></details>
+  </div>
+</section>
+<div class="two section"><div class="card"><h2>Security implications</h2><p class="muted"><span class="danger">False positives</span> flag normal activity as malicious, increasing analyst workload and potentially interrupting legitimate traffic.</p><p class="muted"><span class="danger">False negatives</span> miss actual malicious traffic, potentially allowing attacks to go undetected.</p></div><div class="card"><h2>Limitations</h2><p class="muted">The dataset is historical. Class-aware sampling balances attacks and benign flows but does not reflect typical production traffic. Related network flows in random train/test splits can inflate results. Rare attack categories cannot be reliably evaluated individually.</p></div></div>
+<div class="card section"><h2>Methodology and provenance</h2><p class="muted">Eight Parquet files → data inspection and cleaning → duplicate removal and invalid-value handling → balanced binary sample → 75/25 train/test split → Logistic Regression and Random Forest → evaluation of precision, recall, F1-score, accuracy, and error counts.</p><p class="muted">Results are taken from the local Python analysis run on October 15, 2026. These are saved experiment outcomes, not a live model connection. Add the exact Kaggle dataset URL to the project's report and references.</p></div>
+<p class="foot">Nexus Hybrid · Research demonstration. This page does not access or change the MySQL database, security monitoring services, or live network telemetry.</p>
+</main><script>const data={lr:{name:'Logistic Regression',accuracy:'93.3% accuracy',text:'On the balanced test sample, Logistic Regression produced 702 false positives and 478 false negatives. It provides a useful simpler baseline, but it generated more classification errors than Random Forest.'},rf:{name:'Random Forest',accuracy:'99.5% accuracy',text:'On the balanced test sample, Random Forest had 20 false positives and 75 false negatives. It performed better than Logistic Regression across the reported metrics.'}};function select(k){const d=data[k];document.getElementById('modelName').textContent=d.name;document.getElementById('modelAccuracy').textContent=d.accuracy;document.getElementById('modelText').textContent=d.text;for(const key of ['lr','rf'])document.getElementById(key).setAttribute('aria-pressed',String(key===k));}document.getElementById('lr').addEventListener('click',()=>select('lr'));document.getElementById('rf').addEventListener('click',()=>select('rf'));</script>
+<script>
+(function(){
+  const api='http://127.0.0.1:8765';
+  const pick=document.getElementById('samplePick');
+  const run=document.getElementById('runDetection');
+  const status=document.getElementById('demoStatus');
+  const results=document.getElementById('demoResults');
+  const el=id=>document.getElementById(id);
+  async function connect(){
+    run.disabled=true;pick.disabled=true;status.textContent='Connecting to the local Python model server...';
+    try{
+      const response=await fetch(api+'/api/samples',{cache:'no-store'});
+      if(!response.ok)throw Error('Server returned '+response.status);
+      const data=await response.json();
+      pick.replaceChildren();
+      for(const sample of data.samples){
+        const option=document.createElement('option');option.value=String(sample.id);
+        option.textContent='Record #'+sample.id+' — '+sample.actual;
+        pick.appendChild(option);
+      }
+      pick.disabled=false;run.disabled=false;
+      status.textContent='Connected: '+data.count+' genuine held-out records available. Select one and click Run Detection.';
+    }catch(err){
+      status.textContent='Python model server not connected. Run python .\\kaggle-analysis\\demo_server.py in another terminal, then click Reconnect. ('+err.message+')';
+    }
+  }
+  run.addEventListener('click',async()=>{
+    run.disabled=true;results.hidden=true;status.textContent='Running both trained models on record #'+pick.value+'...';
+    try{
+      const response=await fetch(api+'/api/predict?id='+encodeURIComponent(pick.value),{cache:'no-store'});
+      const data=await response.json();if(!response.ok)throw Error(data.error||'Prediction failed');
+      el('actualLabel').textContent=data.actual;
+      const lr=data.predictions.find(p=>p.model==='Logistic Regression');
+      const rf=data.predictions.find(p=>p.model==='Random Forest');
+      el('lrLabel').textContent=lr.prediction;el('rfLabel').textContent=rf.prediction;
+      const detail=p=>p.outcome+' · Attack probability: '+(p.attack_probability*100).toFixed(1)+'%';
+      el('lrDetail').textContent=detail(lr);el('rfDetail').textContent=detail(rf);
+      el('demoInterpretation').textContent='Logistic Regression: '+lr.outcome+'. Random Forest: '+rf.outcome+'. Predictions were computed by the saved fitted pipelines for this test record.';
+      el('demoFeatures').textContent=JSON.stringify(data.features,null,2);
+      results.hidden=false;status.textContent='Completed real model inference for held-out record #'+data.id+'.';
+    }catch(err){status.textContent='Prediction failed: '+err.message;}
+    finally{run.disabled=false;}
+  });
+  el('refreshSamples').addEventListener('click',connect);
+  connect();
+})();
+</script>
+</body></html>

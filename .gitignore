@@ -1,0 +1,20 @@
+node_modules/
+dist/
+.env
+.env.*
+!.env.example
+*.log
+
+# Kaggle dataset and generated artifacts
+kaggle-analysis/data/
+kaggle-analysis/demo_artifacts/
+kaggle-analysis/results/
+
+# Local backups
+*.backup
+*.before-demo
+*.kaggle-backup
+
+# Python cache
+__pycache__/
+*.pyc

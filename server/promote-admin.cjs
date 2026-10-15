@@ -1,0 +1,3 @@
+'use strict';
+const pool=require('./db.cjs');
+(async()=>{const email=process.argv[2]?.toLowerCase();if(!email||!/^\S+@\S+\.\S+$/.test(email)){console.error('Usage: node server/promote-admin.cjs your-registered-email@example.com');process.exitCode=1;return;}const [r]=await pool.execute("UPDATE nexus_hybrid_users SET role='SuperAdmin' WHERE email=? AND account_status='active'",[email]);console.log(r.affectedRows===1?'SuperAdmin role granted to existing account.':'Account not found; register and complete MFA first.');})().catch(e=>{console.error(e.message);process.exitCode=1}).finally(()=>pool.end());
