@@ -43,7 +43,11 @@ FIGURES = {"class_distribution": "fig_class_distribution.png",
            "correlation_heatmap": "fig_correlation_heatmap.png",
            "confusion_matrices": "fig_confusion_matrices.png",
            "metrics_comparison": "fig_metrics_comparison.png",
-           "roc_curves": "fig_roc_curves.png"}
+           "roc_curves": "fig_roc_curves.png",
+           "improvement_metrics": "fig_improvement_metrics.png",
+           "improvement_pr_curves": "fig_improvement_pr_curves.png",
+           "improvement_threshold": "fig_improvement_threshold.png",
+           "improvement_cost": "fig_improvement_cost.png"}
 
 
 def _num(v):
@@ -161,6 +165,13 @@ def results_json():
     return json.loads(p.read_text(encoding="utf-8"))
 
 
+def improvement_json():
+    p = bc.OUT_DIR / "improvement_results.json"
+    if not p.exists():
+        return None
+    return json.loads(p.read_text(encoding="utf-8"))
+
+
 def eda_json():
     """Exploration results written by eda_botnet.py (real data). None if not generated yet."""
     names = ["class_distribution.csv", "data_quality.csv", "top_features_benign_vs_bot.csv",
@@ -228,6 +239,9 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/eda":
             data = eda_json()
             return (200, data) if data else (404, {"error": "Exploration results not found. Run eda_botnet.py."})
+        if path == "/api/improvement":
+            data = improvement_json()
+            return (200, data) if data else (404, {"error": "improvement_results.json not found. Run improvement_experiment.py."})
         if path == "/api/results":
             data = results_json()
             return (200, data) if data else (404, {"error": "results.json not found. Run train_two_models.py."})

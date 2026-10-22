@@ -1,0 +1,83 @@
+
+========================================================================
+1. LOAD AND REPRODUCE THE BASELINE TRAINING SPLIT
+========================================================================
+Monday train pool 367,065 | SVM sample 20,000 | Monday held-out 91,766
+Held-out Monday indices identical to the earlier experiment: True
+
+========================================================================
+2. FRIDAY VALIDATION / TEST SPLIT (blocks of consecutive rows)
+========================================================================
+Bot flows sit between Friday rows 23,158 and 176,027 (of 176,038); block size used: 2,000
+Friday validation: 88,038 flows (87,319 benign, 719 bot = 0.82%)
+Friday test: 88,000 flows (87,282 benign, 718 bot = 0.82%)
+
+========================================================================
+3. PREPROCESSING (fitted on benign training data only, same as the baseline)
+========================================================================
+Features after removing training-constant ones: 67
+
+========================================================================
+4. FEATURE SELECTION
+========================================================================
+Unsupervised selection (training data only): 67 -> 37 features in 0.47 s
+  removed as quasi-constant (>= 99.9% one value): ['RST Flag Count', 'ECE Flag Count']
+  removed as redundant (|r| >= 0.95): 28 features
+Exploratory label-assisted selection (validation labels): top 20 features, 0.54 s
+
+========================================================================
+5. TRAIN, SCORE
+========================================================================
+  Isolation Forest  on 'all' (67 features): fit 3.6 s, predict 0.66 s on 88,000 test flows
+  One-Class SVM     on 'all' (67 features): fit 0.2 s, predict 1.04 s on 88,000 test flows
+  Isolation Forest  on 'unsup' (37 features): fit 3.3 s, predict 0.54 s on 88,000 test flows
+  One-Class SVM     on 'unsup' (37 features): fit 0.2 s, predict 0.98 s on 88,000 test flows
+  Isolation Forest  on 'label' (20 features): fit 3.3 s, predict 0.50 s on 88,000 test flows
+  One-Class SVM     on 'label' (20 features): fit 0.1 s, predict 0.87 s on 88,000 test flows
+Baseline reproduction check, Isolation Forest: 0 of 176,038 Friday predictions differ from the saved run
+Baseline reproduction check, One-Class SVM: 0 of 176,038 Friday predictions differ from the saved run
+
+========================================================================
+6. THRESHOLD OPTIMIZATION (validation part only)
+========================================================================
+  Isolation Forest  'all': threshold -0.0437, validation F1 0.0860
+  Isolation Forest  'unsup': threshold -0.0256, validation F1 0.1279
+  Isolation Forest  'label': threshold -0.0051, validation F1 0.2211
+  One-Class SVM     'all': threshold 0.9672, validation F1 0.0258
+  One-Class SVM     'unsup': threshold 0.5140, validation F1 0.0239
+  One-Class SVM     'label': threshold 0.6911, validation F1 0.0209
+
+========================================================================
+7. RESULTS ON THE FRIDAY TEST PART (measured)
+========================================================================
+
+Isolation Forest
+  baseline                    feats=67 P=0.0000 R=0.0000 F1=0.0000 PR-AUC=0.0308 ROC-AUC=0.8182 FP=858 FN=718 FPR=0.98% | Monday FPR=1.00%
+  feature_selection_only      feats=37 P=0.0069 R=0.0084 F1=0.0076 PR-AUC=0.0382 ROC-AUC=0.7884 FP=859 FN=712 FPR=0.98% | Monday FPR=0.95%
+  threshold_only              feats=67 P=0.0696 R=0.4164 F1=0.1192 PR-AUC=0.0308 ROC-AUC=0.8182 FP=3,999 FN=419 FPR=4.58% | Monday FPR=4.75%
+  improved                    feats=37 P=0.1084 R=0.4192 F1=0.1722 PR-AUC=0.0382 ROC-AUC=0.7884 FP=2,477 FN=417 FPR=2.84% | Monday FPR=3.21%
+  label_assisted_exploratory  feats=20 P=0.2392 R=0.3858 F1=0.2953 PR-AUC=0.1132 ROC-AUC=0.8439 FP=881 FN=441 FPR=1.01% | Monday FPR=1.09%
+
+One-Class SVM
+  baseline                    feats=67 P=0.0229 R=0.0390 F1=0.0289 PR-AUC=0.0082 ROC-AUC=0.4052 FP=1,195 FN=690 FPR=1.37% | Monday FPR=1.27%
+  feature_selection_only      feats=37 P=0.0213 R=0.0362 F1=0.0268 PR-AUC=0.0075 ROC-AUC=0.4002 FP=1,194 FN=692 FPR=1.37% | Monday FPR=1.25%
+  threshold_only              feats=67 P=0.0378 R=0.0251 F1=0.0302 PR-AUC=0.0082 ROC-AUC=0.4052 FP=458 FN=700 FPR=0.52% | Monday FPR=0.32%
+  improved                    feats=37 P=0.0309 R=0.0265 F1=0.0285 PR-AUC=0.0075 ROC-AUC=0.4002 FP=595 FN=699 FPR=0.68% | Monday FPR=0.51%
+  label_assisted_exploratory  feats=20 P=0.0354 R=0.0153 F1=0.0214 PR-AUC=0.0054 ROC-AUC=0.2007 FP=300 FN=707 FPR=0.34% | Monday FPR=0.29%
+
+========================================================================
+8. PAIRED BOOTSTRAP (Friday test part, 1000 resamples)
+========================================================================
+  Isolation Forest  feature_selection_only      dF1 +0.0075 [+0.0025, +0.0142]  dRecall +0.0083 [+0.0027, +0.0155]
+  Isolation Forest  threshold_only              dF1 +0.1194 [+0.1072, +0.1319]  dRecall +0.4175 [+0.3825, +0.4558]
+  Isolation Forest  improved                    dF1 +0.1726 [+0.1558, +0.1894]  dRecall +0.4203 [+0.3857, +0.4578]
+  Isolation Forest  label_assisted_exploratory  dF1 +0.2957 [+0.2688, +0.3231]  dRecall +0.3868 [+0.3512, +0.4227]
+  One-Class SVM     feature_selection_only      dF1 -0.0020 [-0.0051, +0.0003]  dRecall -0.0027 [-0.0070, +0.0000]
+  One-Class SVM     threshold_only              dF1 +0.0015 [-0.0075, +0.0100]  dRecall -0.0138 [-0.0239, -0.0057]
+  One-Class SVM     improved                    dF1 -0.0002 [-0.0078, +0.0072]  dRecall -0.0124 [-0.0220, -0.0054]
+  One-Class SVM     label_assisted_exploratory  dF1 -0.0074 [-0.0170, +0.0032]  dRecall -0.0237 [-0.0357, -0.0128]
+
+========================================================================
+9. SAVE RESULTS AND FIGURES
+========================================================================
+Saved improvement_results.json, improvement_table.csv and 4 figures to C:\Users\rmoor\Downloads\Nexus-Hybrid-Integrated-Build\Nexus-Hybrid-Project\botnet-research\outputs
