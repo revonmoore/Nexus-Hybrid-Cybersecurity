@@ -1,83 +1,228 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Nexus Hybrid | Kaggle Security Analysis</title>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Nexus Hybrid | Botnet Detection Research</title>
 <style>
-:root{color-scheme:dark;font-family:Inter,Segoe UI,Arial,sans-serif;background:#070d1d;color:#e9f0ff}*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 10% 10%,#172d58 0,transparent 42%),radial-gradient(ellipse at 90% 0%,#2a1747 0,transparent 38%),#070d1d;min-height:100vh}main{max-width:1140px;margin:auto;padding:35px 22px 70px}a{color:#a9c9ff}.back{display:inline-block;margin-bottom:25px;text-decoration:none}.eyebrow{color:#9fbaff;letter-spacing:.15em;font-size:12px;font-weight:700;text-transform:uppercase}h1{font-size:clamp(28px,4vw,45px);margin:9px 0 8px}h2{font-size:20px;margin:0 0 18px}.sub{color:#b4c4e2;line-height:1.6;max-width:850px}.pill{display:inline-block;border:1px solid #6276ad;border-radius:999px;padding:6px 12px;color:#c8d8fb;font-size:12px;margin:12px 0 24px}.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}.card{background:#111d36d9;border:1px solid #354566;border-radius:16px;padding:20px;box-shadow:0 10px 30px #02071355}.number{font-size:30px;font-weight:800;margin:10px 0 4px}.small{font-size:13px;color:#b1c1df}.section{margin-top:20px}.two{display:grid;grid-template-columns:1fr 1fr;gap:20px}.tablewrap{overflow:auto}table{border-collapse:collapse;width:100%;font-size:14px}th,td{padding:13px 10px;border-bottom:1px solid #2d3b59;text-align:right}th:first-child,td:first-child{text-align:left}th{color:#c7d6f1}td strong{color:#88e8db}.barrow{display:grid;grid-template-columns:120px 1fr 60px;gap:12px;align-items:center;margin:15px 0;font-size:13px}.track{height:16px;background:#2b3853;border-radius:12px;overflow:hidden}.fill{height:100%;border-radius:12px;background:linear-gradient(90deg,#6688ff,#67e5d4)}.muted{color:#b4c4e2;line-height:1.6}.danger{color:#ffb3bf}.good{color:#86e6d4}button{border:1px solid #6276ad;border-radius:9px;background:#243d69;color:white;padding:10px 15px;cursor:pointer;margin-right:7px}button[aria-pressed=true]{background:#386c88;border-color:#85e6d5}.metric{font-size:25px;font-weight:800}.foot{font-size:12px;color:#a8badb;margin-top:20px;line-height:1.6}@media(max-width:800px){.grid{grid-template-columns:repeat(2,1fr)}.two{grid-template-columns:1fr}}@media(max-width:480px){.grid{grid-template-columns:1fr}.barrow{grid-template-columns:105px 1fr 45px}}
+:root{color-scheme:dark;font-family:Inter,'Segoe UI',Arial,sans-serif;background:#070e1e;color:#eaf2ff;scroll-behavior:smooth}*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 5% 0,#173c5e 0,transparent 37%),radial-gradient(ellipse at 90% 3%,#29194e 0,transparent 32%),#070e1e}main{max-width:1200px;margin:auto;padding:30px 20px 75px}a{color:#81dafa}h1{font-size:clamp(29px,4vw,48px);line-height:1.13;max-width:1050px;margin:10px 0 15px}h2{font-size:22px;margin:0 0 16px}h3{font-size:17px;margin:0 0 10px}p,li{line-height:1.65}.muted{color:#b4c7e3}.eyebrow{color:#69e6e7;font-size:12px;letter-spacing:.15em;font-weight:800;text-transform:uppercase}.back{display:inline-block;margin-bottom:23px;text-decoration:none}.nav{display:flex;gap:9px;flex-wrap:wrap;margin:25px 0}.nav a{border:1px solid #355c77;padding:10px 13px;border-radius:99px;background:#11263b;text-decoration:none;font-size:13px}.nav a:hover,.nav a:focus-visible{border-color:#70e4e6;background:#1c3a4e}.card{background:#101e35e8;border:1px solid #34516c;border-radius:16px;padding:22px;box-shadow:0 12px 30px #02071344}.section{margin-top:18px;scroll-margin-top:18px}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}.three{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:15px}.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:13px}.stat{background:#132942;border:1px solid #34566c;border-radius:12px;padding:16px}.stat strong{font-size:25px;display:block;margin:8px 0}.accent{color:#78e6e5}.tag{display:inline-block;background:#173a4b;color:#9ff4ef;border:1px solid #327c89;padding:5px 10px;border-radius:20px;font-size:12px;margin:4px 5px 4px 0}.note{border-left:3px solid #5be1d8;padding:12px 15px;background:#102d40;border-radius:0 9px 9px 0;color:#d7eafa}.control{background:#0d1b31;border:1px solid #4c7189;color:#eaf2ff;border-radius:9px;padding:11px 13px;font:inherit;max-width:100%}button{background:#153b55;border:1px solid #67d6d9;color:#d8ffff;padding:11px 16px;border-radius:9px;cursor:pointer;font-weight:650;font:inherit;font-weight:650}button:hover:not(:disabled){background:#205575}button:disabled{opacity:.5;cursor:not-allowed}button.primary{background:#26788c;border-color:#a0ffff;color:#fff}.controls{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:16px 0}.label{display:block;color:#b9cde3;font-size:13px;margin:0 0 8px}.barline{margin:13px 0}.barlabel{display:flex;justify-content:space-between;gap:10px;margin-bottom:7px;font-size:14px}.track{height:12px;background:#223550;border-radius:8px;overflow:hidden}.fill{height:100%;background:linear-gradient(90deg,#5d7ffa,#69e4d4);border-radius:8px;width:0;transition:width .35s}.fill.alt{background:linear-gradient(90deg,#d58aff,#6b9afc)}.result{background:#132942;border:1px solid #395d78;border-radius:13px;padding:17px;min-height:130px}.result .value{font-size:24px;font-weight:800;margin:12px 0}.good{color:#74e2b3}.warn{color:#ffbe81}.bad{color:#ff8f8f}.tablewrap{overflow:auto;margin:12px 0}table{width:100%;border-collapse:collapse;font-size:14px}th,td{text-align:left;padding:10px 12px;border-bottom:1px solid #30475e;vertical-align:top}th{color:#8ce6e9;font-weight:700}td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}details{margin-top:14px;border:1px solid #3a536f;border-radius:10px;padding:12px 15px}summary{cursor:pointer;color:#9eddeb}pre{white-space:pre-wrap;word-break:break-word;color:#c5f1e9;margin:10px 0 0}code{color:#c5f1e9}figure{margin:16px 0 0}figure img{max-width:100%;height:auto;border-radius:10px;border:1px solid #34516c;background:#fff;display:block}figcaption{font-size:13px;color:#9caeca;margin-top:7px}.figs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}.badge{display:inline-block;padding:3px 10px;border-radius:99px;font-size:13px;font-weight:700;border:1px solid}.badge.good{background:#12372c;border-color:#2f8f6b}.badge.bad{background:#3b1d24;border-color:#9a4553}.foot{font-size:12px;color:#9caeca;margin-top:25px}ol.steps li{margin:6px 0}a:focus-visible,button:focus-visible,select:focus-visible{outline:2px solid #8ff9f4;outline-offset:3px}@media(max-width:800px){.grid,.three,.figs{grid-template-columns:1fr}.stats{grid-template-columns:repeat(2,1fr)}main{padding:20px 13px 60px}}@media(max-width:440px){.stats{grid-template-columns:1fr}}
 </style></head><body><main>
-<a class="back" href="/">← Return to Nexus Hybrid</a><div class="eyebrow">Nexus Hybrid · Cybersecurity Research</div><h1>Kaggle Intrusion Detection Analysis</h1><p class="sub">Comparison of two machine learning approaches for classifying benign and malicious network flows using the CIC-IDS2017-derived dataset.</p><span class="pill">OFFLINE HISTORICAL DATASET · NOT LIVE DETECTION</span>
-<div class="grid"><div class="card"><div class="small">Source traffic records</div><div class="number">2,313,810</div><div class="small">8 Parquet files</div></div><div class="card"><div class="small">Cleaned analysis sample</div><div class="number">70,000</div><div class="small">35,000 benign / 35,000 attack</div></div><div class="card"><div class="small">Training records</div><div class="number">52,500</div><div class="small">75% split</div></div><div class="card"><div class="small">Test records</div><div class="number">17,500</div><div class="small">25% split</div></div></div>
-<div class="card section"><h2>Model performance comparison</h2><div class="tablewrap"><table><thead><tr><th>Metric</th><th>Logistic Regression</th><th>Random Forest</th></tr></thead><tbody><tr><td>Accuracy</td><td>93.3%</td><td><strong>99.5%</strong></td></tr><tr><td>Precision</td><td>92.2%</td><td><strong>99.8%</strong></td></tr><tr><td>Recall</td><td>94.5%</td><td><strong>99.1%</strong></td></tr><tr><td>F1-score</td><td>93.3%</td><td><strong>99.5%</strong></td></tr><tr><td>False positives</td><td>702</td><td><strong>20</strong></td></tr><tr><td>False negatives</td><td>478</td><td><strong>75</strong></td></tr></tbody></table></div></div>
-<div class="two section"><div class="card"><h2>Accuracy by model</h2><div class="barrow"><span>Logistic Reg.</span><div class="track"><div class="fill" style="width:93.3%"></div></div><b>93.3%</b></div><div class="barrow"><span>Random Forest</span><div class="track"><div class="fill" style="width:99.5%"></div></div><b>99.5%</b></div><p class="small">Higher is better on this held-out test sample.</p></div><div class="card"><h2>Classification errors</h2><div class="barrow"><span>LR false positives</span><div class="track"><div class="fill" style="width:100%"></div></div><b>702</b></div><div class="barrow"><span>RF false positives</span><div class="track"><div class="fill" style="width:2.85%"></div></div><b>20</b></div><div class="barrow"><span>LR false negatives</span><div class="track"><div class="fill" style="width:68.1%"></div></div><b>478</b></div><div class="barrow"><span>RF false negatives</span><div class="track"><div class="fill" style="width:10.7%"></div></div><b>75</b></div><p class="small">Bars scaled to maximum count (702). Lower is better.</p></div></div>
-<div class="card section"><h2>Presentation mode: compare individual models</h2><button id="lr" aria-pressed="false">Logistic Regression</button><button id="rf" aria-pressed="true">Random Forest</button><div style="margin-top:22px"><div class="eyebrow" id="modelName">Random Forest</div><div class="metric" id="modelAccuracy">99.5% accuracy</div><p class="muted" id="modelText">On the balanced test sample, Random Forest had 20 false positives and 75 false negatives. It performed better than Logistic Regression across the reported metrics.</p></div></div>
+<a class="back" href="/">← Back to Nexus Hybrid</a>
+<div class="eyebrow">Nexus Hybrid · Kaggle Research · Cybersecurity</div>
+<h1>Botnet Detection Using Machine Learning: A Comparative Study of Isolation Forest and One-Class SVM</h1>
+<p class="muted" style="max-width:900px;font-size:17px">Can two machine learning approaches recognize unusual network behavior using patterns learned from normal traffic? This project investigates that question with historical CIC-IDS2017 network-flow data and a working Python demonstration.</p>
+<div><span class="tag">Anomaly detection</span><span class="tag">Two trained Python models</span><span class="tag">CIC-IDS2017</span><span class="tag">Research + interactive experiment</span></div>
+<nav class="nav" aria-label="Research sections"><a href="#research">Introduction</a><a href="#dataset">Dataset</a><a href="#eda">Data exploration</a><a href="#prep">Preprocessing</a><a href="#method">Models</a><a href="#results">Results</a><a href="#live">Live demonstration</a><a href="#cases">Interpretation</a><a href="#limits">Limitations</a><a href="#conclusion">Conclusion</a><a href="#sources">References</a></nav>
 
-<section class="card section" id="live-demo" aria-label="Interactive model demonstration">
-  <h2>Test Network Traffic — Real Model Demonstration</h2>
-  <p class="muted">Choose a genuine held-out CIC-IDS2017 record and run both saved Python models against it. Predictions are calculated when you click the button, not simulated or hardcoded. This uses historical test data, not live network traffic.</p>
-  <div style="display:flex;gap:12px;flex-wrap:wrap;align-items:center;margin:16px 0">
-    <label for="samplePick">Test record</label>
-    <select id="samplePick" style="background:#172844;color:#e9f0ff;border:1px solid #6276ad;border-radius:9px;padding:10px;min-width:200px" disabled><option>Connecting to Python...</option></select>
-    <button id="runDetection" disabled>Run Detection</button>
-    <button id="refreshSamples">Reconnect</button>
-  </div>
-  <p class="small" id="demoStatus" role="status">Waiting for the local Python model server at 127.0.0.1:8765...</p>
-  <div id="demoResults" hidden>
-    <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(180px,1fr));margin-top:18px">
-      <div class="card"><div class="small">Actual test label</div><div class="number" id="actualLabel">—</div></div>
-      <div class="card"><div class="small">Logistic Regression</div><div class="number" id="lrLabel">—</div><div class="small" id="lrDetail"></div></div>
-      <div class="card"><div class="small">Random Forest</div><div class="number" id="rfLabel">—</div><div class="small" id="rfDetail"></div></div>
-    </div>
-    <p class="muted" id="demoInterpretation"></p>
-    <details><summary style="cursor:pointer;color:#a9c9ff">View original network-flow features used in this test</summary><pre id="demoFeatures" style="white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px;color:#b4c4e2"></pre></details>
-  </div>
+<section id="research" class="card section"><h2>Introduction: the botnet detection problem</h2>
+<p>Cybersecurity teams monitor large amounts of network traffic, and manually reviewing every connection is difficult. Traditional detection rules can identify known patterns, but unfamiliar or unusual activity may require additional investigation. Anomaly detection offers another way to prioritize records for review by learning what ordinary activity looks like.</p>
+<p>I chose botnet detection because bot-infected devices can communicate with command-and-control infrastructure, and network-flow analysis can help identify suspicious automated behavior. I wanted to work with real network data and understand how different machine learning methods might help a security analyst recognize suspicious behavior. Instead of only discussing the theory, I wanted to build something I could test and demonstrate using Python.</p>
+<div class="note"><strong>Research question:</strong> How effectively do Isolation Forest and One-Class SVM identify botnet traffic when both are trained only on benign network-flow records?</div>
+<p><strong>Hypothesis (written before the experiment):</strong> Both methods will detect at least some malicious traffic as anomalous, but their detection rates and false alarms will differ because they learn normal behavior differently. The outcome is reported in the conclusion.</p>
 </section>
-<div class="two section"><div class="card"><h2>Security implications</h2><p class="muted"><span class="danger">False positives</span> flag normal activity as malicious, increasing analyst workload and potentially interrupting legitimate traffic.</p><p class="muted"><span class="danger">False negatives</span> miss actual malicious traffic, potentially allowing attacks to go undetected.</p></div><div class="card"><h2>Limitations</h2><p class="muted">The dataset is historical. Class-aware sampling balances attacks and benign flows but does not reflect typical production traffic. Related network flows in random train/test splits can inflate results. Rare attack categories cannot be reliably evaluated individually.</p></div></div>
-<div class="card section"><h2>Methodology and provenance</h2><p class="muted">Eight Parquet files → data inspection and cleaning → duplicate removal and invalid-value handling → balanced binary sample → 75/25 train/test split → Logistic Regression and Random Forest → evaluation of precision, recall, F1-score, accuracy, and error counts.</p><p class="muted">Results are taken from the local Python analysis run on October 15, 2026. These are saved experiment outcomes, not a live model connection. Add the exact Kaggle dataset URL to the project's report and references.</p></div>
-<p class="foot">Nexus Hybrid · Research demonstration. This page does not access or change the MySQL database, security monitoring services, or live network telemetry.</p>
-</main><script>const data={lr:{name:'Logistic Regression',accuracy:'93.3% accuracy',text:'On the balanced test sample, Logistic Regression produced 702 false positives and 478 false negatives. It provides a useful simpler baseline, but it generated more classification errors than Random Forest.'},rf:{name:'Random Forest',accuracy:'99.5% accuracy',text:'On the balanced test sample, Random Forest had 20 false positives and 75 false negatives. It performed better than Logistic Regression across the reported metrics.'}};function select(k){const d=data[k];document.getElementById('modelName').textContent=d.name;document.getElementById('modelAccuracy').textContent=d.accuracy;document.getElementById('modelText').textContent=d.text;for(const key of ['lr','rf'])document.getElementById(key).setAttribute('aria-pressed',String(key===k));}document.getElementById('lr').addEventListener('click',()=>select('lr'));document.getElementById('rf').addEventListener('click',()=>select('rf'));</script>
+
+<section id="dataset" class="card section"><h2>Kaggle dataset: CIC-IDS2017</h2>
+<div class="grid"><div>
+<p>This study uses the <strong>CIC-IDS2017</strong> network-flow dataset created by the Canadian Institute for Cybersecurity, in the cleaned Parquet version published on Kaggle as <a href="https://www.kaggle.com/datasets/dhoogla/cicids2017" target="_blank" rel="noopener noreferrer">dhoogla/cicids2017 ↗</a>. Of its eight daily files, two are used: <strong>Benign-Monday</strong> (benign traffic only) and <strong>Botnet-Friday</strong> (benign traffic plus the labeled <code>Bot</code> flows).</p>
+<p>Each record is a <strong>network flow</strong>: a summary of one connection described by numerical measurements such as packet counts, packet lengths, and timing. These are flow records produced by CICFlowMeter, <strong>not raw packets</strong>, so this study did not analyze packet captures.</p>
+<p>The known labels are used only to <strong>evaluate</strong> the models. Both models learn from benign training records and never see a botnet flow while training.</p>
+<p><a href="https://www.unb.ca/cic/datasets/ids-2017.html" target="_blank" rel="noopener noreferrer">Official CIC-IDS2017 dataset ↗</a></p></div>
+<div class="stat"><h3>Records in the two files used</h3><div class="tablewrap"><table><thead><tr><th>File</th><th>Label</th><th class="num">Flows</th><th class="num">Share</th></tr></thead><tbody id="datasetCounts"><tr><td colspan="4" class="muted">Loading from the Python server…</td></tr></tbody></table></div><p class="muted" style="font-size:13px">Counts are read directly from the dataset files by the analysis script.</p></div></div>
+</section>
+
+<section id="eda" class="card section"><h2>Exploratory data analysis</h2>
+<p class="muted">Lab 1 — Botnet Traffic Analysis. Every number and chart in this section is generated by <code>eda_botnet.py</code> from the real dataset files.</p>
+<div id="edaStatus"></div>
+<div id="edaBody" hidden>
+<h3>Data quality</h3><div class="tablewrap"><table><thead><tr><th>File</th><th class="num">Rows</th><th class="num">Missing values</th><th class="num">Infinite values</th><th class="num">Duplicate rows</th><th class="num">Constant features</th></tr></thead><tbody id="qualityBody"></tbody></table></div>
+<p id="qualityNote" class="muted"></p>
+<h3>Benign versus botnet flows: the features that differ most</h3>
+<p class="muted">Computed on the Botnet-Friday file. “Separation” is a rank-based score from 0 (identical distributions) to 1 (perfectly separated). Medians are shown because flow features are heavily skewed.</p>
+<div class="tablewrap"><table><thead><tr><th>Feature</th><th class="num">Benign median</th><th class="num">Botnet median</th><th class="num">Separation</th></tr></thead><tbody id="featureBody"></tbody></table></div>
+<p id="edaReading" class="note"></p>
+<div class="figs"><figure><img id="figClass" alt="Bar charts of benign and botnet flow counts" loading="lazy"><figcaption>Class distribution in the two files (botnet chart uses a log scale).</figcaption></figure><figure><img id="figFeatures" alt="Histograms comparing benign and botnet flows for the most separating features" loading="lazy"><figcaption>Benign versus botnet distributions of the most separating features.</figcaption></figure></div>
+<figure style="max-width:640px"><img id="figCorr" alt="Correlation heatmap of the most separating features" loading="lazy"><figcaption>Correlation between the 20 most separating features.</figcaption></figure>
+</div></section>
+
+<section id="prep" class="card section"><h2>Data preprocessing</h2>
+<p>Preprocessing is fitted on <strong>benign training records only</strong>, then applied unchanged to all test records. This prevents information from the test data leaking into the models.</p>
+<div id="prepStatus"></div>
+<div id="prepBody" hidden><ol class="steps">
+<li><strong>Select records.</strong> Training uses Benign-Monday only. Testing uses Botnet-Friday, which was captured on a different day, plus the held-out part of Monday.</li>
+<li><strong>Split Monday.</strong> Monday benign flows are split 80/20 with a fixed random seed: <span id="pTrain">—</span> flows for training and <span id="pHeld">—</span> held out for testing.</li>
+<li><strong>Clean values.</strong> Infinite values would be treated as missing and filled with training medians. In this dataset version <span id="pMissing">—</span> missing and <span id="pInf">—</span> infinite values were found.</li>
+<li><strong>Remove constant features.</strong> Of <span id="pRaw">—</span> numeric features, <span id="pRemoved">—</span> are constant in the training data and were dropped, leaving <span id="pUsed">—</span>.</li>
+<li><strong>Reduce skew.</strong> A signed log transform (log of 1 + absolute value, keeping the sign) compresses the heavy-tailed measurements.</li>
+<li><strong>Standardize.</strong> Each feature is scaled to mean 0 and standard deviation 1 using training statistics only.</li>
+<li><strong>Check for leakage.</strong> <span id="pOverlap">—</span> Friday flows have a feature vector identical to a training flow. They are reported and kept.</li></ol>
+<details><summary>Features removed because they were constant in the training data</summary><p id="pRemovedList" class="muted"></p></details></div></section>
+
+<section id="method" class="card section"><h2>The two models</h2>
+<div class="grid"><article class="stat"><h3>Model 1 — Isolation Forest</h3><p>Isolation Forest repeatedly partitions data. Records that can be separated quickly tend to be considered more unusual. It works by finding differences between typical and atypical patterns.</p><p class="muted">Trained on benign flows only. Settings: <span id="ifParams">—</span>. Training set: <span id="ifTrain">—</span> benign flows. Training time: <span id="ifTime">—</span>.</p></article><article class="stat"><h3>Model 2 — One-Class SVM</h3><p>One-Class Support Vector Machine learns a boundary around normal examples in a transformed feature space. A record outside the learned region can be classified as an anomaly.</p><p class="muted">Trained on benign flows only, with the same preprocessing. Settings: <span id="svmParams">—</span>. Training set: a random sample of <span id="svmTrain">—</span> benign flows because this model is too slow on the full set. Training time: <span id="svmTime">—</span>; <span id="svmSV">—</span> support vectors.</p></article></div>
+<p class="note">Both models were set to flag about 1% of benign training flows. That alarm rate was chosen from the training data alone. No setting was tuned using botnet labels. Anomaly detection is not the same as identifying a confirmed cyberattack: a flagged flow needs supporting context, and legitimate activity can also be unusual.</p>
+</section>
+
+<section id="results" class="card section"><h2>Actual experimental results</h2>
+<p class="muted">Lab 2 — Botnet Detection Using Machine Learning. All values below were measured by <code>train_two_models.py</code> on real CIC-IDS2017 flows and are loaded from the saved results file.</p>
+<div id="resultsStatus"></div>
+<div id="resultsBody" hidden>
+<div class="controls"><label for="testSetSelect">Test set</label><select class="control" id="testSetSelect"><option value="friday_full">Botnet-Friday, all flows (natural class balance)</option><option value="friday_balanced">Botnet-Friday, balanced sample</option></select><label for="metricSelect">Compare metric</label><select class="control" id="metricSelect"><option value="f1">F1-score</option><option value="recall">Recall (botnet detection rate)</option><option value="precision">Precision</option><option value="accuracy">Accuracy</option><option value="roc_auc">ROC-AUC</option></select></div>
+<div class="stats"><div class="stat"><span class="label">Isolation Forest training flows (benign)</span><strong id="trainingCount">—</strong></div><div class="stat"><span class="label">One-Class SVM training sample (benign)</span><strong id="svmCount">—</strong></div><div class="stat"><span class="label">Test flows: benign</span><strong id="benignCount">—</strong></div><div class="stat"><span class="label">Test flows: botnet</span><strong id="attackCount">—</strong></div></div>
+<div class="grid" style="margin-top:15px"><div class="stat"><h3>Isolation Forest</h3><div class="barline"><div class="barlabel"><span id="metricName1">F1-score</span><strong id="metricValue1">—</strong></div><div class="track"><div class="fill" id="metricBar1"></div></div></div><p id="errors1" class="muted"></p></div><div class="stat"><h3>One-Class SVM</h3><div class="barline"><div class="barlabel"><span id="metricName2">F1-score</span><strong id="metricValue2">—</strong></div><div class="track"><div class="fill alt" id="metricBar2"></div></div></div><p id="errors2" class="muted"></p></div></div>
+<p class="muted" id="metricExplanation"></p>
+<div class="tablewrap"><table><thead><tr><th>Model</th><th class="num">Botnet caught (TP)</th><th class="num">Botnet missed (FN)</th><th class="num">False alarms (FP)</th><th class="num">Benign passed (TN)</th><th class="num">Precision</th><th class="num">Recall</th><th class="num">F1</th><th class="num">Accuracy</th><th class="num">ROC-AUC</th></tr></thead><tbody id="resultTable"></tbody></table></div>
+<p id="baselineNote" class="note"></p><p id="mondayNote" class="muted"></p>
+<div class="figs"><figure><img id="figConfusion" alt="Confusion matrices for both models" loading="lazy"><figcaption>Confusion matrices for both models and both test sets.</figcaption></figure><figure><img id="figMetrics" alt="Bar chart comparing accuracy, precision, recall and F1 for both models" loading="lazy"><figcaption>Accuracy, precision, recall and F1-score compared.</figcaption></figure></div>
+<figure style="max-width:560px"><img id="figRoc" alt="ROC curves for both models" loading="lazy"><figcaption>ROC curves on the full Friday test set. A model with no ability to rank botnet flows above benign flows follows the dashed diagonal.</figcaption></figure>
+<details><summary>What do these evaluation measures mean?</summary><p><strong>Accuracy:</strong> percentage of all records classified correctly. <strong>Precision:</strong> among records flagged as anomalous, the fraction that were labeled botnet activity. <strong>Recall:</strong> among labeled botnet activity, the fraction flagged as anomalous. <strong>F1-score:</strong> balance of precision and recall. <strong>ROC-AUC:</strong> how well the model’s anomaly score ranks botnet flows above benign flows regardless of the alarm threshold (1 is perfect, 0.5 is no better than chance).</p><p><strong>False positive:</strong> benign flow flagged as anomalous. <strong>False negative:</strong> botnet-labeled flow treated as normal. These counts show analyst workload and missed threats.</p></details>
+<p class="muted" id="runInfo" style="font-size:13px"></p>
+</div></section>
+
+<section id="live" class="card section"><h2>Live demonstration: both models on the same flow</h2>
+<p>This demonstration runs <strong>both saved, trained models</strong> on the same held-out CIC-IDS2017 flow. The predictions are calculated by the local Python server when you click the button. The records are historical; the demo does not monitor or attack a live network.</p>
+<div class="controls"><span class="label" style="margin:0">1. Pick a test flow:</span><button id="loadBot" disabled>Random botnet flow</button><button id="loadBenign" disabled>Random benign flow</button><button id="loadRandom" disabled>Random flow</button><button id="reconnect">Reconnect</button></div>
+<div id="demoStatus" class="note" role="status">Checking the Python server…</div>
+<div id="recordBox" hidden style="margin-top:16px"><h3>Selected flow <span class="muted" id="recId" style="font-weight:400"></span></h3><p><strong>Known dataset label:</strong> <span id="actualLabel" class="accent">—</span> <span class="muted" id="recSource"></span></p><div class="tablewrap"><table><thead><tr><th>Flow feature</th><th class="num">This flow</th><th class="num">Typical benign (median)</th><th class="num">Typical botnet (median)</th></tr></thead><tbody id="recFeatures"></tbody></table></div><p class="muted" style="font-size:13px" id="recMore"></p>
+<div class="controls"><span class="label" style="margin:0">2. Run the models:</span><button id="runDetection" class="primary" disabled>Run both models</button></div></div>
+<div id="demoResults" hidden style="margin-top:8px"><div class="grid"><div class="result"><h3>Isolation Forest</h3><div id="isoLabel" class="value">—</div><p id="isoVerdict"></p><p id="isoDetail" class="muted"></p></div><div class="result"><h3>One-Class SVM</h3><div id="svmLabel" class="value">—</div><p id="svmVerdict"></p><p id="svmDetail" class="muted"></p></div></div><p class="note" id="demoInterpretation"></p></div>
+<div class="note" style="margin-top:15px"><strong>How to explain the demonstration:</strong> Both models receive exactly the same network-flow measurements. The known label tells us whether the dataset marked that flow as benign or an attack. The two models may agree or disagree, which is why comparing false positives and missed botnet activity matters. The anomaly score is a signed margin, not a probability: a higher score means more unusual.</div>
+</section>
+
+<section id="cases" class="card section"><h2>Cybersecurity interpretation</h2>
+<div class="three"><article class="stat"><h3>Botnet command-and-control patterns</h3><p class="muted">A computer begins generating an unexpected number of network connections. An anomaly model may flag its unusual flow measurements for investigation.</p></article><article class="stat"><h3>False positives: unnecessary alerts</h3><p class="muted">A large scheduled download might differ from everyday traffic and be flagged. Every false alarm costs analyst time, and too many of them lead to alert fatigue, where real alerts get ignored.</p></article><article class="stat"><h3>False negatives: missed botnet traffic</h3><p class="muted">Some malicious activity resembles routine communication. If the model treats it as normal, an infected device keeps operating unnoticed. This is the costliest error type for a defender.</p></article></div>
+<div id="measuredBox" class="note" style="margin-top:15px" hidden><strong>What the measured results mean for a security team</strong><ul id="measuredList" style="margin:8px 0 0"></ul></div>
+</section>
+
+<section id="limits" class="card section"><h2>Limitations</h2>
+<ul>
+<li><strong>Flow records, not packets.</strong> The dataset provides flow measurements. This study did not analyze packet captures or use Wireshark.</li>
+<li><strong>One botnet, one lab network.</strong> The Bot label covers a single botnet tool (ARES, according to the dataset authors) run in a controlled lab for one morning. Results may not carry over to other botnets or real networks.</li>
+<li><strong>Cleaned dataset version.</strong> The Kaggle files are a cleaned Parquet version with duplicates and metadata (addresses, timestamps) removed, so counts differ from the raw CSV files. Published analyses also report labeling and flow-extraction problems in CIC-IDS2017 (see references).</li>
+<li><strong>Different days.</strong> Training traffic is from Monday and test traffic from Friday, which adds realism but also means ordinary day-to-day change can look unusual.</li>
+<li><strong>Rare attacks.</strong> Botnet flows are <span id="limShare">a small fraction</span> of the Friday test traffic, so accuracy is misleading and precision is hard to keep high.</li>
+<li><strong>Sampling.</strong> One-Class SVM trained on a random sample (<span id="limSample">—</span> flows), not the full training set, because it scales poorly with data size.</li>
+<li><strong>Single operating point.</strong> Both models were set to flag about 1% of benign training flows and no further tuning was done. Other settings could change the results, and this study did not test them.</li>
+<li><strong>Single-flow view.</strong> Each flow is judged alone. Botnet behavior such as repeated beaconing over time may only be visible across many flows, which these models do not see.</li>
+</ul></section>
+
+<section id="conclusion" class="card section"><h2>Discussion and conclusion</h2>
+<div id="conclusionStatus"></div>
+<div id="conclusionBody" hidden><p id="conclusionLive"></p><p id="conclusionHypothesis"></p><p id="conclusionCompare"></p></div>
+<p>What I learned from this experiment is that a high accuracy number can hide a detector that finds almost nothing when attacks are rare, and that false alarms and missed threats must be judged separately. A model prediction is only one piece of evidence. The dataset is historical, the lab traffic is not a real organization’s normal traffic, and an unusual connection does not automatically mean an attack. A production system would need further validation, monitoring, and human review.</p>
+<p class="note">Possible next steps, not tested here: evaluate on traffic from other days and botnets, tune the alarm threshold with a separate labeled validation set, add features that capture behavior across many flows over time, and investigate why the models disagree on certain records.</p></section>
+
+<section id="sources" class="card section"><h2>References</h2><ol>
+<li>Sharafaldin, I., Habibi Lashkari, A., &amp; Ghorbani, A. A. (2018). Toward generating a new intrusion detection dataset and intrusion traffic characterization. <em>4th International Conference on Information Systems Security and Privacy (ICISSP)</em>. <a href="https://www.scitepress.org/papers/2018/66398/66398.pdf" target="_blank" rel="noopener noreferrer">PDF ↗</a></li>
+<li><a href="https://www.unb.ca/cic/datasets/ids-2017.html" target="_blank" rel="noopener noreferrer">Canadian Institute for Cybersecurity — CIC-IDS2017 dataset</a>. Dataset description and access.</li>
+<li><a href="https://www.kaggle.com/datasets/dhoogla/cicids2017" target="_blank" rel="noopener noreferrer">Kaggle — “CIC-IDS2017” (dhoogla/cicids2017)</a>. Cleaned Parquet version of the dataset; the files used in this study.</li>
+<li>Rosay, A., Cheval, E., Carlier, F., &amp; Leroux, P. (2022). Network intrusion detection: a comprehensive analysis of CIC-IDS2017. <em>ICISSP 2022</em>. <a href="https://www.scitepress.org/Papers/2022/107740/" target="_blank" rel="noopener noreferrer">Link ↗</a></li>
+<li>Liu, F. T., Ting, K. M., &amp; Zhou, Z.-H. (2008). Isolation Forest. <em>IEEE International Conference on Data Mining (ICDM)</em>.</li>
+<li>Schölkopf, B., Platt, J. C., Shawe-Taylor, J., Smola, A. J., &amp; Williamson, R. C. (2001). Estimating the support of a high-dimensional distribution. <em>Neural Computation, 13</em>(7).</li>
+<li><a href="https://scikit-learn.org/stable/modules/generated/sklearn.ensemble.IsolationForest.html" target="_blank" rel="noopener noreferrer">Scikit-learn — IsolationForest documentation</a> and <a href="https://scikit-learn.org/stable/modules/generated/sklearn.svm.OneClassSVM.html" target="_blank" rel="noopener noreferrer">OneClassSVM documentation</a>. Software used: Python, scikit-learn, pandas, NumPy, matplotlib.</li></ol></section>
+<p class="foot">Nexus Hybrid · Local research demonstration using historical network-flow records. This page does not change your MySQL database or monitor live network traffic.</p>
+</main>
 <script>
-(function(){
-  const api='http://127.0.0.1:8765';
-  const pick=document.getElementById('samplePick');
-  const run=document.getElementById('runDetection');
-  const status=document.getElementById('demoStatus');
-  const results=document.getElementById('demoResults');
-  const el=id=>document.getElementById(id);
-  async function connect(){
-    run.disabled=true;pick.disabled=true;status.textContent='Connecting to the local Python model server...';
-    try{
-      const response=await fetch(api+'/api/samples',{cache:'no-store'});
-      if(!response.ok)throw Error('Server returned '+response.status);
-      const data=await response.json();
-      pick.replaceChildren();
-      for(const sample of data.samples){
-        const option=document.createElement('option');option.value=String(sample.id);
-        option.textContent='Record #'+sample.id+' — '+sample.actual;
-        pick.appendChild(option);
-      }
-      pick.disabled=false;run.disabled=false;
-      status.textContent='Connected: '+data.count+' genuine held-out records available. Select one and click Run Detection.';
-    }catch(err){
-      status.textContent='Python model server not connected. Run python .\\kaggle-analysis\\demo_server.py in another terminal, then click Reconnect. ('+err.message+')';
-    }
-  }
-  run.addEventListener('click',async()=>{
-    run.disabled=true;results.hidden=true;status.textContent='Running both trained models on record #'+pick.value+'...';
-    try{
-      const response=await fetch(api+'/api/predict?id='+encodeURIComponent(pick.value),{cache:'no-store'});
-      const data=await response.json();if(!response.ok)throw Error(data.error||'Prediction failed');
-      el('actualLabel').textContent=data.actual;
-      const lr=data.predictions.find(p=>p.model==='Logistic Regression');
-      const rf=data.predictions.find(p=>p.model==='Random Forest');
-      el('lrLabel').textContent=lr.prediction;el('rfLabel').textContent=rf.prediction;
-      const detail=p=>p.outcome+' · Attack probability: '+(p.attack_probability*100).toFixed(1)+'%';
-      el('lrDetail').textContent=detail(lr);el('rfDetail').textContent=detail(rf);
-      el('demoInterpretation').textContent='Logistic Regression: '+lr.outcome+'. Random Forest: '+rf.outcome+'. Predictions were computed by the saved fitted pipelines for this test record.';
-      el('demoFeatures').textContent=JSON.stringify(data.features,null,2);
-      results.hidden=false;status.textContent='Completed real model inference for held-out record #'+data.id+'.';
-    }catch(err){status.textContent='Prediction failed: '+err.message;}
-    finally{run.disabled=false;}
-  });
-  el('refreshSamples').addEventListener('click',connect);
-  connect();
-})();
-</script>
-</body></html>
+(()=>{'use strict';
+const API='http://127.0.0.1:5050';
+const el=id=>document.getElementById(id);
+const MODELS=['Isolation Forest','One-Class SVM'];
+const nf=n=>typeof n==='number'?n.toLocaleString('en-US'):'—';
+const pct=(x,d=1)=>typeof x==='number'?(100*x).toFixed(d)+'%':'—';
+const val=v=>v==null?'—':(Math.abs(v)>=1000?Math.round(v).toLocaleString('en-US'):String(+Number(v).toPrecision(4)));
+const secs=s=>typeof s==='number'?s.toFixed(1)+' s':'—';
+let results=null,eda=null,connected=false,current=null;
+const HELP='<strong>Not available yet.</strong> The Python server is not running, or the experiment has not been run. In PowerShell, from the project folder:<pre>cd botnet-research\n.\\.venv\\Scripts\\Activate.ps1\npython demo_api.py</pre>Then click Reconnect in the live demonstration section, or reload this page.';
+async function getJSON(p){const r=await fetch(API+p,{cache:'no-store'});let d={};try{d=await r.json()}catch(_){}if(!r.ok)throw new Error(d.error||('HTTP '+r.status));return d}
+function clear(n){while(n.firstChild)n.removeChild(n.firstChild)}
+function row(tbody,cells,numFrom=1){const tr=document.createElement('tr');cells.forEach((c,i)=>{const td=document.createElement('td');if(i>=numFrom)td.className='num';td.textContent=c;tr.append(td)});tbody.append(tr)}
+function showHelp(statusId,bodyId){const s=el(statusId);s.className='note';s.innerHTML=HELP;if(bodyId)el(bodyId).hidden=true}
+function showBody(statusId,bodyId){const s=el(statusId);s.className='';clear(s);el(bodyId).hidden=false}
+function setFig(id,name){const img=el(id);const src=API+'/api/figure?name='+name;if(img.getAttribute('src')===src)return;img.onerror=()=>{img.removeAttribute('src');img.alt='Figure unavailable'};img.src=src}
+const EXPL={f1:'F1-score balances precision and recall. It summarizes how well a model finds botnet-labeled flows while limiting false alarms.',recall:'Recall is the percentage of botnet-labeled flows flagged as anomalous. Higher recall means less missed botnet activity.',precision:'Precision is the percentage of anomaly alerts that were really botnet-labeled flows. Higher precision means fewer false alarms.',accuracy:'Accuracy is the percentage of all flows classified correctly. It can be misleading when botnet flows are rare.',roc_auc:'ROC-AUC measures how well the anomaly score ranks botnet flows above benign flows, independent of the alarm threshold. 0.5 is no better than chance.'};
+
+function renderDataset(){const tb=el('datasetCounts');clear(tb);if(!eda){const tr=document.createElement('tr');const td=document.createElement('td');td.colSpan=4;td.className='muted';td.textContent='Unavailable until the Python server is running.';tr.append(td);tb.append(tr);return}
+for(const r of eda.class_distribution){const tr=document.createElement('tr');[r.file,r.label,nf(r.records),r.percent_of_file.toFixed(3)+'%'].forEach((c,i)=>{const td=document.createElement('td');if(i>=2)td.className='num';td.textContent=c;tr.append(td)});tb.append(tr)}}
+
+function renderEda(){if(!eda){showHelp('edaStatus','edaBody');return}showBody('edaStatus','edaBody');
+const q=el('qualityBody');clear(q);for(const r of eda.data_quality)row(q,[r.file,nf(r.rows),nf(r.missing_values),nf(r.infinite_values),nf(r.duplicate_rows_including_label),nf(r.constant_feature_columns)]);
+const miss=eda.data_quality.reduce((a,r)=>a+r.missing_values,0),inf=eda.data_quality.reduce((a,r)=>a+r.infinite_values,0);
+el('qualityNote').textContent=`Across both files: ${nf(miss)} missing values and ${nf(inf)} infinite values. Duplicates are counted over whole rows including the label. Feature pairs with correlation of 0.95 or higher (Botnet-Friday): ${nf(eda.high_correlation_pair_count)}, so many features carry overlapping information.`;
+const f=el('featureBody');clear(f);for(const r of eda.top_features)row(f,[r.feature,val(r.benign_median),val(r.bot_median),r.separation==null?'—':r.separation.toFixed(3)]);
+const t=eda.top_features[0];el('edaReading').textContent=t?`The most separating feature is “${t.feature}” (separation ${t.separation.toFixed(3)}). No single feature separates the two classes perfectly, so detection needs several features together.`:'';
+setFig('figClass','class_distribution');setFig('figFeatures','feature_distributions');setFig('figCorr','correlation_heatmap')}
+
+function renderPrep(){if(!results){showHelp('prepStatus','prepBody');return}showBody('prepStatus','prepBody');const r=results;
+el('pTrain').textContent=nf(r.monday_train_pool);el('pHeld').textContent=nf(r.monday_heldout);
+const miss=eda?eda.data_quality.reduce((a,x)=>a+x.missing_values,0):null,inf=eda?eda.data_quality.reduce((a,x)=>a+x.infinite_values,0):null;
+el('pMissing').textContent=miss==null?'(see data exploration)':nf(miss);el('pInf').textContent=inf==null?'(see data exploration)':nf(inf);
+el('pRaw').textContent=nf(r.features_raw);el('pRemoved').textContent=nf(r.features_removed.length);el('pUsed').textContent=nf(r.features_used);
+el('pOverlap').textContent=nf(r.friday_flows_identical_to_training_flows);el('pRemovedList').textContent=r.features_removed.length?r.features_removed.join(', '):'None';}
+
+function renderModels(){if(!results)return;const r=results,a=r.isolation_forest_params,b=r.one_class_svm_params;
+el('ifParams').textContent=`${a.n_estimators} trees, max_samples ${a.max_samples}, contamination ${a.contamination}, seed ${a.random_state}`;
+el('svmParams').textContent=`${b.kernel} kernel, gamma “${b.gamma}”, nu ${b.nu}`;
+el('ifTrain').textContent=nf(r.isolation_forest_train_samples);el('svmTrain').textContent=nf(r.one_class_svm_train_samples);
+el('ifTime').textContent=secs(r.fit_seconds['Isolation Forest']);el('svmTime').textContent=secs(r.fit_seconds['One-Class SVM']);el('svmSV').textContent=nf(r.one_class_svm_support_vectors);
+el('limSample').textContent=nf(r.one_class_svm_train_samples);el('limShare').textContent=pct(r.friday_bot/r.friday_total,2)+' (about '+nf(r.friday_bot)+' of '+nf(r.friday_total)+' flows)'}
+
+function drawResults(){if(!results){showHelp('resultsStatus','resultsBody');return}showBody('resultsStatus','resultsBody');
+const set=el('testSetSelect').value,key=el('metricSelect').value,rs=results.results[set],r=results;setFig('figConfusion','confusion_matrices');setFig('figMetrics','metrics_comparison');setFig('figRoc','roc_curves');
+el('metricExplanation').textContent=EXPL[key];
+el('trainingCount').textContent=nf(r.isolation_forest_train_samples);el('svmCount').textContent=nf(r.one_class_svm_train_samples);
+const any=rs[MODELS[0]];el('benignCount').textContent=nf(any.benign);el('attackCount').textContent=nf(any.bot);
+MODELS.forEach((name,i)=>{const m=rs[name],s=String(i+1),v=m[key];el('metricName'+s).textContent=el('metricSelect').selectedOptions[0].textContent;
+el('metricValue'+s).textContent=key==='roc_auc'?v.toFixed(3):pct(v);el('metricBar'+s).style.width=Math.max(0,Math.min(100,100*v))+'%';
+el('errors'+s).textContent=`Caught ${nf(m.true_positives)} of ${nf(m.bot)} botnet flows · ${nf(m.false_positives)} false alarms · ${nf(m.false_negatives)} missed`});
+const tb=el('resultTable');clear(tb);for(const name of MODELS){const m=rs[name];row(tb,[name,nf(m.true_positives),nf(m.false_negatives),nf(m.false_positives),nf(m.true_negatives),pct(m.precision),pct(m.recall),pct(m.f1),pct(m.accuracy),m.roc_auc.toFixed(3)])}
+el('baselineNote').textContent=`If a detector simply called every flow “benign”, it would be ${pct(any.benign/any.samples,2)} accurate on this test set. Judge the models by recall, precision and the counts above, not by accuracy alone.`;
+const mh=r.results.monday_heldout_benign;el('mondayNote').textContent=`On held-out Monday benign traffic that was never used for training, Isolation Forest flagged ${nf(mh[MODELS[0]].false_positives)} of ${nf(mh[MODELS[0]].samples)} flows (${pct(mh[MODELS[0]].false_positive_rate,2)}) and One-Class SVM flagged ${nf(mh[MODELS[1]].false_positives)} (${pct(mh[MODELS[1]].false_positive_rate,2)}).`;
+el('runInfo').textContent=`Run details: random seed ${r.seed}; scikit-learn ${r.versions.sklearn}, Python ${r.versions.python}; prediction time ${r.predict_seconds_all_flows[MODELS[0]].toFixed(1)} s (Isolation Forest) and ${r.predict_seconds_all_flows[MODELS[1]].toFixed(1)} s (One-Class SVM) for ${nf(r.predicted_flows)} flows.`}
+
+function renderInterp(){if(!results)return;const f=results.results.friday_full,box=el('measuredBox'),ul=el('measuredList');clear(ul);
+const add=t=>{const li=document.createElement('li');li.textContent=t;ul.append(li)};
+for(const n of MODELS){const m=f[n],alerts=m.true_positives+m.false_positives;
+add(`${n}: caught ${nf(m.true_positives)} of ${nf(m.bot)} botnet flows (recall ${pct(m.recall)}) and raised ${nf(alerts)} alerts in total. `+(alerts===0?'It raised no alerts.':(m.true_positives===0?'Every alert was a false alarm.':`${pct(m.precision)} of its alerts were genuine botnet flows, about ${(m.false_positives/m.true_positives).toFixed(0)} false alarms for each botnet flow caught.`))+` ${nf(m.false_negatives)} botnet flows went unnoticed.`)}
+const a=f[MODELS[0]].roc_auc,b=f[MODELS[1]].roc_auc;
+add(`Threshold-free ranking quality (ROC-AUC): Isolation Forest ${a.toFixed(3)}, One-Class SVM ${b.toFixed(3)}. A value of 0.5 is chance`+((a<.5||b<.5)?'; a value below 0.5 means that model, on average, scored botnet flows as more normal than benign ones.':'.'));
+box.hidden=false}
+
+function renderConclusion(){if(!results){showHelp('conclusionStatus','conclusionBody');return}showBody('conclusionStatus','conclusionBody');
+const f=results.results.friday_full,a=f[MODELS[0]],b=f[MODELS[1]];
+el('conclusionLive').textContent=`On the full Botnet-Friday test set (${nf(a.samples)} flows, ${nf(a.bot)} of them botnet), Isolation Forest caught ${nf(a.true_positives)} botnet flows with ${nf(a.false_positives)} false alarms, and One-Class SVM caught ${nf(b.true_positives)} with ${nf(b.false_positives)} false alarms. Both models were trained only on benign Monday traffic.`;
+const both=a.true_positives>0&&b.true_positives>0;
+el('conclusionHypothesis').textContent=`Hypothesis check: the hypothesis that both methods detect at least some botnet traffic was ${both?'met':'not met'} in this experiment`+(both?'.':` (${a.true_positives===0?'Isolation Forest':'One-Class SVM'} detected none).`)+' These results describe this dataset and split, not guaranteed performance on a live network.';
+const better=k=>a[k]===b[k]?'neither (tie)':(a[k]>b[k]?'Isolation Forest':'One-Class SVM');
+const weak=a.f1<.5&&b.f1<.5;
+el('conclusionCompare').textContent=`Comparison: the higher F1-score (${pct(a.f1)} versus ${pct(b.f1)}) belongs to ${better('f1')}; the higher recall (${pct(a.recall)} versus ${pct(b.recall)}) to ${better('recall')}; the higher ROC-AUC (${a.roc_auc.toFixed(3)} versus ${b.roc_auc.toFixed(3)}) to ${better('roc_auc')}.`+(weak?' Neither model reached an F1-score of 50%, so at this alarm setting neither would be enough on its own as a botnet alarm.':'')}
+
+function renderAll(){renderDataset();renderEda();renderPrep();renderModels();drawResults();renderInterp();renderConclusion()}
+
+/* ---- live demo ---- */
+function demoButtons(on){['loadBot','loadBenign','loadRandom'].forEach(id=>el(id).disabled=!on)}
+function demoDown(){el('demoStatus').innerHTML=HELP;demoButtons(false);el('runDetection').disabled=true}
+async function loadRecord(kind){demoButtons(false);el('runDetection').disabled=true;el('demoResults').hidden=true;el('demoStatus').textContent='Loading a held-out flow from the Python server…';
+try{const d=await getJSON('/api/record?kind='+kind);current=d;renderRecord(d);el('runDetection').disabled=false;el('demoStatus').textContent='Flow loaded. Its known label is shown. Click “Run both models” to see each model’s prediction.'}
+catch(e){if(e instanceof TypeError)demoDown();else el('demoStatus').textContent='The server could not load a record. Please try again.'}
+finally{if(connected)demoButtons(true)}}
+function renderRecord(d){el('recordBox').hidden=false;el('recId').textContent='('+d.record_id+')';const bot=d.true_label==='Bot';
+el('actualLabel').textContent=bot?'Botnet (Bot)':'Benign';el('actualLabel').className=bot?'warn':'good';el('recSource').textContent='· '+d.source;
+const tb=el('recFeatures');clear(tb);for(const f of d.features)row(tb,[f.name,val(f.value),val(f.reference_benign_median),val(f.reference_bot_median)]);
+el('recMore').textContent=`Showing the ${d.features.length} most informative of ${d.feature_count_total} features. Both models receive every feature except the ones that were constant in training (removed during preprocessing).`}
+const VERDICT={true_negative:['good','Correct: a benign flow, left alone.'],true_positive:['good','Correct: a botnet flow, caught.'],false_positive:['bad','Wrong: a false alarm. This benign flow was flagged.'],false_negative:['bad','Wrong: a missed botnet flow. It was treated as normal.']};
+async function runModels(){if(!current)return;const btn=el('runDetection');btn.disabled=true;el('demoResults').hidden=true;el('demoStatus').textContent='Running both trained models on this flow…';
+try{const d=await getJSON('/api/predict?record_id='+encodeURIComponent(current.record_id));
+for(const [name,p] of [['Isolation Forest','iso'],['One-Class SVM','svm']]){const m=d.models[name],v=VERDICT[m.outcome];
+el(p+'Label').textContent=m.flagged_as_botnet?'Botnet (anomaly)':'Benign (normal)';el(p+'Label').className='value '+(m.flagged_as_botnet?'warn':'good');
+const vv=el(p+'Verdict');vv.textContent='';const b=document.createElement('span');b.className='badge '+v[0];b.textContent=m.matches_true_label?'Matches known label':'Does not match known label';vv.append(b,' '+v[1]);
+el(p+'Detail').textContent=`Anomaly score ${m.anomaly_score.toFixed(3)} (flagged when above 0) · computed in ${m.predict_milliseconds.toFixed(1)} ms`}
+el('demoInterpretation').textContent=(d.models_agree?'Both models gave the same prediction. ':'The two models disagreed on this flow. ')+(d.both_correct?'Both were correct.':(MODELS.some(n=>d.models[n].matches_true_label)?'Only one of them was correct.':'Neither was correct.'))+' To compare more cases, pick another flow above.';
+el('demoResults').hidden=false;el('demoStatus').textContent='Done: both predictions were computed by the saved Python models for '+d.record_id+'.'}
+catch(e){if(e instanceof TypeError)demoDown();else el('demoStatus').textContent='The prediction could not be completed. Please try again.'}
+finally{btn.disabled=false}}
+
+async function connect(){el('demoStatus').className='note';el('demoStatus').textContent='Connecting to the Python server…';demoButtons(false);el('runDetection').disabled=true;
+const [h,r,e]=await Promise.allSettled([getJSON('/api/health'),getJSON('/api/results'),getJSON('/api/eda')]);
+connected=h.status==='fulfilled';results=r.status==='fulfilled'?r.value:null;eda=e.status==='fulfilled'?e.value:null;renderAll();
+if(connected){const hv=h.value;demoButtons(true);if(current)el('runDetection').disabled=false;el('demoStatus').textContent=`Connected. ${nf(hv.friday_bot_records)} botnet flows and ${nf(hv.friday_records-hv.friday_bot_records)} benign flows from Botnet-Friday are available, plus ${nf(hv.monday_heldout_records)} held-out Monday benign flows. Pick a flow to begin.`}else demoDown()}
+el('metricSelect').addEventListener('change',drawResults);el('testSetSelect').addEventListener('change',drawResults);
+el('loadBot').addEventListener('click',()=>loadRecord('botnet'));el('loadBenign').addEventListener('click',()=>loadRecord('benign'));el('loadRandom').addEventListener('click',()=>loadRecord('random'));
+el('runDetection').addEventListener('click',runModels);el('reconnect').addEventListener('click',connect);
+connect();})();
+</script></body></html>

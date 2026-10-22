@@ -1,0 +1,4 @@
+file,label,records,percent_of_file
+Benign-Monday,Benign,458831,100.0
+Botnet-Friday,Benign,174601,99.1837
+Botnet-Friday,Bot,1437,0.8163

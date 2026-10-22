@@ -1,0 +1,57 @@
+Parquet files found under C:\Users\rmoor\Downloads\Nexus-Hybrid-Integrated-Build\Nexus-Hybrid-Project\kaggle-analysis\data: 8
+
+FILE: Benign-Monday-no-metadata.parquet  (56.8 MB)
+  rows: 458,831   columns: 78
+  label column name: 'Label'
+    'Benign': 458,831
+
+FILE: Botnet-Friday-no-metadata.parquet  (19.9 MB)
+  rows: 176,038   columns: 78
+  label column name: 'Label'
+    'Benign': 174,601
+    'Bot': 1,437
+
+FILE: Bruteforce-Tuesday-no-metadata.parquet  (46.1 MB)
+  rows: 389,714   columns: 78
+  label column name: 'Label'
+    'Benign': 380,564
+    'FTP-Patator': 5,931
+    'SSH-Patator': 3,219
+
+FILE: DDoS-Friday-no-metadata.parquet  (25.3 MB)
+  rows: 221,264   columns: 78
+  label column name: 'Label'
+    'DDoS': 128,014
+    'Benign': 93,250
+
+FILE: DoS-Wednesday-no-metadata.parquet  (68.2 MB)
+  rows: 584,991   columns: 78
+  label column name: 'Label'
+    'Benign': 391,235
+    'DoS Hulk': 172,846
+    'DoS GoldenEye': 10,286
+    'DoS slowloris': 5,385
+    'DoS Slowhttptest': 5,228
+    'Heartbleed': 11
+
+FILE: Infiltration-Thursday-no-metadata.parquet  (23.1 MB)
+  rows: 207,630   columns: 78
+  label column name: 'Label'
+    'Benign': 207,594
+    'Infiltration': 36
+
+FILE: Portscan-Friday-no-metadata.parquet  (13.6 MB)
+  rows: 119,522   columns: 78
+  label column name: 'Label'
+    'Benign': 117,566
+    'PortScan': 1,956
+
+FILE: WebAttacks-Thursday-no-metadata.parquet  (17.7 MB)
+  rows: 155,820   columns: 78
+  label column name: 'Label'
+    'Benign': 153,677
+    'Web Attack � Brute Force': 1,470
+    'Web Attack � XSS': 652
+    'Web Attack � Sql Injection': 21
+
+TOTAL ROWS ACROSS FILES: 2,313,810

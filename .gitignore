@@ -18,3 +18,11 @@ kaggle-analysis/results/
 # Python cache
 __pycache__/
 *.pyc
+
+# Botnet research: environment, archive and large or local files
+.venv/
+_archive/
+cleanup_archive.ps1
+*.before-claude.html
+*.parquet
+botnet-research/outputs/predictions_friday.csv

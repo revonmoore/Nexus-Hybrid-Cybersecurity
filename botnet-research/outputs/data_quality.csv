@@ -1,0 +1,3 @@
+file,rows,feature_columns,non_numeric_feature_columns,missing_values,columns_with_missing,infinite_values,duplicate_rows_features_only,duplicate_rows_including_label,constant_feature_columns
+Benign-Monday,458831,77,0,0,0,0,0,0,10
+Botnet-Friday,176038,77,0,0,0,0,2,0,10

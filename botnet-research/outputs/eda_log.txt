@@ -1,0 +1,52 @@
+
+======================================================================
+1. LOAD
+======================================================================
+Benign-Monday: 458,831 rows x 78 columns
+Botnet-Friday: 176,038 rows x 78 columns
+Feature columns (excluding Label): 77
+Column names and order are identical in both files
+
+======================================================================
+2. CLASS DISTRIBUTION
+======================================================================
+Benign-Monday   Benign     458,831  (100.000%)
+Botnet-Friday   Benign     174,601  (99.184%)
+Botnet-Friday   Bot          1,437  (0.816%)
+
+======================================================================
+3. DATA QUALITY (missing, infinite, duplicates, constant features)
+======================================================================
+Benign-Monday: missing=0 (in 0 cols)  infinite=0  duplicates(features)=0  duplicates(with label)=0  constant cols=10  non-numeric cols=0
+Botnet-Friday: missing=0 (in 0 cols)  infinite=0  duplicates(features)=2  duplicates(with label)=0  constant cols=10  non-numeric cols=0
+
+======================================================================
+4. BENIGN vs BOT FEATURE COMPARISON (Botnet-Friday file)
+======================================================================
+Benign flows: 174,601   Bot flows: 1,437
+Top 8 features by separation (0 = identical, 1 = perfectly separated):
+  PSH Flag Count                   sep=0.614  benign median=0  bot median=1
+  Bwd IAT Min                      sep=0.611  benign median=3  bot median=618
+  Fwd Packet Length Min            sep=0.591  benign median=30  bot median=0
+  Packet Length Min                sep=0.585  benign median=30  bot median=0
+  Avg Packet Size                  sep=0.555  benign median=83.25  bot median=39.33
+  Packet Length Mean               sep=0.541  benign median=65.4  bot median=35.4
+  Init Fwd Win Bytes               sep=0.536  benign median=-1  bot median=8192
+  Avg Bwd Segment Size             sep=0.535  benign median=98  bot median=8.275
+
+======================================================================
+5. FIGURES
+======================================================================
+saved fig_class_distribution.png
+saved fig_feature_distributions.png
+
+======================================================================
+6. CORRELATION ANALYSIS (Botnet-Friday, all flows)
+======================================================================
+Feature pairs with |correlation| >= 0.95: 56
+saved fig_correlation_heatmap.png
+
+======================================================================
+DONE
+======================================================================
+All outputs written to C:\Users\rmoor\Downloads\Nexus-Hybrid-Integrated-Build\Nexus-Hybrid-Project\botnet-research\outputs

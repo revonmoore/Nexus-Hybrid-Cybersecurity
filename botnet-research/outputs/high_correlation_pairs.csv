@@ -1,0 +1,57 @@
+feature_a,feature_b,correlation
+Total Fwd Packets,Subflow Fwd Packets,1.0
+Total Backward Packets,Subflow Bwd Packets,1.0
+Bwd Packets Length Total,Subflow Bwd Bytes,1.0
+Fwd Packets Length Total,Subflow Fwd Bytes,1.0
+Fwd Packet Length Mean,Avg Fwd Segment Size,1.0
+Bwd Packet Length Mean,Avg Bwd Segment Size,1.0
+RST Flag Count,ECE Flag Count,1.0
+Fwd PSH Flags,SYN Flag Count,1.0
+Total Backward Packets,Subflow Fwd Packets,0.9996
+Subflow Fwd Packets,Subflow Bwd Packets,0.9996
+Total Fwd Packets,Subflow Bwd Packets,0.9996
+Total Fwd Packets,Total Backward Packets,0.9996
+Fwd Header Length,Bwd Header Length,0.9992
+Total Fwd Packets,Fwd Header Length,0.9989
+Fwd Header Length,Subflow Fwd Packets,0.9989
+Total Backward Packets,Bwd Header Length,0.9988
+Bwd Header Length,Subflow Bwd Packets,0.9988
+Fwd Header Length,Subflow Bwd Packets,0.9985
+Total Backward Packets,Fwd Header Length,0.9985
+Bwd Header Length,Subflow Fwd Packets,0.9983
+Total Fwd Packets,Bwd Header Length,0.9983
+Flow Duration,Fwd IAT Total,0.9978
+Total Fwd Packets,Subflow Bwd Bytes,0.9975
+Subflow Fwd Packets,Subflow Bwd Bytes,0.9975
+Bwd Packets Length Total,Subflow Fwd Packets,0.9975
+Total Fwd Packets,Bwd Packets Length Total,0.9975
+Subflow Fwd Packets,Fwd Act Data Packets,0.9964
+Total Fwd Packets,Fwd Act Data Packets,0.9964
+Bwd Packets Length Total,Subflow Bwd Packets,0.9962
+Total Backward Packets,Fwd Act Data Packets,0.9962
+Total Backward Packets,Bwd Packets Length Total,0.9962
+Total Backward Packets,Subflow Bwd Bytes,0.9962
+Subflow Bwd Packets,Fwd Act Data Packets,0.9962
+Subflow Bwd Packets,Subflow Bwd Bytes,0.9962
+Fwd Header Length,Subflow Bwd Bytes,0.9961
+Bwd Packets Length Total,Fwd Header Length,0.9961
+Bwd Packets Length Total,Bwd Header Length,0.9958
+Bwd Header Length,Subflow Bwd Bytes,0.9958
+Packet Length Mean,Avg Packet Size,0.9955
+Bwd Packets Length Total,Fwd Act Data Packets,0.9934
+Subflow Bwd Bytes,Fwd Act Data Packets,0.9934
+Idle Mean,Idle Max,0.9932
+Idle Mean,Idle Min,0.9931
+Flow IAT Max,Fwd IAT Max,0.9927
+Fwd Header Length,Fwd Act Data Packets,0.9913
+Bwd Header Length,Fwd Act Data Packets,0.9911
+Idle Max,Idle Min,0.9733
+Flow Duration,Bwd IAT Total,0.9732
+Bwd IAT Mean,Bwd IAT Min,0.9726
+Fwd IAT Mean,Fwd IAT Min,0.9709
+Fwd IAT Total,Bwd IAT Total,0.9703
+Flow Packets/s,Fwd Packets/s,0.9695
+Flow IAT Max,Idle Max,0.957
+Fwd IAT Max,Idle Max,0.955
+Packet Length Max,Packet Length Std,0.954
+Flow IAT Max,Idle Mean,0.9505
