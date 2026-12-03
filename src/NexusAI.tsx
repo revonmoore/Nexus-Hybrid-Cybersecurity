@@ -7,7 +7,7 @@ import { sendSiteAction } from "./SiteControlHost";
 import { toolReply, closestReply, compareReply, quizGrade } from "./AiBrain";
 import { Streamed, FRESH } from "./AiRich";
 import { voiceIntent } from "./AiVoice";
-export type Page = "home" | "about" | "tech" | "cyber" | "network" | "database" | "threat" | "architecture" | "botnet" | "ddos" | "xss" | "avatar" | "models" | "monitor" | "platform";
+export type Page = "home" | "about" | "tech" | "cyber" | "network" | "database" | "threat" | "architecture" | "botnet" | "ddos" | "xss" | "avatar" | "models" | "monitor" | "platform" | "paper";
 
 interface NexusAIProps {
   page: Page;
@@ -71,6 +71,7 @@ const PAGE_DESCS: Record<Page, string> = {
   ddos: "You're on the DoS/DDoS Detection module — how normal traffic differs from DoS and DDoS traffic in CIC-IDS2017, and how well a rule, Isolation Forest and One-Class SVM detect it.",
   xss: "You're on the XSS Security Lab — a safe, sandboxed demonstration of cross-site scripting, blocklist filters and output encoding.",
   avatar: "You're on the Digital Assistant page — upload a photo, create a digital person, then talk to it or give it commands.",
+  paper: "You're on the Research Paper page, which links to the written report kept in Overleaf.",
   models: "You're on the Model Comparison module — the same set of models tested on exactly the same botnet traffic, with tables, ROC and precision-recall curves, and an overfitting check. The exact models and numbers are on the page.",
 };
 
