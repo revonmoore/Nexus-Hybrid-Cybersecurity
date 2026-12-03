@@ -214,7 +214,7 @@ export function ThreatLive() {
 
   const worst = h.missed.indexOf(Math.max(...h.missed));
   return (
-    <Frame eyebrow="Live defence" title="Firewall Siege: stop the attack in real time" note="A browser simulation. Threat names are random every run. Press 1 to 6 or tap a control when you see the matching colour.">
+    <Frame eyebrow="Live defence" title="Firewall Siege: stop the attack in real time" note={null}>
       <div className="bb">
         <div className="bb-bar">
           <span><small>SCORE</small><b>{h.score.toLocaleString()}</b></span>

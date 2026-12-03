@@ -34,7 +34,7 @@ export function TermAI() {
   };
   const chips = ["what is a DDoS attack?", "explain SQL injection", "how does a firewall work?", "what are your skills?", "what is Nexus?"];
   return (
-    <Frame eyebrow="Ask it anything" title="Chat with the Nexus assistant." note="Answers come from the site's built-in assistant. Questions it can't answer locally go to the AI service when your server has one configured.">
+    <Frame eyebrow="Ask it anything" title="Chat with the Nexus assistant." note={null}>
       <div className="tm"><div className="tm-body" ref={body}>{hist.map((h, i) => <div key={i}><p className="tm-c"><i>you</i> › {h.c}</p>{h.o.map((l, j) => <p key={j} className={h.pending ? "tm-pend" : ""}>{l}</p>)}</div>)}</div>
         <form className="tm-in" onSubmit={(e) => { e.preventDefault(); void run(v); setV(""); }}><span>›</span><input value={v} onChange={(e) => setV(e.target.value)} aria-label="Ask the assistant" spellCheck={false} autoComplete="off" placeholder="Ask anything, or type help" /><button className="lb-btn" disabled={busy}>Send</button></form></div>
       <div className="ar-btns" style={{ marginTop: 12 }}>{chips.map((k) => <button key={k} className="lb-btn ghost" onClick={() => void run(k)}>{k}</button>)}{["whoami", "skills", "education"].map((k) => <button key={k} className="lb-btn ghost" onClick={() => void run(k)}>{k}</button>)}</div>
@@ -132,7 +132,7 @@ type Tab = "phish" | "link" | "pw" | "acct" | "soc";
 export function SimHub() {
   const [tab, setTab] = useState<Tab>("phish");
   return (
-    <Frame eyebrow="Simulation hub" title="Fresh scenarios every time. How sharp are you?" note="Every scenario is generated randomly, so no two rounds are the same. All names and domains are made up.">
+    <Frame eyebrow="Simulation hub" title="Fresh scenarios every time. How sharp are you?" note={null}>
       <div className="ar-btns">{([["phish", "Phish or legit"], ["link", "Spot the fake link"], ["pw", "Password cracker"], ["acct", "Fake account spotter"], ["soc", "SOC analyst"]] as [Tab, string][]).map(([k, n]) => <button key={k} className={"lb-btn" + (tab === k ? "" : " ghost")} onClick={() => setTab(k)}>{n}</button>)}</div>
       {tab === "phish" && <MailSim />}{tab === "link" && <LinkGame />}{tab === "pw" && <PwGame />}{tab === "acct" && <FakeAccount />}{tab === "soc" && <SocGame />}
     </Frame>

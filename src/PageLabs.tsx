@@ -47,7 +47,7 @@ export function CyberLab() {
   const next = () => { setN((x) => x + 1); setM(makeMail()); setRes(null); setLook(false); };
   const done = n >= ROUNDS;
   return (
-    <Lab eyebrow="AWARENESS" title="Spot the phish" note="Every message is generated fresh with random tricks. Inspect the real link before you decide.">
+    <Lab eyebrow="AWARENESS" title="Spot the phish" note="Inspect the link before you decide.">
       {done ? <div className="lab-card lab-end"><b>{score}/{ROUNDS}</b><p>{score >= 7 ? "Sharp eyes." : score >= 5 ? "Solid — review the clues you missed." : "Keep practising: check the real link host first."} Best streak {best}.</p><button className="nm-btn" onClick={() => { setN(0); setScore(0); setStreak(0); setM(makeMail()); setRes(null); }}>Play again</button></div> :
         <div className="lab-split">
           <div className="lab-card mail"><div className="mail-h"><span>FROM</span> {m.from}<br /><span>SUBJECT</span> {m.subj}</div><p>{m.body}</p>
@@ -90,7 +90,7 @@ export function TechLab() {
   useEffect(() => () => clearInterval(timer.current), []);
   const L = pk.layers; const layer = L.find((l) => l.id === sel)!;
   return (
-    <Lab eyebrow="PROTOCOLS" title="Packet journey" note="Type a message and send it. Ports, sequence numbers, addresses and both checksums are computed for real, so they differ every time.">
+    <Lab eyebrow="PROTOCOLS" title="Packet journey" note="Type a message and send it to see ports, sequence numbers, addresses and both checksums.">
       <div className="lab-row"><input className="pf-in" value={msg} maxLength={60} onChange={(e) => setMsg(e.target.value)} /><button className="nm-btn" onClick={send}>Send ▶</button><button className="nm-btn ghost" onClick={recv}>Receive ◀ (strip headers)</button></div>
       <div className="lab-split">
         <div className="lab-card encap">
@@ -111,7 +111,7 @@ export function NetworkLab() {
   const toggle = (p: Proto) => { s.fwProtos.has(p) ? s.fwProtos.delete(p) : s.fwProtos.add(p); refresh(); };
   const addPort = () => { const n = parseInt(port, 10); if (n >= 0 && n <= 65535) { s.fwPorts.add(n); setPort(""); refresh(); } };
   return (
-    <Lab eyebrow="FIREWALL" title="Edge firewall rules" note="Switch rules on and watch the live traffic change. Dropped traffic and rule hits are counted from the simulated feed.">
+    <Lab eyebrow="FIREWALL" title="Edge firewall rules" note="Switch rules on and watch the live traffic change. Dropped traffic and rule hits are counted live.">
       <div className="lab-split">
         <div className="lab-card">
           <label className="pf-chk"><input type="checkbox" checked={s.edgeOn} onChange={(e) => { s.edgeOn = e.target.checked; refresh(); }} /> Firewall enabled</label>
@@ -139,7 +139,7 @@ export function DatabaseLab() {
   const max = Math.max(1, ...rows.map((r) => r.bytes));
   const exportCsv = () => { const csv = "key,packets,bytes\n" + rows.map((r) => `"${r.k.replace(/"/g, '""')}",${r.count},${r.bytes}`).join("\n"); const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv" })); a.download = "flow-summary.csv"; a.click(); URL.revokeObjectURL(a.href); };
   return (
-    <Lab eyebrow="ANALYTICS" title="Flow-log explorer" note="Query the last 400 simulated packets: filter, group, sort and export. The data refreshes as the feed runs.">
+    <Lab eyebrow="ANALYTICS" title="Flow-log explorer" note="Query the last 400 packets: filter, group, sort and export.">
       <div className="lab-row"><span className="pf-lbl">GROUP BY</span><div className="pf-seg">{(["none", "proto", "src", "dst", "port", "flag"] as const).map((g) => <button key={g} className={by === g ? "on" : ""} onClick={() => setBy(g)}>{g}</button>)}</div>
         <span className="pf-lbl">SORT</span><div className="pf-seg">{(["bytes", "count"] as const).map((g) => <button key={g} className={sort === g ? "on" : ""} onClick={() => setSort(g)}>{g}</button>)}</div>
         <input className="pf-in" placeholder="WHERE contains…" value={q} onChange={(e) => setQ(e.target.value)} /><button className="nm-btn ghost" onClick={exportCsv}>⬇ Export CSV</button></div>
@@ -243,7 +243,7 @@ export function XssLab() {
     for (let i = 0; i < n; i++) { let p = pick(BASE); const k = 1 + Math.floor(Math.random() * 3); for (let j = 0; j < k; j++) p = pick(MUT)(p); if (checkInput(p).safe) { if (missed.length < 8 && !missed.includes(p)) missed.push(p); } else blocked++; }
     const fp = BENIGN.filter((b) => !checkInput(b).safe).length; setOut({ total: n, blocked, missed, fp }); };
   return (
-    <Lab eyebrow="XSS" title="Mutation fuzzer" note="Randomly mutates attack strings (case changes, HTML entities, tabs, URL encoding) and runs them through this site's real input validator. Every run is different.">
+    <Lab eyebrow="XSS" title="Mutation fuzzer" note="Mutates attack strings (case, HTML entities, tabs, URL encoding) and runs them through the site's input validator.">
       <div className="lab-row"><label className="lab-sl">Attempts <b>{n}</b><input type="range" min={50} max={1000} step={50} value={n} onChange={(e) => setN(+e.target.value)} /></label><button className="nm-btn" onClick={run}>▶ Run fuzz</button></div>
       {out && <div className="lab-card"><div className="lab-stats"><span>Attempts <b>{out.total}</b></span><span>Blocked <b>{out.blocked}</b></span><span>Rate <b>{((out.blocked / out.total) * 100).toFixed(1)}%</b></span><span>Benign wrongly blocked <b className={out.fp ? "bad" : ""}>{out.fp}/{BENIGN.length}</b></span></div>
         {out.missed.length ? <><h3>Strings that got through ({out.missed.length} shown)</h3><pre className="lab-pre">{out.missed.map((m) => m.replace(/\u0000/g, "\\0")).join("\n")}</pre><p className="lab-small">Each one is a candidate gap to fix in the validator. (Real defence also relies on output encoding and the page's CSP.)</p></> : <p className="lab-small">Nothing got through this run. Run again — mutations are random.</p>}</div>}

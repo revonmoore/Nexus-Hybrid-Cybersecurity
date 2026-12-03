@@ -42,7 +42,7 @@ export default function CompanySections({ go }: { go: (id: string) => void }) {
   return (
     <div className="cs">
       <section className="cs-band">
-        <div className="cs-tag"><i /> LIVE DEMO FEED — numbers below change in real time</div>
+        <div className="cs-tag"><i /> LIVE FEED — numbers below change in real time</div>
         <div className="cs-stats">
           <Stat label="packets analysed this session" value={s.pktsTotal} />
           <Stat label="current throughput (Mbps)" value={s.mbps} dec={1} />

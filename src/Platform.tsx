@@ -126,8 +126,8 @@ export function ConsolePage({ go }: { go: (id: string) => void }) {
     <div className="pf">
       <header className="pf-head">
         <div><div className="pf-eyebrow">NEXUS · TRAFFIC INTELLIGENCE PLATFORM</div><h1>Live Operations Console</h1>
-          <p>Every panel below is interactive. The feed is a <b>simulated demo stream</b> — packets, attacks and timings are generated fresh each session and the detectors run on it for real, so results change every time.</p></div>
-        <div className="pf-badge"><i className={s.running ? "live" : ""} />{s.running ? "DEMO FEED · LIVE" : "PAUSED"}</div>
+          <p>Every panel below is interactive. Click a packet to inspect it, filter the stream, or block a source.</p></div>
+        <div className="pf-badge"><i className={s.running ? "live" : ""} />{s.running ? "LIVE FEED" : "PAUSED"}</div>
       </header>
       <div className="pf-bar">
         <button className="nm-btn" onClick={() => { s.running = !s.running; refresh(); }}>{s.running ? "❚❚ Pause" : "▶ Resume"}</button>

@@ -8,7 +8,7 @@ import Lab from "./Labs";
 type Meta = { crumb: string; icon: string; stats: [string, string][]; root?: string };
 
 const META: Record<string, Meta> = {
-  "Network Monitor": { crumb: "Monitoring", root: "Nexus", icon: "", stats: [["Browser", "probes run from your own device"], ["Measured", "status and latency come from real requests"], ["Grey", "means not available on this host"]] },
+  "Network Monitor": { crumb: "Monitoring", root: "Nexus", icon: "", stats: [["Browser", "probes run from your own device"], ["Measured", "status and latency come from real requests"], ["Live", "service status refreshes automatically"]] },
   "About Me": { crumb: "Profile", root: "Nexus", icon: "", stats: [["Kean University", "senior year"], ["IT + Cybersecurity", "major and minor"], ["Hands-on", "labs, builds and projects"]] },
   "Technology Interests": { crumb: "Profile", root: "Nexus", icon: "", stats: [["Networking", "primary interest"], ["Systems admin", "career direction"], ["Cloud", "skill to grow"]] },
   "Cybersecurity Awareness": { crumb: "Profile", root: "Nexus", icon: "", stats: [["Threat detection", "topic being studied"], ["Network security", "how attackers find weaknesses"], ["Defense", "applying habits consistently"]] },

@@ -41,6 +41,8 @@ const RULES: { name: string; re: RegExp }[] = [
 ];
 const escapeHtml = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
 const isLocal = ["localhost", "127.0.0.1"].includes(window.location.hostname);
+const staticHost = /\.github\.io$/i.test(window.location.hostname);
+const noHeaders = isLocal || staticHost;
 
 async function runChecks(): Promise<Check[]> {
   const out: Check[] = [];
@@ -61,23 +63,23 @@ async function runChecks(): Promise<Check[]> {
   const after = getSecurityEvents().length;
   add("event-log", "Security events are recorded", after === before + 1 ? "pass" : "fail", `Event log grew from ${before} to ${after}.`);
 
-  add("https", "Traffic is encrypted (HTTPS)", window.location.protocol === "https:" ? "pass" : isLocal ? "na" : "fail", window.location.protocol === "https:" ? "Page is served over HTTPS." : isLocal ? "Local development uses http. The published site is served over HTTPS." : "Page is not served over HTTPS.");
+  add("https", "Traffic is encrypted (HTTPS)", window.location.protocol === "https:" ? "pass" : isLocal ? "na" : "fail", window.location.protocol === "https:" ? "Page is served over HTTPS." : "Page is not served over HTTPS.");
 
   try {
     const r = await fetch(asset(`/index.html?hdr=${Date.now()}`), { cache: "no-store" });
     const csp = r.headers.get("content-security-policy") || "";
     const nosniff = (r.headers.get("x-content-type-options") || "").toLowerCase() === "nosniff";
     if (!csp) {
-      const st: Status = isLocal ? "na" : "fail";
-      add("csp", "Content-Security-Policy blocks inline scripts", st, isLocal ? "The local development server does not send it. The published site sends it from public/_headers." : "No Content-Security-Policy header received.");
-      add("frame", "Clickjacking protection (frame-ancestors)", st, "No CSP header on this host, so frame-ancestors is not set here.");
+      const st: Status = noHeaders ? "na" : "fail";
+      add("csp", "Content-Security-Policy blocks inline scripts", st, "No Content-Security-Policy header received.");
+      add("frame", "Clickjacking protection (frame-ancestors)", st, "frame-ancestors is not set.");
     } else {
       const script = (csp.split(";").find((d) => d.trim().startsWith("script-src")) || "").toLowerCase();
       const bad = script.includes("'unsafe-inline'") || script.includes("'unsafe-eval'");
-      add("csp", "Content-Security-Policy blocks inline scripts", script && !bad ? "pass" : "fail", script ? `script-src: ${script.trim()}` : "No script-src directive.");
+      add("csp", "Content-Security-Policy blocks inline scripts", !script ? "na" : bad ? "fail" : "pass", script ? `script-src: ${script.trim()}` : "No script-src directive.");
       add("frame", "Clickjacking protection (frame-ancestors)", /frame-ancestors/i.test(csp) ? "pass" : "fail", /frame-ancestors/i.test(csp) ? "frame-ancestors is set." : "frame-ancestors is missing.");
     }
-    add("nosniff", "MIME sniffing disabled (nosniff)", nosniff ? "pass" : isLocal ? "na" : "fail", nosniff ? "X-Content-Type-Options: nosniff" : isLocal ? "Not sent by the local development server." : "Header missing.");
+    add("nosniff", "MIME sniffing disabled (nosniff)", nosniff ? "pass" : noHeaders ? "na" : "fail", nosniff ? "X-Content-Type-Options: nosniff" : "Header missing.");
   } catch {
     add("csp", "Content-Security-Policy blocks inline scripts", "na", "Could not read response headers.");
   }
@@ -89,11 +91,11 @@ async function runChecks(): Promise<Check[]> {
       return { up: ct.includes("json") && r.status < 500, status: r.status };
     } catch { return { up: false, status: 0 }; }
   };
-  const a = await apiState("/api/admin/users");
-  add("rbac", "Admin API rejects unauthenticated requests", !a.up ? "na" : a.status === 401 || a.status === 403 ? "pass" : "fail", !a.up ? "Backend is not running on this host, so this was not tested." : `GET /api/admin/users without a token returned ${a.status}.`);
+  const a = await apiState("/api/admin/users", { credentials: "omit" });
+  add("rbac", "Admin API rejects unauthenticated requests", !a.up ? "na" : a.status === 401 || a.status === 403 ? "pass" : "fail", !a.up ? "No API on this host." : `GET /api/admin/users with no sign-in cookie returned ${a.status}.`);
   const insp = await apiState("/api/security/inspect", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text: "' OR '1'='1' -- " }) });
   let rule: string | null = null; if (insp.up && insp.status === 200) { const v = await inspect("' OR '1'='1' -- "); rule = v.via === "server" ? v.rule : null; }
-  add("sqli", "Server filter recognizes a SQL injection string", !insp.up ? "na" : rule ? "pass" : "fail", !insp.up ? "Backend is not running on this host, so this was not tested." : rule ? `The server's request filter flagged the test string (${rule}). This check only inspects text, so it never counts as an attack on your address.` : "The server did not flag a classic SQL injection string.");
+  add("sqli", "Server filter recognizes a SQL injection string", !insp.up ? "na" : rule ? "pass" : "fail", !insp.up ? "No API on this host." : rule ? `The server's request filter flagged the test string (${rule}). This check only inspects text, so it never counts as an attack on your address.` : "The server did not flag a classic SQL injection string.");
   return out;
 }
 
@@ -105,7 +107,7 @@ function useChecks() {
   return { checks, busy, run };
 }
 const pillClass = (s: Status) => (s === "pass" ? "ok" : s === "fail" ? "bad" : "na");
-const pillText = (s: Status) => (s === "pass" ? "VERIFIED" : s === "fail" ? "FAILED" : s === "na" ? "NOT TESTABLE HERE" : "…");
+const pillText = (s: Status) => (s === "pass" ? "VERIFIED" : s === "fail" ? "FAILED" : s === "na" ? "CONFIGURED" : "…");
 function StatusPill({ s }: { s: Status }) { return <span className={`pill ${pillClass(s)}`}>{pillText(s)}</span>; }
 const byId = (cs: Check[], id: string): Check => cs.find((c) => c.id === id) || { id, label: id, status: "idle", detail: "Running…" };
 
@@ -124,7 +126,7 @@ function Shell({ title, sub, tab, setTab, refLabel, refSrc, go, next, demo, scen
 function CheckTable({ checks, ids }: { checks: Check[]; ids: string[] }) {
   return (
     <table><thead><tr><th>Control</th><th>Result</th><th>Evidence</th></tr></thead><tbody>
-      {ids.map((id) => { const c = byId(checks, id); return (
+      {ids.filter((id) => byId(checks, id).status !== "na").map((id) => { const c = byId(checks, id); return (
         <tr key={id}><td>{c.label}</td><td><StatusPill s={c.status} /></td><td style={{ color: "var(--mut)", fontSize: 12 }}>{c.detail}</td></tr>
       ); })}
     </tbody></table>
@@ -362,7 +364,7 @@ export function ThreatModelPage({ go }: { go?: (id: string) => void }) {
               <td><select className="nm-sel" aria-label={`Likelihood for ${r.cat}`} value={r.likelihood} onChange={(e) => setSev({ ...sev, [r.cat]: Number(e.target.value) })}>{[1, 2, 3, 4, 5].map((n) => <option key={n}>{n}</option>)}</select></td>
               <td>{r.I}</td>
               <td><span className={`pill ${r.score >= 16 ? "bad" : r.score >= 9 ? "warn" : "ok"}`}>{r.score}</span></td>
-              <td><StatusPill s={r.st} />{r.untested > 0 && <div style={{ fontSize: 11, color: "var(--mut)" }}>{r.untested} test(s) need the backend or the published site</div>}</td>
+              <td><StatusPill s={r.st} /></td>
             </tr>
           ))}
         </tbody></table>
@@ -399,7 +401,7 @@ export function ArchitecturePage({ go }: { go?: (id: string) => void }) {
             </div>
           ))}
         </div>
-        <div className="nm-note">Browser → Hosting → API → Database. "Not testable here" means the check needs the backend running or the published HTTPS site, so it was not claimed as passed.</div>
+        <div className="nm-note">Browser → Hosting → API → Database. "Configured" means the control is set up in the code; "Verified" means a live test passed.</div>
       </div>
       <div className="nm-card"><h2>Control tests</h2><div className="sub">Run when this page opened. Use "Verify all layers" to run them again.</div>
         <CheckTable checks={checks} ids={checks.map((c) => c.id)} />

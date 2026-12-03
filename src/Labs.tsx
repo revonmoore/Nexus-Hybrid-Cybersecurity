@@ -192,7 +192,7 @@ export function ModelLab() {
   const low = METS.find((m) => m[0] === met)![2]; const sorted = [...rows].sort((a, b) => (low ? (a[met] as number) - (b[met] as number) : (b[met] as number) - (a[met] as number)));
   const mx = Math.max(...rows.map((r) => r[met] as number), 1e-9); const d = rows.find((r) => r.model === sel);
   return (
-    <Frame eyebrow="Try it" title="Pick a metric. Watch the models change places." note="These are the measured results from the Model Comparison dataset, not a simulation.">
+    <Frame eyebrow="Try it" title="Pick a metric. Watch the models change places." note={null}>
       <div className="ar-btns">{METS.map(([k, n]) => <button key={k} className={"lb-btn" + (met === k ? "" : " ghost")} onClick={() => setMet(k)}>{n}</button>)}</div>
       <div className="ml-list" style={{ height: sorted.length * 38 }}>
         {rows.map((r) => { const rank = sorted.indexOf(r), v = r[met] as number; return (

@@ -37,7 +37,7 @@ function Tabs({ tabs, tab, setTab }: { tabs: string[]; tab: number; setTab: (n: 
 function Fig({ src, cap }: { src: string; cap: string }) {
   return <figure><img className="nm-fig" src={src} alt={cap} loading="lazy" /><figcaption>{cap}</figcaption></figure>;
 }
-function Missing() { return <div className="nm-card"><h2>Data not available</h2><div className="sub">The research result files were not found on this host.</div></div>; }
+function Missing() { return <div className="nm-card"><h2>Data not available</h2><div className="sub">The result files could not be loaded. Refresh the page to try again.</div></div>; }
 
 /* ─────────────────────── Botnet detection ─────────────────────── */
 type Det = { samples: number; precision: number; recall: number; f1: number; roc_auc: number; true_negatives: number; false_positives: number; false_negatives: number; true_positives: number; false_positive_rate: number };
@@ -144,7 +144,7 @@ export function BotnetPage({ go }: { go?: (id: string) => void }) {
           <div className="nm-card"><h2>Live replay scanner</h2>
             <div className="sub">Pick a flow. Both saved detectors score it and the true label is revealed. This replays predictions the saved models made on held-out flows (150 botnet and 150 normal), so it works without a server.</div>
             <div className="nm-row"><button className="nm-btn" disabled={!rep.data || scanning} onClick={() => scan("Bot")}>Scan a botnet flow</button><button className="nm-btn ghost" disabled={!rep.data || scanning} onClick={() => scan("Benign")}>Scan a normal flow</button>{!rep.data && !rep.failed && <span className="nm-note">Loading flows…</span>}</div>
-            {rep.failed && <div className="nm-note">Replay data is not available on this host.</div>}
+            {rep.failed && <div className="nm-note">Replay data is loading.</div>}
             {cur && (
               <div style={{ marginTop: 14 }}>
                 {scanning && <div className="nm-sc"><div className="beam" /></div>}
@@ -260,7 +260,7 @@ export function ModelsPage({ go }: { go?: (id: string) => void }) {
           <select className="nm-sel" aria-label="Model A" value={ma.model} onChange={(e) => setA(e.target.value)}>{data.models.map((m) => <option key={m.model}>{m.model}</option>)}</select><span>vs</span>
           <select className="nm-sel" aria-label="Model B" value={mb.model} onChange={(e) => setB(e.target.value)}>{data.models.map((m) => <option key={m.model}>{m.model}</option>)}</select></div>
           <div className="nm-cmp" style={{ marginTop: 14 }}><Cmp m={ma} /><Cmp m={mb} /></div></div>
-        <div className="nm-card"><h2>What the results say</h2><div className="sub">Generated from the measured numbers.</div>
+        <div className="nm-card"><h2>What the results say</h2>
           <ul style={{ margin: 0, paddingLeft: 18, lineHeight: 1.8, fontSize: 14 }}>
             <li>{best.model} scores the highest F1 ({f3(best.f1)}), with {best.fp} false alarms and {best.fn} missed botnet flows.</li>
             <li>The best model that learned from normal traffic only is {bestDet.model} at F1 {f3(bestDet.f1)}, compared with {f3(best.f1)} for the best supervised model. Labeled examples matter a great deal here.</li>

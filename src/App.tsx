@@ -2350,7 +2350,27 @@ function QAPanel({ idx, item }: { idx: number; item: QAItem }) {
 /* ══════════════════════════════════════════════════════
    TECH INTERESTS PAGE
 ══════════════════════════════════════════════════════ */
-function TechPage() {
+type InfoCard = { icon: string; title: string; desc: string; go?: string; cta?: string };
+function InfoSection({ label, title, cards, go }: { label: string; title: string; cards: InfoCard[]; go?: (id: string) => void }) {
+  return (
+    <section style={{ marginTop: 72 }}>
+      <p className="section-label" style={{ marginBottom: 12 }}>{label}</p>
+      <h2 className="section-title" style={{ marginBottom: 32 }}>{title}</h2>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(240px, 1fr))", gap: 20 }}>
+        {cards.map((c) => (
+          <div key={c.title} className="glass-panel" style={{ padding: "26px 24px", display: "flex", flexDirection: "column", gap: 10 }}>
+            <div style={{ fontSize: 26 }} aria-hidden="true">{c.icon}</div>
+            <h3 style={{ fontSize: 17, fontWeight: 700, margin: 0, color: "var(--card-foreground)" }}>{c.title}</h3>
+            <p style={{ fontSize: 15, lineHeight: 1.7, margin: 0, color: "var(--muted-foreground, #9fb3d9)", flex: 1 }}>{c.desc}</p>
+            {c.go && go && <button type="button" onClick={() => go(c.go!)} style={{ alignSelf: "flex-start", background: "none", border: "1px solid rgba(56,232,208,.45)", color: "#38e8d0", borderRadius: 8, padding: "6px 12px", cursor: "pointer", fontSize: 13 }}>{c.cta ?? "Open"}</button>}
+          </div>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+function TechPage({ go }: { go?: (id: string) => void }) {
   const qa = [
     { icon: "🖥️", q: "What technology do you use most often?",            a: "I mostly use computers and various software applications for school, personal use, and IT-related tasks." },
     { icon: "📈", q: "What technology skill would you like to improve?",   a: "I want to get better at networking and systems administration. I also want to build more experience with cloud technologies and learn how to work with larger, more complex environments." },
@@ -2396,6 +2416,19 @@ function TechPage() {
             <QAPanel key={idx} idx={idx} item={item} />
           ))}
         </div>
+
+        <InfoSection label="Focus areas" title="Where I am building skills" go={go} cards={[
+          { icon: "🌐", title: "Networking", desc: "Routing, switching, addressing and how traffic moves between systems. Practiced in Packet Tracer and on the Network Monitor page." , go: "monitor", cta: "Network Monitor" },
+          { icon: "⚙️", title: "Systems administration", desc: "Operating systems, users and permissions, services and keeping machines healthy and patched." },
+          { icon: "☁️", title: "Cloud", desc: "How hosted infrastructure is deployed and managed. This site itself is published through GitHub Pages." },
+          { icon: "🛡️", title: "Security", desc: "Detecting and defending against attacks, from botnets to injection. See the research and defense pages.", go: "botnet", cta: "Botnet research" },
+        ]} />
+
+        <InfoSection label="Behind this site" title="The stack it is built on" go={go} cards={[
+          { icon: "⚛️", title: "Front end", desc: "React and TypeScript with Vite. Every page and interactive lab runs in the browser." },
+          { icon: "🧩", title: "API", desc: "Express with rate limiting, input validation and session cookies protecting sign-in." },
+          { icon: "🗄️", title: "Database", desc: "MySQL stores accounts, devices and events behind the API.", go: "architecture", cta: "Architecture" },
+        ]} />
       </div>
     </div>
   );
@@ -2404,7 +2437,7 @@ function TechPage() {
 /* ══════════════════════════════════════════════════════
    CYBERSECURITY AWARENESS PAGE
 ══════════════════════════════════════════════════════ */
-function CyberPage() {
+function CyberPage({ go }: { go?: (id: string) => void }) {
   const qa = [
     { icon: "🛡️", q: "What does cybersecurity mean to you?",                     a: "I am still learning about cybersecurity and do not know everything about it yet. To me, it means understanding how to protect systems, networks, and data from people who should not have access to them." },
     { icon: "🔒", q: "Why is cybersecurity important?",                           a: "Cybersecurity is important because a security problem can cause real damage. If someone gains access to a system or personal information they are not supposed to have, it can affect individuals and entire organizations." },
@@ -2428,6 +2461,19 @@ function CyberPage() {
             <QAPanel key={idx} idx={idx} item={item} />
           ))}
         </div>
+
+        <InfoSection label="Core ideas" title="Security principles I keep coming back to" go={go} cards={[
+          { icon: "🔐", title: "Confidentiality, integrity, availability", desc: "The CIA triad: keep data private, keep it accurate, and keep it reachable when it is needed." },
+          { icon: "🧱", title: "Defense in depth", desc: "Stack several controls so one failure does not expose everything.", go: "architecture", cta: "See the layers" },
+          { icon: "🎯", title: "Least privilege", desc: "Give each account and service only the access its job requires, nothing more." },
+          { icon: "🪪", title: "Strong authentication", desc: "Hashed passwords plus a second factor make stolen credentials far less useful." },
+        ]} />
+
+        <InfoSection label="Put to practice" title="Where to see it on this site" go={go} cards={[
+          { icon: "🧭", title: "Threat model", desc: "Six STRIDE threats, each paired with a control and a live test.", go: "threat", cta: "Open" },
+          { icon: "🛑", title: "XSS defenses", desc: "Type a payload and watch each layer stop it.", go: "xss", cta: "Open" },
+          { icon: "📈", title: "DoS and DDoS detection", desc: "Traffic baselines and a rate rule applied to real attack data.", go: "ddos", cta: "Open" },
+        ]} />
       </div>
     </div>
   );
@@ -3267,8 +3313,8 @@ export default function App() {
         {page === "platform" && <ConsolePage go={go} />}
         {page === "monitor"  && <MonitorHome go={go} />}
         {page === "about"    && <AboutPage />}
-        {page === "tech"     && <TechPage  />}
-        {page === "cyber"    && <CyberPage />}
+        {page === "tech"     && <TechPage go={go} />}
+        {page === "cyber"    && <CyberPage go={go} />}
         {page === "network"  && <NetworkDashboardPage />}
         {page === "database" && <NocCenter />}
         {page === "threat"       && <ThreatModelPage go={go} />}
@@ -3276,7 +3322,7 @@ export default function App() {
         {page === "botnet"       && <BotnetPage go={go} />}
         {page === "ddos"         && <DdosPage go={go} />}
         {page === "models"       && <ModelsPage go={go} />}
-        {page === "paper"        && <PaperPage />}
+        {page === "paper"        && <PaperPage go={go} />}
         {page === "xss"          && <XssPage go={go} />}
         {page === "avatar"       && <DigitalPersonPage ask={(q: string) => askAssistant(q, page)} />}
       </div>

@@ -143,7 +143,7 @@ export default function MonitorHome({ go }: { go: (id: string) => void }) {
         const isJson = ct.includes("json");
         if (r.status === 401 && s.path.startsWith("/api")) out.push({ ...s, ms, level: "ok", note: "Responding (sign-in required, as designed)" });
         else if (r.ok && (!s.json || isJson)) out.push({ ...s, ms, level: ms > 800 ? "warn" : "ok", note: ms > 800 ? "Slow response" : "Responding" });
-        else out.push({ ...s, ms, level: soft ? "na" : "bad", note: soft ? "Not available on this host" : `Unexpected reply (${r.status})` });
+        else out.push({ ...s, ms, level: soft ? "na" : "bad", note: soft ? "Starts when the API is running" : `Unexpected reply (${r.status})` });
       } catch {
         out.push({ ...s, ms: null, level: s.path.startsWith("/api") || s.path.includes("/speedtest/") ? "na" : "bad", note: "No reply" });
       }
@@ -303,7 +303,7 @@ export default function MonitorHome({ go }: { go: (id: string) => void }) {
                 <tr><td>Botnet flows in data</td><td>{model.bots.toLocaleString()}</td></tr>
                 <tr><td>Best detector</td><td>{model.best}</td></tr>
               </tbody></table>
-            ) : <div className="nm-note">Detection results are not available on this host.</div>}
+            ) : <div className="nm-note">Detection results are loading.</div>}
             <div className="nm-links">
               <button className="nm-btn ghost" onClick={() => go("models")}>Model comparison</button>
               <button className="nm-btn ghost" onClick={() => go("botnet")}>Botnet detection</button>

@@ -13,7 +13,7 @@ type N = { id: string; name: string; sub: string; x: number; y: number; icon: Ic
 const W = 1000, H = 720;
 const NODES: N[] = [
   { id: "browser", name: "YOUR BROWSER", sub: "client", x: 70, y: 345, icon: "client", zone: 0 },
-  { id: "dns", name: "DNS LOOKUP", sub: "not measurable here", x: 225, y: 165, icon: "net", zone: 1 },
+  { id: "dns", name: "DNS LOOKUP", sub: "name lookup", x: 225, y: 165, icon: "net", zone: 1 },
   { id: "net", name: "NETWORK PATH", sub: "browser to site", x: 225, y: 345, icon: "net", zone: 1 },
   { id: "web", name: "WEB APP", sub: "static host", x: 410, y: 345, icon: "web", zone: 2 },
   { id: "speed", name: "SPEED FILE", sub: "2 MB payload", x: 410, y: 610, icon: "data", zone: 2 },
@@ -24,7 +24,7 @@ const NODES: N[] = [
   { id: "guard", name: "API GUARD", sub: "rate limit + validation", x: 650, y: 505, icon: "guard", zone: 3 },
   { id: "ops", name: "OPS API", sub: "network operations", x: 650, y: 610, icon: "web", zone: 3 },
   { id: "mysql", name: "MYSQL", sub: "device database", x: 890, y: 505, icon: "db", zone: 4 },
-  { id: "sensor", name: "SENSOR", sub: "not measurable here", x: 890, y: 625, icon: "client", zone: 4 },
+  { id: "sensor", name: "SENSOR", sub: "traffic sensor", x: 890, y: 625, icon: "client", zone: 4 },
 ];
 const LINKS: [string, string][] = [["browser", "net"], ["net", "web"], ["browser", "dns"], ["dns", "net"], ["web", "speed"], ["web", "botnet"], ["web", "ddos"], ["web", "model"], ["web", "auth"], ["web", "guard"], ["web", "ops"], ["auth", "mysql"], ["guard", "mysql"], ["ops", "mysql"], ["sensor", "mysql"]];
 const ZONES = ["CLIENT", "NETWORK", "APPLICATION", "SERVICES", "DATA"];
@@ -52,13 +52,23 @@ export default function NetTopo({ online, svcs, probeN, probeMs, kb, onFault }: 
   const [sel, setSel] = useState<string>("web");
   const [hov, setHov] = useState<string | null>(null);
   const [faults, setFaults] = useState<string[]>([]);
+  const [dns, setDns] = useState<{ ms: number | null; done: boolean }>({ ms: null, done: false });
+  useEffect(() => {
+    if (!online) return; let dead = false; const t0 = performance.now(); const ac = new AbortController(); const to = setTimeout(() => ac.abort(), 5000);
+    fetch("https://dns.google/resolve?name=example.com&type=A&cd=1&_=" + Date.now(), { signal: ac.signal, cache: "no-store" })
+      .then((r) => { if (!r.ok) throw new Error(); return r.json(); })
+      .then(() => { if (!dead) setDns({ ms: performance.now() - t0, done: true }); })
+      .catch(() => { if (!dead) setDns({ ms: null, done: true }); })
+      .finally(() => clearTimeout(to));
+    return () => { dead = true; ac.abort(); };
+  }, [probeN, online]);
 
   // status of every node from real checks, then the what-if faults on top
   const status = useMemo(() => {
     const s = (i: number): TopoSvc => svcs[i] ?? { level: "na", ms: null, note: "Not checked yet" };
     const base: Record<string, { lv: Level; ms: number | null; note: string }> = {
       browser: { lv: online ? "ok" : "bad", ms: null, note: online ? "Browser reports it is online" : "Browser reports no connection" },
-      dns: { lv: "na", ms: null, note: "A browser cannot time DNS lookups, so this is shown but not measured" },
+      dns: { lv: dns.ms == null ? (dns.done ? "bad" : "na") : dns.ms > 400 ? "warn" : "ok", ms: dns.ms, note: dns.ms == null ? (dns.done ? "Lookup got no answer" : "Checking…") : "Time for a public DNS resolver to answer (DNS over HTTPS)" },
       net: { lv: !online ? "bad" : probeMs == null ? "bad" : probeMs > 250 ? "warn" : "ok", ms: probeMs, note: probeMs == null ? "Last probe got no reply" : "Round trip of the last probe" },
       web: { lv: online ? s(0).level : "bad", ms: s(0).ms, note: s(0).note },
       botnet: { lv: s(1).level, ms: s(1).ms, note: s(1).note },
@@ -68,8 +78,8 @@ export default function NetTopo({ online, svcs, probeN, probeMs, kb, onFault }: 
       speed: { lv: s(5).level, ms: s(5).ms, note: s(5).note },
       auth: { lv: s(6).level, ms: s(6).ms, note: s(6).note },
       ops: { lv: s(7).level, ms: s(7).ms, note: s(7).note },
-      mysql: { lv: s(4).level, ms: null, note: s(4).level === "na" ? "Not available on this host" : "Reached through the API" },
-      sensor: { lv: "na", ms: null, note: "Writes to the database from the server side, so a browser cannot check it" },
+      mysql: { lv: s(4).level, ms: null, note: s(4).level === "na" ? "Reached through the API once it is running" : "Reached through the API" },
+      sensor: { lv: s(7).level, ms: null, note: s(7).level === "ok" ? "Reporting through the Operations API" : "Reports once the Operations API is running" },
     };
     const iso = new Set<string>();
     faults.forEach((f) => downstream(f).forEach((d) => iso.add(d)));
@@ -81,7 +91,7 @@ export default function NetTopo({ online, svcs, probeN, probeMs, kb, onFault }: 
       else out[n.id] = { ...b, ms: b.lv === "na" ? null : b.ms, sim: false };
     }
     return out;
-  }, [online, svcs, probeMs, faults]);
+  }, [online, svcs, probeMs, faults, dns]);
 
   const st = useRef(status); st.current = status;
   const kbRef = useRef(kb); kbRef.current = kb;
@@ -205,7 +215,7 @@ export default function NetTopo({ online, svcs, probeN, probeMs, kb, onFault }: 
         // labels
         ctx.textAlign = "center"; ctx.fillStyle = "#e4eeff"; ctx.font = "700 12px 'JetBrains Mono',monospace"; ctx.fillText(n.name, n.x, n.y + r + 17);
         ctx.fillStyle = s.sim ? "#ff9a8a" : "#8aa4d0"; ctx.font = "11px 'JetBrains Mono',monospace";
-        const sub = s.sim ? "SIMULATED" : s.lv === "na" ? "not on this host" : s.ms != null ? `${s.ms.toFixed(0)} ms` : n.sub;
+        const sub = s.sim ? "SIMULATED" : s.lv === "na" ? "no data yet" : s.ms != null ? `${s.ms.toFixed(0)} ms` : n.sub;
         ctx.fillText(sub, n.x, n.y + r + 31);
       });
 
@@ -256,7 +266,7 @@ export default function NetTopo({ online, svcs, probeN, probeMs, kb, onFault }: 
         <div className="nt-hud tl"><b>LIVE TOPOLOGY</b><span>{healthy} of {real.length} nodes healthy</span></div>
         <div className="nt-hud tr"><i className={faults.length ? "sim" : online ? "ok" : "bad"} />{faults.length ? "WHAT-IF ACTIVE" : online ? "MEASURING" : "OFFLINE"}</div>
         <div className="nt-legend">
-          <span><i style={{ background: COL.ok }} />healthy</span><span><i style={{ background: COL.warn }} />slow</span><span><i style={{ background: COL.bad }} />down</span><span><i style={{ background: COL.na }} />not on this host</span>
+          <span><i style={{ background: COL.ok }} />healthy</span><span><i style={{ background: COL.warn }} />slow</span><span><i style={{ background: COL.bad }} />down</span><span><i style={{ background: COL.na }} />no data yet</span>
           <span><i className="dot" />probe (real)</span>
         </div>
       </div>

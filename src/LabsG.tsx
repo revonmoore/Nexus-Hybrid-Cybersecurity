@@ -312,7 +312,7 @@ export function BitFighter() {
 
   const L = LEVELS[Math.min(4, h.level - 1)]!;
   return (
-    <Frame eyebrow="Arcade" title="Bit Fighter: clean the network of viruses" note="A browser game. Five levels, a different boss on each, and the wave patterns are random every run.">
+    <Frame eyebrow="Arcade" title="Bit Fighter: clean the network of viruses" note={null}>
       <div className="bb">
         <div className="bb-bar">
           <span><small>SCORE</small><b>{h.score.toLocaleString()}</b></span>

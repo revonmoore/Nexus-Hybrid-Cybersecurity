@@ -33,7 +33,7 @@ export function ThreatGame() {
   const restart = () => { setDeck(shuf(SCS).slice(0, 8)); setI(0); setLives(3); setScore(0); setShield({}); setHurt({}); };
   const tgt = sc ? NODES[sc.node] : NODES.api;
   return (
-    <Frame eyebrow="Threat modeling game" title="An attacker is coming for your app. Pick the right defense." note="Each round shows a real STRIDE threat. Wrong answers cost a life. The scenarios are shuffled every game.">
+    <Frame eyebrow="Threat modeling game" title="An attacker is coming for your app. Pick the right defense." note={null}>
       <div className="tg-top"><span>Score <b>{score}</b></span><span>Round <b>{Math.min(i + 1, deck.length)}/{deck.length}</b></span><span className="tg-lives" aria-label={`${lives} lives`}>{"♥".repeat(Math.max(0, lives))}<i>{"♥".repeat(3 - Math.max(0, lives))}</i></span></div>
       <div className="tg-map">
         <svg viewBox="0 0 100 100" preserveAspectRatio="none" className="tg-lines"><g stroke="rgba(255,255,255,.18)" strokeWidth=".4" fill="none"><path d="M34,20 L62,50 L90,50 M34,80 L62,50" /></g></svg>
@@ -89,7 +89,7 @@ export function ArchGate() {
   }, []);
   const clickCanvas = (e: React.MouseEvent<HTMLCanvasElement>) => { const r = e.currentTarget.getBoundingClientRect(); const x = ((e.clientX - r.left) / r.width) * 1000; const g = GX.findIndex((gx) => Math.abs(gx - x) < 40); if (g >= 0) setOn((o) => ({ ...o, [GATES[g]!.id]: !o[GATES[g]!.id] })); };
   return (
-    <Frame eyebrow="Live gauntlet" title="Traffic never stops. Switch gates off and watch what slips through." note="Simulation in your browser. Click a gate to switch it. Attackers keep coming; real visitors (teal) should always get through.">
+    <Frame eyebrow="Live gauntlet" title="Traffic never stops. Switch gates off and watch what slips through." note={null}>
       <div className="ar-btns">{BTN2.map(([k, n]) => <button key={k} className="lb-btn red" onClick={() => fire.current(k)}>Send {n}</button>)}</div>
       <canvas ref={cv} className="ag-cv" onClick={clickCanvas} aria-label="Live traffic passing four defensive gates" />
       <div className="ds-stats ag-st"><div><small>Visitors served</small><b className="g">{st.served}</b></div><div><small>Attacks blocked</small><b className="y">{st.blocked}</b></div><div><small>Breaches</small><b className={st.breach ? "r" : "g"}>{st.breach}</b></div>
@@ -143,7 +143,7 @@ export function DosGame() {
     raf = requestAnimationFrame(frame); return () => { cancelAnimationFrame(raf); removeEventListener("resize", rs); c.removeEventListener("pointerdown", down); io.disconnect(); };
   }, []);
   return (
-    <Frame eyebrow="Defend the server" title="Survive the waves. Click attackers to ban them." note="A game built on real DoS defenses: a rate limiter, source banning, and detection by spotting abnormal traffic. The limiter also drops a few real visitors, like real life.">
+    <Frame eyebrow="Defend the server" title="Survive the waves. Click attackers to ban them." note={null}>
       <div className="ar-btns"><button className="lb-btn" onClick={() => ctlReset()}>{h.over ? "Try again" : h.run ? "Restart" : "Start defending"}</button><button className="lb-btn red" disabled={!h.run || h.cd > 0} onClick={() => ctl.current.shock()}>{h.cd > 0 ? `Shockwave ${h.cd}s` : "Shockwave: wipe all attackers"}</button>
         <label className={"lb-sw" + (lim ? " on" : "")}><input type="checkbox" checked={lim} onChange={(e) => setLim(e.target.checked)} /><i /><b>Rate limiter {lim ? "ON" : "OFF"}</b></label></div>
       <div className="dg-wrap"><canvas ref={cv} className="dg-cv" aria-label="Defend the server game" />

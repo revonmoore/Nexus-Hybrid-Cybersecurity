@@ -173,7 +173,7 @@ export function BitGame() {
   }, []);
 
   return (
-    <Frame eyebrow="Arcade" title="Bit Blaster" note="A browser game. The numbers are random every run, and the turret only fires when your bits add up to a packet's number.">
+    <Frame eyebrow="Arcade" title="Bit Blaster" note={null}>
       <div className="bb">
         <div className="bb-bar">
           <span><small>SCORE</small><b>{h.score.toLocaleString()}</b></span>
