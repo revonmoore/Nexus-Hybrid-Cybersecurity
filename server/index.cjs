@@ -4,7 +4,7 @@ const express=require('express'),helmet=require('helmet'),crypto=require('node:c
 const {rateLimit}=require('express-rate-limit');const {authenticator}=require('otplib');const pool=require('./db.cjs');
 const app=express();app.disable('x-powered-by');
 app.use(helmet({contentSecurityPolicy:{directives:{defaultSrc:["'self'"],scriptSrc:["'self'"],styleSrc:["'self'","'unsafe-inline'",'https://fonts.googleapis.com'],imgSrc:["'self'",'data:'],connectSrc:["'self'"],fontSrc:["'self'",'data:','https://fonts.gstatic.com'],objectSrc:["'none'"],frameAncestors:["'none'"]}}}));
-app.use(express.json({limit:'64kb'}));app.disable('x-powered-by');app.use(require('./hardening.cjs').createHardening({pool,log:(m)=>console.warn('[hardening]',m)}).middleware);app.use('/api/auth',rateLimit({windowMs:15*60*1000,limit:30,standardHeaders:'draft-8',legacyHeaders:false}));
+app.use(express.json({limit:'64kb'}));app.disable('x-powered-by');app.use(require('./hardening.cjs').createHardening({pool,allowedOrigins:['http://127.0.0.1:5174','http://localhost:5174',...String(process.env.ALLOWED_ORIGINS||'').split(',').map(s=>s.trim()).filter(Boolean)],log:(m)=>console.warn('[hardening]',m)}).middleware);app.use('/api/auth',rateLimit({windowMs:15*60*1000,limit:30,standardHeaders:'draft-8',legacyHeaders:false}));
 const safe=(v,max=160)=>typeof v==='string'?v.trim().slice(0,max):'';
 const isIp=s=>require('node:net').isIP(s)>0;
 const sha=s=>crypto.createHash('sha256').update(s).digest('hex');
