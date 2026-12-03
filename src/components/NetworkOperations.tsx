@@ -1,4 +1,4 @@
-
+import TicketManagement from './TicketManagement';
 import UnifiedThreatStatus from "./UnifiedThreatStatus";
 import React, { useEffect, useState } from 'react';
 import { api } from '../services/database';
@@ -67,7 +67,6 @@ export default function NetworkOperations() {
   const [incidents, setIncidents] = useState<Incident[]>([]);
   const [links, setLinks] = useState<any[]>([]);
   const [policies, setPolicies] = useState<any[]>([]);
-  const [tickets, setTickets] = useState<any[]>([]);
   const [audit, setAudit] = useState<any[]>([]);
   const [metrics, setMetrics] = useState<Metric[]>([]);
 
@@ -98,11 +97,6 @@ export default function NetworkOperations() {
     policy_name: '',
     policy_type: 'block',
     target: '',
-  });
-
-  const [ticket, setTicket] = useState({
-    subject: '',
-    description: '',
   });
 
   async function load() {
@@ -139,12 +133,6 @@ export default function NetworkOperations() {
     if (tab === 'policies') {
       api('/policies')
         .then(d => setPolicies(d.rows))
-        .catch(e => setError(e.message));
-    }
-
-    if (tab === 'tickets') {
-      api('/tickets')
-        .then(d => setTickets(d.rows))
         .catch(e => setError(e.message));
     }
 
@@ -275,9 +263,6 @@ export default function NetworkOperations() {
         setPolicies((await api('/policies')).rows);
       }
 
-      if (tab === 'tickets') {
-        setTickets((await api('/tickets')).rows);
-      }
     } catch (e) {
       setError((e as Error).message);
     }
@@ -1260,57 +1245,7 @@ export default function NetworkOperations() {
         </div>
       )}
 
-      {tab === 'tickets' && (
-        <div style={panel}>
-          <h2>Support tickets</h2>
-
-          <form
-            onSubmit={e => {
-              e.preventDefault();
-              action('/tickets', ticket);
-            }}
-            style={{
-              display: 'flex',
-              gap: 8,
-              flexWrap: 'wrap',
-            }}
-          >
-            <input
-              style={field}
-              required
-              placeholder="Subject"
-              value={ticket.subject}
-              onChange={e =>
-                setTicket({
-                  ...ticket,
-                  subject: e.target.value,
-                })
-              }
-            />
-
-            <input
-              style={field}
-              required
-              placeholder="Description"
-              value={ticket.description}
-              onChange={e =>
-                setTicket({
-                  ...ticket,
-                  description: e.target.value,
-                })
-              }
-            />
-
-            <button style={button}>Submit ticket</button>
-          </form>
-
-          {tickets.map(t => (
-            <p key={t.ticket_id}>
-              {t.subject} · {t.status}
-            </p>
-          ))}
-        </div>
-      )}
+      {tab === 'tickets' && <TicketManagement />}
 
       {tab === 'audit' && (
         <div style={panel}>

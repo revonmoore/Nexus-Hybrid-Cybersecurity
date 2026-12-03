@@ -12,7 +12,16 @@
     "check": "tsc --noEmit",
     "verify": "node scripts/verify-static.cjs && tsc --noEmit",
     "collector": "node server/icmp-collector.cjs",
-    "lab": "node lab/server.cjs"
+    "lab": "node lab/server.cjs",
+    "lab:setup": "node scripts/lab-setup.cjs",
+    "account:reset": "node scripts/reset-password.cjs",
+    "noc": "node server/noc-run.cjs",
+    "noc:seed": "node server/noc-seed.cjs",
+    "noc:test": "node scripts/noc-selftest.cjs",
+    "sensor": "node server/sensor.cjs",
+    "sensor:test": "node scripts/sensor-selftest.cjs",
+    "up": "node scripts/dev-all.cjs",
+    "db:setup": "node scripts/db-setup.cjs"
   },
   "dependencies": {
     "react": "^19.0.0",

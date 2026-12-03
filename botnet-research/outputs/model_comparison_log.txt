@@ -1,0 +1,27 @@
+========================================================================
+MODEL COMPARISON  (real CIC-IDS2017 Botnet-Friday flows)
+========================================================================
+Flows: 176,038 | Bot: 1,437 (0.816%) | features: 77
+Split by blocks of 2,000 rows (draw 1): train 122,038 rows (872 Bot), test 54,000 rows (565 Bot)
+Features kept after removing constant columns: 67 (supervised), 67 (detectors)
+
+Supervised classifiers (trained on labeled training rows)
+  Logistic Regression    F1=0.3598 P=0.2193 R=1.0000 ROC-AUC=0.9967 PR-AUC=0.7065 FPR=3.7635% | train F1=0.2769 | fit 2.0s
+  Naive Bayes            F1=0.0705 P=0.0365 R=1.0000 ROC-AUC=0.8898 PR-AUC=0.0458 FPR=27.8918% | train F1=0.0452 | fit 0.1s
+  K-Nearest Neighbors    F1=0.9153 P=0.9647 R=0.8708 ROC-AUC=0.9848 PR-AUC=0.9514 FPR=0.0337% | train F1=0.9466 | fit 0.0s
+  Decision Tree          F1=0.9744 P=0.9718 R=0.9770 ROC-AUC=0.9883 PR-AUC=0.9496 FPR=0.0299% | train F1=1.0000 | fit 0.7s
+  Random Forest          F1=0.9273 P=0.9533 R=0.9027 ROC-AUC=0.9998 PR-AUC=0.9869 FPR=0.0468% | train F1=0.9927 | fit 1.8s
+  Extra Trees            F1=0.8921 P=0.9225 R=0.8637 ROC-AUC=0.9862 PR-AUC=0.9412 FPR=0.0767% | train F1=1.0000 | fit 1.2s
+  Gradient Boosting      F1=0.9283 P=0.8772 R=0.9858 ROC-AUC=0.9999 PR-AUC=0.9912 FPR=0.1460% | train F1=0.9024 | fit 12.7s
+  AdaBoost               F1=0.9370 P=1.0000 R=0.8814 ROC-AUC=0.9999 PR-AUC=0.9944 FPR=0.0000% | train F1=0.9498 | fit 57.1s
+  Linear SVM             F1=0.3779 P=0.2330 R=1.0000 ROC-AUC=0.9971 PR-AUC=0.7512 FPR=3.4809% | train F1=0.2951 | fit 14.4s
+  Neural Network (MLP)   F1=0.8943 P=1.0000 R=0.8088 ROC-AUC=0.9979 PR-AUC=0.9206 FPR=0.0000% | train F1=0.9249 | fit 5.9s
+
+Benign-only anomaly detectors (never see a Bot flow in training)
+  Isolation Forest       F1=0.0000 P=0.0000 R=0.0000 ROC-AUC=0.7892 PR-AUC=0.0310 FPR=1.0648% | train F1=0.0000 | fit 1.4s
+  One-Class SVM          F1=0.0185 P=0.0164 R=0.0212 ROC-AUC=0.3445 PR-AUC=0.0083 FPR=1.3474% | train F1=0.0288 | fit 0.4s
+
+Best test F1: Decision Tree (0.9744)
+
+Saved results and 6 figures to C:\Users\rmoor\Downloads\Nexus-Hybrid-Integrated-Build\Nexus-Hybrid-Project\botnet-research\outputs and copied the website files to C:\Users\rmoor\Downloads\Nexus-Hybrid-Integrated-Build\Nexus-Hybrid-Project\public\research-data\model-comparison
+DONE

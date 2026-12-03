@@ -26,3 +26,6 @@ cleanup_archive.ps1
 *.before-claude.html
 *.parquet
 botnet-research/outputs/predictions_friday.csv
+# Local before-edit copies
+*.before-*
+*.backup

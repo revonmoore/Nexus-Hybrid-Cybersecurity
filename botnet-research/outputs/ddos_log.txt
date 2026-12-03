@@ -1,0 +1,32 @@
+
+========================================================================
+1. LOAD DATA AND THE BENIGN-ONLY MODELS
+========================================================================
+Monday benign: training pool 367,065 | One-Class SVM sample 20,000 | held out 91,766
+Descriptive features found: 13 of 13
+Models: saved baseline models loaded from models/
+Statistical rule: flag a flow when Flow Packets/s > 666,666.67 (99th percentile of benign training flows)
+False alarm rate on held-out Monday benign flows: Isolation Forest 1.00%, One-Class SVM 1.27%, Statistical rule 0.48%
+
+========================================================================
+2. DOS (WEDNESDAY): ANALYSIS AND DETECTION
+========================================================================
+584,991 flows: Benign 391,235, DoS Hulk 172,846, DoS GoldenEye 10,286, DoS slowloris 5,385, DoS Slowhttptest 5,228, Heartbleed 11  (attack share 33.1%)
+Most separating features (0 = identical, 1 = perfectly separated): Fwd IAT Max 0.83, Fwd IAT Mean 0.81, Bwd Packet Length Std 0.81, Fwd IAT Std 0.80, Flow IAT Max 0.78, Flow IAT Std 0.77
+  Statistical rule  P=0.0362 R=0.0009 F1=0.0017 PR-AUC=0.1990 ROC-AUC=0.1250 FP=4,557 FN=193,585 FPR=1.16% (0.00 s)
+  Isolation Forest  P=0.5200 R=0.0241 F1=0.0460 PR-AUC=0.8099 ROC-AUC=0.9412 FP=4,307 FN=189,091 FPR=1.10% (5.04 s)
+  One-Class SVM     P=0.9391 R=0.7684 F1=0.8452 PR-AUC=0.9209 ROC-AUC=0.9574 FP=9,652 FN=44,871 FPR=2.47% (8.76 s)
+
+========================================================================
+2. DDOS (FRIDAY): ANALYSIS AND DETECTION
+========================================================================
+221,264 flows: DDoS 128,014, Benign 93,250  (attack share 57.9%)
+Most separating features (0 = identical, 1 = perfectly separated): Bwd Packet Length Min 0.60, Fwd Packet Length Max 0.51, Bwd Packet Length Std 0.51, Avg Fwd Segment Size 0.50, Fwd Packet Length Mean 0.50, Fwd IAT Std 0.50
+  Statistical rule  P=0.0042 R=0.0000 F1=0.0001 PR-AUC=0.4606 ROC-AUC=0.3399 FP=951 FN=128,010 FPR=1.02% (0.00 s)
+  Isolation Forest  P=0.1561 R=0.0182 F1=0.0327 PR-AUC=0.6234 ROC-AUC=0.6778 FP=12,620 FN=125,680 FPR=13.53% (1.35 s)
+  One-Class SVM     P=0.7405 R=0.6357 F1=0.6841 PR-AUC=0.6100 ROC-AUC=0.5994 FP=28,517 FN=46,637 FPR=30.58% (2.97 s)
+
+========================================================================
+3. SAVE RESULTS AND FIGURES
+========================================================================
+Saved ddos_results.json, 5 CSV tables and 7 figures to C:\Users\rmoor\Downloads\Nexus-Hybrid-Integrated-Build\Nexus-Hybrid-Project\botnet-research\outputs

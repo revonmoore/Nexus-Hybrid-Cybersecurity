@@ -2,7 +2,12 @@ import { useState, useEffect, useRef, useCallback } from "react";
 import { addSecurityEvent, checkRateLimit, validateAndLog, getSecurityEvents, getSecurityStatus, subscribeNexusQuery, subscribeNexusOpen } from "./NexusSecurity";
 import { createSystemActivity } from "./services/database";
 
-export type Page = "home" | "about" | "tech" | "cyber" | "network" | "database";
+import { parseSiteCommands, describeAction } from "./siteCommands";
+import { sendSiteAction } from "./SiteControlHost";
+import { toolReply, closestReply, compareReply, quizGrade } from "./AiBrain";
+import { Streamed, FRESH } from "./AiRich";
+import { voiceIntent } from "./AiVoice";
+export type Page = "home" | "about" | "tech" | "cyber" | "network" | "database" | "threat" | "architecture" | "botnet" | "ddos" | "xss" | "avatar" | "models" | "monitor" | "platform";
 
 interface NexusAIProps {
   page: Page;
@@ -49,15 +54,24 @@ function uid(): string {
 
 // ── Knowledge base ─────────────────────────────────────────────────────────────
 
-const TOPIC_IDS = ["aurora", "cyber", "void", "inferno", "neon", "crimson", "cosmic"] as const;
+const TOPIC_IDS = ["aurora", "cyber", "void", "inferno", "neon", "crimson", "cosmic", "neoncity","wing","galactic","arrakis","grimdark","armor","gotham"] as const;
 
 const PAGE_DESCS: Record<Page, string> = {
   home: "You're on the Home page. This page introduces Revon Moore — a senior at Kean University studying Information Technology with a minor in Cybersecurity. It provides a general overview of Revon's IT background and academic focus.",
   about: "You're on the About Me page. This page covers Revon's approach to learning technology, hands-on IT experience, and personal interests including gaming, watching anime, reading comics and books, and building computers.",
   tech: "You're on the Technology Interests page. This page describes the areas of technology Revon finds most interesting: networking, systems administration, cloud technologies, infrastructure, and cybersecurity. It also reflects Revon's interest in continuing to learn and grow in the IT field.",
   cyber: "You're on the Cybersecurity Awareness page. This page shares Revon's current understanding of cybersecurity — what it means, why it matters, and the specific cybersecurity topics they are interested in learning more about.",
-  network: "You're on the Network Security Dashboard — a real-time monitoring dashboard that reads live network events from the MySQL database. It also includes an educational visualization section.",
+  platform: "You're on the Live Operations Console: a simulated traffic feed with a rotating globe, live charts, a packet stream you can filter and inspect, and a threat queue where you can block, rate-limit or dismiss incidents. Detectors run on the stream, so results differ every session.",
+  monitor: "You're on the Network Monitor: live latency, jitter, packet loss, a link quality score, a connection test, service health checks and automatic alerts, all measured from your browser.",
+  network: "You're on the Live Console, which replaced the old Security Dashboard: a live demo traffic feed, globe, packet inspector and threat queue.",
   database: "You're on the Database Center page. This page provides a direct interface to the real MySQL database backend. It displays live records from all permitted tables including security events, network events, system activity, and more, respecting all row-level security policies.",
+  threat: "You're on the Threat Modeling module — a STRIDE threat model of this website's architecture, with threats, risk ratings and mitigations.",
+  architecture: "You're on the Secure Architecture module — the layers of this website (browser, server, application, database) and the security controls at each layer.",
+  botnet: "You're on the Botnet Detection module — Isolation Forest and One-Class SVM trained on benign CIC-IDS2017 traffic and tested on botnet traffic, with results and a replay of real test flows.",
+  ddos: "You're on the DoS/DDoS Detection module — how normal traffic differs from DoS and DDoS traffic in CIC-IDS2017, and how well a rule, Isolation Forest and One-Class SVM detect it.",
+  xss: "You're on the XSS Security Lab — a safe, sandboxed demonstration of cross-site scripting, blocklist filters and output encoding.",
+  avatar: "You're on the Digital Assistant page — upload a photo, create a digital person, then talk to it or give it commands.",
+  models: "You're on the Model Comparison module — the same set of models tested on exactly the same botnet traffic, with tables, ROC and precision-recall curves, and an overfitting check. The exact models and numbers are on the page.",
 };
 
 // Time-sensitive keywords — NEXUS does not claim live web access
@@ -70,6 +84,88 @@ interface Topic {
 }
 
 const TOPICS: Topic[] = [
+
+  // ── Security questions and project modules (added for site control + offline answers) ──
+  {
+    key: "model comparison",
+    kw: ["model comparison", "compare models", "compare the models", "which model is best", "ten models", "10 models", "overfitting", "roc curve", "precision recall", "confusion matrix"],
+    text: "The Model Comparison module tests every model on exactly the same botnet traffic from CIC-IDS2017, split by blocks so near-duplicate flows never land on both sides. It reports precision, recall, F1, ROC and precision-recall curves, confusion matrices, training-versus-test scores to detect overfitting, and training time. You can run the same models yourself in Google Colab and drop the result file on the page. The page lists the exact models and numbers, so I do not repeat them here.",
+  },
+  {
+    key: "mfa how it works",
+    kw: ["multi factor authentication", "multifactor authentication", "multi-factor authentication", "two factor", "two-factor", "2fa", "mfa"],
+    text: "Multi-factor authentication (MFA) asks for two or more different kinds of proof before it lets you in: something you know (a password or PIN), something you have (a phone prompt, authenticator app code or hardware security key), and something you are (a fingerprint or face scan). After you enter your password, the site asks for the second factor, so a stolen password alone is not enough. Hardware keys and authenticator apps are stronger than text-message codes, which can be intercepted or redirected. Turn MFA on for email, banking and school accounts first.",
+  },
+  {
+    key: "dos vs ddos",
+    kw: ["difference between dos and ddos", "dos vs ddos", "dos versus ddos", "dos and ddos difference", "difference between dos"],
+    text: "A DoS (denial-of-service) attack comes from a single source that tries to overwhelm a service so real users cannot use it. A DDoS (distributed denial-of-service) attack does the same from many sources at once, often devices in a botnet. Blocking one address stops a DoS but not a DDoS, which is why DDoS attacks are harder to stop and can deliver far more traffic. Defenses include rate limiting, traffic filtering, content delivery networks, extra capacity, and monitoring that detects unusual traffic early.",
+  },
+  {
+    key: "sql injection",
+    kw: ["sql injection", "sqli", "sql injections"],
+    text: "SQL injection happens when an application builds a database query by pasting in text typed by a user. An attacker types SQL code instead of normal data, which can bypass a login, expose other people's records, or change data. The main defense is parameterized queries (prepared statements), which keep user input separate from the query. Also validate input, give the database account only the permissions it needs, hide detailed database errors from users, and keep software updated.",
+  },
+  {
+    key: "xss",
+    kw: ["xss", "cross site scripting", "cross-site scripting"],
+    text: "Cross-site scripting (XSS) happens when a website shows user-supplied text as part of a page without making it safe, so an attacker's script runs in other visitors' browsers. It can steal session data, change what the page shows, or send people to fake pages. Defenses: encode output so text stays text, avoid inserting raw HTML, use a Content-Security-Policy, set HttpOnly on session cookies, and validate input. A blocklist filter alone is not enough, because attackers find variations. The XSS Security Lab on this site demonstrates this safely in sandboxed frames.",
+  },
+  {
+    key: "hacked",
+    kw: ["been hacked", "got hacked", "was hacked", "is hacked", "computer hacked", "account hacked", "suspect my computer", "compromised"],
+    text: "If you think your computer or account has been hacked: 1) Disconnect from the internet (unplug Ethernet or turn off Wi-Fi) to stop further access. 2) From a different, trusted device, change the password for the affected account and for any account that reused it. 3) Turn on multi-factor authentication. 4) Run a full scan with up-to-date security software. 5) Check for unknown programs, forwarding rules, and recent sign-ins. 6) Tell your IT or security team or your school or employer, and report fraud to your bank if money is involved. If the machine stays suspicious, back up your files and reinstall the operating system.",
+  },
+  {
+    key: "suspicious website",
+    kw: ["suspicious website", "fake website", "unsafe website", "spot a fake website", "identify a suspicious"],
+    text: "Signs of a suspicious website: a web address with small misspellings or extra words (for example a bank name followed by unrelated text), no HTTPS padlock (though a padlock alone does not prove safety), pressure to act immediately, requests for passwords or payment by unusual methods, poor spelling and design, and pop-ups demanding downloads. Type the address yourself or use a saved bookmark instead of clicking links in messages, and check the site's domain carefully before signing in.",
+  },
+  {
+    key: "personal information",
+    kw: ["protect my personal information", "protect personal information", "personal information online", "online privacy", "protect my privacy"],
+    text: "To protect personal information online: share only what is needed, never post your address, phone number, student ID or financial details publicly, use a unique strong password for each account with a password manager, turn on multi-factor authentication, review privacy settings on social media, be careful with links and attachments, use HTTPS sites, keep devices updated, and use public Wi-Fi only with a VPN or avoid sensitive logins on it.",
+  },
+  {
+    key: "malware protection",
+    kw: ["protect my computer from malware", "protect from malware", "prevent malware", "malware protection", "avoid malware"],
+    text: "To protect a computer from malware: install updates for the operating system and apps, use reputable security software, download software only from official sources, do not open unexpected attachments or links, use a standard (non-administrator) account for daily work, keep backups following the 3-2-1 rule, and enable the firewall. If you suspect infection, disconnect from the network and scan.",
+  },
+  {
+    key: "botnet project",
+    kw: ["botnet detection", "botnet detection module", "botnet research", "botnet project", "your botnet", "botnet page"],
+    text: "The Botnet Detection module tests whether two anomaly-detection models, Isolation Forest and One-Class SVM, can spot botnet traffic after learning only from normal traffic. They train on Monday benign flows from the CIC-IDS2017 dataset and are tested on Friday botnet flows. It also reports an improvement experiment (fewer features and a validated alert threshold). Open the Botnet Detection page to see the measured results and replay real test flows.",
+  },
+  {
+    key: "ddos project",
+    kw: ["ddos detection", "dos detection", "dos ddos detection module", "ddos research", "ddos project", "your ddos"],
+    text: "The DoS/DDoS Detection module compares normal and attack traffic in CIC-IDS2017 and tests three detectors that never see attacks during training: a packet-rate rule, Isolation Forest and One-Class SVM. In the measured results the One-Class SVM was best (F1 84.5% on DoS Wednesday and 68.4% on DDoS Friday), but on DDoS Friday it also raised false alarms on 30.6% of normal flows, so the conclusion is partial: learning from normal traffic helps as one signal, not as a complete defense. No attacks were launched against any real system.",
+  },
+  {
+    key: "threat model project",
+    kw: ["threat modeling module", "threat model project", "stride", "threat modeling page", "your threat model"],
+    text: "The Threat Modeling module analyzes this website with the STRIDE method (Spoofing, Tampering, Repudiation, Information disclosure, Denial of service, Elevation of privilege) across the browser, web server, application and database, and lists threats such as authentication attacks, SQL injection, XSS, denial of service, credential attacks and data leakage with mitigations.",
+  },
+  {
+    key: "architecture project",
+    kw: ["secure architecture module", "secure web architecture", "architecture project", "your architecture", "secure architecture page"],
+    text: "The Secure Architecture module explains how security is built into each layer of this site: the frontend, web server, application layer, database, authentication, authorization, encryption, session management and input validation. Open the Secure Architecture page to select each component and see its controls.",
+  },
+  {
+    key: "digital person help",
+    kw: ["digital person", "digital assistant page", "avatar help", "how do i use the digital"],
+    text: "On the Digital Assistant page you upload a photo (or an avatar image made with an AI tool), create the digital person, and then talk to it by typing or using the Speak button. It answers security questions with its voice and text, and it can also change the site when you give it commands such as 'set the background to dark blue' or 'play the film'. The photo stays in your browser and is not uploaded.",
+  },
+  {
+    key: "site commands",
+    kw: ["what commands", "voice commands", "what can you control", "what can i say", "site control", "control the website", "control on this website", "control this website"],
+    text: "You can control this website by typing or speaking. Examples: 'Change the background to dark blue', 'Set the background to a computer security image', 'Make the text larger', 'Switch to dark mode', 'Play music', 'Pause the music', 'Change the music', 'Play the film', 'Show me the available products', 'Find a laptop under $1,000', 'Open the cybersecurity learning section', 'Take me to the botnet detection page', and 'Restore the original appearance'. Commands only change this web page; they cannot access your computer, files or other apps.",
+  },
+  {
+    key: "project overview",
+    kw: ["project overview", "overall project", "how does the project fit together", "how do the modules connect", "relationship between the assignments", "how are the assignments related", "assignments relate", "the assignments", "all assignments"],
+    text: "This site is one security operations project. It starts with a proposed web application and its threat model, then a secure architecture, sign-in with user and administrator roles, and a monitoring dashboard. Research modules add botnet detection and DoS/DDoS detection using real network-flow data, and a safe XSS lab. The assistant and the digital person answer security questions and control the site. Each module builds on the same question: how can data and good design help protect a service and its users?",
+  },
 
   // ── Existing cybersecurity foundations ──────────────────────────────────────
   {
@@ -845,7 +941,9 @@ function getReply(raw: string, page: Page, lastTopicKey: string | null): Reply {
   const followUpRE = /^(why|how|when|what if|can it|does it|is it|would it|will it|could it|should it|how so|how does it|how would it|what does it|why would it|why does it|how can it)\b/;
   const pronounRE = /\b(it|that|this|they|them|those|these)\b/;
   const wordCount = q.split(/\s+/).length;
-  if (lastTopicKey && (followUpRE.test(q) || (pronounRE.test(q) && wordCount <= 8))) {
+  // A question that names a topic directly is not a follow-up, even if it starts with 'how' or 'why'.
+  const directTopicMatch = TOPICS.some(t => t.kw.some(k => k.length > 3 && q.includes(k)));
+  if (lastTopicKey && !directTopicMatch && ((followUpRE.test(q) && wordCount <= 7) || (pronounRE.test(q) && wordCount <= 8))) {
     const topic = TOPICS.find(t => t.key === lastTopicKey);
     if (topic) {
       return {
@@ -916,7 +1014,7 @@ function getReply(raw: string, page: Page, lastTopicKey: string | null): Reply {
         "Account & Login Help",
         "NEXUS AI Help",
         "Security Help",
-        "Network Dashboard Help",
+        "Live Console Help",
         "Customization Help",
         "Report a Problem",
         "Contact Admin / Host",
@@ -927,8 +1025,8 @@ function getReply(raw: string, page: Page, lastTopicKey: string | null): Reply {
   // ── Help topic: Website Help ──────────────────────────────────────────────
   if (q === "website help" || has(q, "website help", "site help", "navigate the site", "how do i navigate", "how to navigate")) {
     return {
-      text: "This website is organised into five main sections:\n\n• Home — landing page with a brief introduction and quick links.\n• About — background information on Revon Moore.\n• Tech — a showcase of technology interests and tools.\n• Cyber — cybersecurity awareness resources.\n• Network Dashboard — the simulated Network Security Monitoring panel.\n\nUse the navigation bar at the top to move between sections, or ask me to take you anywhere. NEXUS AI is available on every page — just click the chat icon in the corner.",
-      suggestions: ["About Revon", "Technology Interests", "Cybersecurity Awareness", "Network Security Dashboard"],
+      text: "This website is organised into five main sections:\n\n• Home — landing page with a brief introduction and quick links.\n• About — background information on Revon Moore.\n• Tech — a showcase of technology interests and tools.\n• Cyber — cybersecurity awareness resources.\n• Live Console and Network Monitor — the live operations view and the real connection measurements.\n\nUse the navigation bar at the top to move between sections, or ask me to take you anywhere. NEXUS AI is available on every page — just click the chat icon in the corner.",
+      suggestions: ["About Revon", "Technology Interests", "Cybersecurity Awareness", "Live Console"],
     };
   }
 
@@ -943,7 +1041,7 @@ function getReply(raw: string, page: Page, lastTopicKey: string | null): Reply {
   // ── Help topic: NEXUS AI Help ─────────────────────────────────────────────
   if (q === "nexus ai help" || has(q, "what can nexus do", "nexus ai help", "how does nexus work", "nexus capabilities", "nexus features")) {
     return {
-      text: "NEXUS AI is the virtual assistant built into this website. Here is what it can do:\n\n• Answer IT, networking, and cybersecurity questions\n• Explain concepts at different levels (simple, detailed, or with examples)\n• Help you navigate between website sections\n• Provide information about the Network Security Dashboard\n• Report the current NEXUS Security status\n• Walk you through the Help Centre (you are here)\n• Accept and submit support requests to the site administrator\n\nNEXUS AI does not have live web access and cannot retrieve real-time data. It also cannot access your account or personal information.",
+      text: "NEXUS AI is the virtual assistant built into this website. Here is what it can do:\n\n• Answer IT, networking, and cybersecurity questions\n• Explain concepts at different levels (simple, detailed, or with examples)\n• Help you navigate between website sections\n• Explain the Live Console and the Network Monitor\n• Run real tools: subnet calculator (try 'split 10.0.0.0/24 into 4 subnets'), SHA-256 hashes, Base64, port lookup, download-time maths, and a live connection test\n• Quiz you with random security questions ('quiz me')\n• Find the closest answer even when you phrase a question differently\n• Report the current NEXUS Security status\n• Walk you through the Help Centre (you are here)\n• Accept and submit support requests to the site administrator\n\nNEXUS AI does not have live web access and cannot retrieve real-time data. It also cannot access your account or personal information.",
       suggestions: ["What is cybersecurity?", "Explain the OSI model", "Security Help", "Website Help"],
     };
   }
@@ -957,11 +1055,11 @@ function getReply(raw: string, page: Page, lastTopicKey: string | null): Reply {
   }
 
   // ── Help topic: Network Dashboard Help ───────────────────────────────────
-  if (q === "network dashboard help" || has(q, "network dashboard help", "how does the dashboard work", "explain the dashboard", "what is the network dashboard", "network security dashboard help")) {
+  if (q === "live console help" || q === "network dashboard help" || has(q, "live console help", "network dashboard help", "how does the dashboard work", "explain the dashboard", "what is the network dashboard", "network security dashboard help", "what is the live console", "explain the live console")) {
     return {
-      text: "The Network Security Dashboard is a simulated network monitoring panel. It demonstrates what a real-world network operations or security operations centre might display.\n\nThe dashboard shows:\n• Live simulated network traffic and events\n• A threat timeline and alert feed\n• Protocol and traffic statistics\n• Device and connection maps\n\nThis is a demonstration environment — it does not monitor real network traffic. Would you like to go to the Network Dashboard now?",
-      navButton: { label: "Open Network Dashboard", page: "network" },
-      suggestions: ["What is a SIEM?", "What is IDS/IPS?", "What is network monitoring?"],
+      text: "The **Live Console** is the operations view: a rotating globe, live charts, a packet stream you can filter and click to inspect, and a threat queue where you can block, rate-limit or dismiss a source.\n\nIts feed is a **simulated demo stream** generated fresh each session, and the detectors run on it for real. The **Network Monitor** is the measured side: real latency, jitter, loss and service checks from your browser to this site.",
+      navButton: { label: "OPEN LIVE CONSOLE", page: "platform" },
+      suggestions: ["Open Network Monitor", "What is a SIEM?", "What is IDS/IPS?", "Test my connection"],
     };
   }
 
@@ -991,7 +1089,7 @@ function getReply(raw: string, page: Page, lastTopicKey: string | null): Reply {
   // ── Who / what NEXUS is ────────────────────────────────────────────────────
   if (has(q, "who are you", "what is nexus", "what are you", "what can nexus", "what can you do") || q === "nexus") {
     return {
-      text: "I'm NEXUS AI, the virtual assistant for this website. I can help you navigate the site, explain the Network Security Dashboard, and answer questions across IT, cybersecurity, networking, systems administration, cloud computing, databases, hardware, and programming basics.",
+      text: "I'm NEXUS AI, the virtual assistant for this website. I can help you navigate the site, explain the Live Console and Network Monitor, run network tools, quiz you, and answer questions across IT, cybersecurity, networking, systems administration, cloud computing, databases, hardware, and programming basics.",
       suggestions: ["What is cybersecurity?", "Explain the OSI model", "What is Docker?", "Explore Website"],
     };
   }
@@ -1047,16 +1145,16 @@ function getReply(raw: string, page: Page, lastTopicKey: string | null): Reply {
       navButton: { label: "OPEN CYBERSECURITY AWARENESS", page: "cyber" },
     };
   }
-  if (has(q, "network security dashboard", "show dashboard", "open dashboard", "network dashboard", "open network", "go to dashboard")) {
+  if (has(q, "network security dashboard", "show dashboard", "open dashboard", "network dashboard", "open network", "go to dashboard", "live console", "open console", "go to console")) {
     return {
-      text: "The Network Security Dashboard is an educational simulation demonstrating network monitoring and threat awareness.",
-      navButton: { label: "OPEN DASHBOARD", page: "network" },
+      text: "The Live Console is the operations view: a live demo traffic feed with a globe, packet inspector and threat queue.",
+      navButton: { label: "OPEN LIVE CONSOLE", page: "platform" },
     };
   }
 
   // Dashboard specifics
   if (has(q, "what is the network security dashboard", "explain the dashboard", "what does the dashboard do", "what is the dashboard", "how does the dashboard work")) {
-    return { text: "The Network Security Dashboard is an educational simulation that demonstrates how network activity, connected devices, system status, security alerts, and potential cybersecurity threats can be monitored. It is for learning and demonstration purposes only and does not monitor a real network." };
+    return { text: "The Live Console shows how network activity, devices, alerts and threats can be monitored and triaged. Its traffic is a simulated demo feed; the Network Monitor page measures your real connection to this site." };
   }
   if (has(q, "threat level", "explain threat level", "what is threat level", "what does threat level mean")) {
     return { text: "The threat level represents the simulated security condition of the network. A higher level means more suspicious activity or security events have been detected." };
@@ -1094,8 +1192,8 @@ function getReply(raw: string, page: Page, lastTopicKey: string | null): Reply {
   if (has(q, "threat summary", "security summary", "what is the threat summary", "explain threat summary")) {
     return { text: "The threat summary provides an overview of the most significant security events and risk indicators detected on the simulated network. It combines data from alerts, failed logins, port scans, and other events to give a quick picture of the overall security situation." };
   }
-  if (has(q, "is the dashboard real", "is this real", "real network", "monitoring a real", "does it monitor a real", "is this monitoring a real network", "does this scan a real network")) {
-    return { text: "No. This Network Security Dashboard is an educational simulation and does not monitor or scan a real network." };
+  if (has(q, "is the dashboard real", "is the console real", "is this real", "real network", "monitoring a real", "does it monitor a real", "is this monitoring a real network", "does this scan a real network")) {
+    return { text: "Partly. The Live Console feed is a simulated demo stream, so it does not monitor a real network. The Network Monitor page is real: it measures latency, jitter, loss and service health from your browser to this site. Neither one scans your network or other devices." };
   }
 
   // About Revon
@@ -1124,7 +1222,7 @@ function getReply(raw: string, page: Page, lastTopicKey: string | null): Reply {
   if (has(q, "explore", "explore website", "explore site", "explore the site", "explore the website")) {
     return {
       text: "Here's a quick overview of the website sections. Click any page to navigate there.",
-      suggestions: ["About Revon", "Technology Interests", "Cybersecurity Awareness", "Network Security Dashboard"],
+      suggestions: ["About Revon", "Technology Interests", "Cybersecurity Awareness", "Live Console"],
     };
   }
 
@@ -1133,6 +1231,37 @@ function getReply(raw: string, page: Page, lastTopicKey: string | null): Reply {
     text: "I don't have information about that yet. My current knowledge covers IT, networking, cybersecurity, cloud computing, systems administration, hardware, databases, and this website.",
     suggestions: ["What is cybersecurity?", "Explain the OSI model", "What is a SIEM?", "What is Docker?"],
   };
+}
+
+const FALLBACK_PREFIX = "I don't have information about that yet.";
+const isFallbackReply = (r: Reply) => r.text.startsWith(FALLBACK_PREFIX);
+
+/** Used by the Digital Assistant page: runs any site commands, then answers the rest from the built-in notes. */
+export async function askAssistant(raw: string, page: Page): Promise<string> {
+  const parsed = parseSiteCommands(raw);
+  const done = parsed.actions.map(x => { sendSiteAction(x); return describeAction(x); });
+  const parts: string[] = [];
+  if (done.length) parts.push("Done: " + done.join("; ") + ".");
+  const question = done.length ? parsed.rest : raw;
+  if (question) {
+    const graded = quizGrade(question);
+    const tool = graded ? null : await toolReply(question).catch(() => null);
+    if (graded) parts.push(graded.text);
+    else if (tool) parts.push(tool.text);
+    else {
+      const r = getReply(question, page, null);
+      if (!isFallbackReply(r)) parts.push(r.text);
+      else {
+        try {
+          const res = await fetch("/api/ai/chat", { method: "POST", credentials: "include", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ question }) });
+          const d = await res.json();
+          if (res.ok && d.answer) parts.push(String(d.answer));
+          else parts.push(closestReply(question, TOPICS)?.text ?? r.text);
+        } catch { parts.push(closestReply(question, TOPICS)?.text ?? r.text); }
+      }
+    }
+  }
+  return parts.join("\n\n");
 }
 
 // Minimal SpeechRecognition shape — avoids depending on an optional DOM lib type
@@ -1171,12 +1300,13 @@ function saveSession(messages: ChatMsg[], welcomed: boolean) {
 const THEME_LABELS: Record<string, string> = {
   aurora: "AURORA", cyber: "CYBER", void: "VOID",
   inferno: "INFERNO", neon: "NEON", crimson: "CRIMSON", cosmic: "COSMIC",
+  neoncity: "NEON CITY", wing: "WING SQUAD", galactic: "GALACTIC", arrakis: "ARRAKIS", grimdark: "GRIMDARK", armor: "ARMORED", gotham: "DARK KNIGHT",
 };
 
 const QUICK_ACTIONS = [
   "Explore Website", "About Revon", "Technology Interests",
-  "Cybersecurity Awareness", "Network Security Dashboard",
-  "Explain a Security Alert", "Cybersecurity Basics", "Help",
+  "Live Console", "Network Monitor",
+  "Quiz me", "Test my connection", "Subnet 192.168.1.0/24", "Help",
 ];
 
 type SupportStep = null | "category" | "subject" | "description";
@@ -1211,6 +1341,9 @@ export default function NexusAI({ page, setPage, onThemeChange }: NexusAIProps) 
   const [micError, setMicError] = useState<string | null>(null);
   const recognitionRef = useRef<SRInstance | null>(null);
   const voiceOutRef = useRef(false);
+  const voiceTurnRef = useRef(false);
+  const pageRef = useRef(page);
+  pageRef.current = page;
   const speakRef = useRef<(text: string) => void>(() => {});
   const lastSpokenCountRef = useRef(0);
   const micSupported = typeof window !== "undefined" &&
@@ -1291,16 +1424,17 @@ export default function NexusAI({ page, setPage, onThemeChange }: NexusAIProps) 
       const welcome: ChatMsg = {
         id: uid(),
         role: "ai",
-        text: "Welcome. I'm NEXUS AI, the virtual assistant for this website. I can help you explore the site, explain the Network Security Dashboard, and answer questions about IT, networking, cybersecurity, cloud computing, and more. What would you like to know?",
+        text: "Welcome. I'm NEXUS AI, the virtual assistant for this website. I can help you explore the site, run network tools like a subnet calculator and a live connection test, quiz you, and answer questions about IT, networking, cybersecurity, cloud computing, and more. What would you like to know?",
         time: ts(),
         suggestions: QUICK_ACTIONS,
       };
+      FRESH.add(welcome.id);
       setMessages(prev => [...prev, welcome]);
       setWelcomed(true);
     }
   }, [welcomed]);
 
-  const addMsg = (msg: ChatMsg) => setMessages(prev => [...prev, msg]);
+  const addMsg = (msg: ChatMsg) => { if (msg.role === "ai") FRESH.add(msg.id); setMessages(prev => [...prev, msg]); };
 
   // Keep support refs in sync with state for use inside the processInput closure
   useEffect(() => { supportStepRef.current = supportStep; }, [supportStep]);
@@ -1421,11 +1555,50 @@ export default function NexusAI({ page, setPage, onThemeChange }: NexusAIProps) 
       return;
     }
 
-    // Real provider-backed answer. The API returns a clear error if no provider is configured.
-    fetch('/api/ai/chat',{method:'POST',credentials:'include',headers:{'Content-Type':'application/json'},body:JSON.stringify({question:trimmed})})
+    // 1) Website-control commands (typed or spoken) 2) built-in security notes 3) optional AI service
+    const ctl = parseSiteCommands(trimmed);
+    const done = ctl.actions.map(x => { sendSiteAction(x); return describeAction(x); });
+    const doneText = done.length ? "Done: " + done.join("; ") + "." : "";
+    const restQ = ctl.actions.length ? ctl.rest : trimmed;
+    if (!restQ) {
+      setTimeout(() => { setTyping(false); addMsg({ id: uid(), role: "ai", text: doneText, time: ts() }); }, 250);
+      return;
+    }
+    const pre = doneText ? doneText + "\n\n" : "";
+    const say = (text: string, extra?: Partial<ChatMsg>) => { setTyping(false); addMsg({ id: uid(), role: "ai", text: pre + text, time: ts(), ...extra }); };
+    const graded = quizGrade(restQ);
+    if (graded) { setTimeout(() => say(graded.text, { suggestions: graded.suggestions }), 350); return; }
+    const proceed = () => {
+    const cmp = compareReply(restQ, TOPICS);
+    if (cmp) { if (cmp.topicKey) lastTopicKeyRef.current = cmp.topicKey; setTimeout(() => say(cmp.text, { suggestions: cmp.suggestions }), delay); return; }
+    const reply = getReply(restQ, page, lastTopicKeyRef.current);
+    if (!isFallbackReply(reply)) {
+      setTimeout(() => {
+        setTyping(false);
+        if (reply.topicKey) lastTopicKeyRef.current = reply.topicKey;
+        if (reply.themeAction) onThemeChange(reply.themeAction);
+        addMsg({
+          id: uid(), role: "ai", text: doneText ? doneText + "\n\n" + reply.text : reply.text, time: ts(),
+          navButton: reply.navButton, themeButtons: reply.themeButtons, clearConfirm: reply.clearConfirm, suggestions: reply.suggestions,
+        });
+      }, delay);
+      return;
+    }
+    fetch('/api/ai/chat',{method:'POST',credentials:'include',headers:{'Content-Type':'application/json'},body:JSON.stringify({question:restQ})})
       .then(async r=>{const d=await r.json();if(!r.ok)throw Error(d.error||'AI service unavailable');return d;})
-      .then(d=>{setTyping(false);addMsg({id:uid(),role:'ai',text:d.answer,time:ts()});})
-      .catch(e=>{setTyping(false);addMsg({id:uid(),role:'ai',text:`NEXUS AI: ${e.message}`,time:ts()});});
+      .then(d=>{setTyping(false);addMsg({id:uid(),role:'ai',text:(doneText?doneText+"\n\n":"")+d.answer,time:ts()});})
+      .catch(()=>{
+        const cl = closestReply(restQ, TOPICS);
+        if (cl?.topicKey) lastTopicKeyRef.current = cl.topicKey;
+        say(cl ? cl.text : reply.text, { suggestions: cl ? cl.suggestions : reply.suggestions });
+      });
+    };
+    const minWait = new Promise<void>(r => setTimeout(r, 450));
+    toolReply(restQ).then(async tr => {
+      if (!tr) { proceed(); return; }
+      await minWait;
+      say(tr.text, { suggestions: tr.suggestions });
+    }).catch(() => proceed());
   }, [page, onThemeChange]);
 
   // Keep processInputRef current so the security bridge always calls the latest version
@@ -1440,7 +1613,7 @@ export default function NexusAI({ page, setPage, onThemeChange }: NexusAIProps) 
     }
   };
 
-  const handleSuggestion = (s: string) => processInput(s);
+  const handleSuggestion = (s: string) => { if (/^take me to /i.test(s)) { voiceTurnRef.current = false; handleVoiceRef.current(s); } else processInput(s); };
 
   const handleNav = (p: Page) => {
     setPage(p);
@@ -1495,7 +1668,7 @@ export default function NexusAI({ page, setPage, onThemeChange }: NexusAIProps) 
   }, []);
 
   const speakText = useCallback((rawText: string) => {
-    if (!ttsSupported || !voiceOutRef.current) return;
+    if (!ttsSupported || (!voiceOutRef.current && !voiceTurnRef.current)) return;
     // Cancel any in-progress speech to prevent overlap
     window.speechSynthesis.cancel();
     // Strip bullet characters, collapse newlines into natural pauses
@@ -1525,6 +1698,30 @@ export default function NexusAI({ page, setPage, onThemeChange }: NexusAIProps) 
     setListening(false);
   }, []);
 
+  // Voice commands: work out what the person wants from ordinary speech, then act (redirect, chat controls)
+  // or hand the sentence to the normal assistant as a question.
+  const handleVoice = (said: string) => {
+    const v = voiceIntent(said, pageRef.current);
+    if (!v) { processInputRef.current(said); return; }
+    addMsg({ id: uid(), role: "user", text: said, time: ts() });
+    if (v.kind === "cmd") {
+      if (v.cmd === "stop") { window.speechSynthesis?.cancel(); setSpeaking(false); voiceTurnRef.current = false; addMsg({ id: uid(), role: "ai", text: v.say, time: ts() }); return; }
+      if (v.cmd === "mute") { setVoiceOut(false); voiceTurnRef.current = false; window.speechSynthesis?.cancel(); setSpeaking(false); addMsg({ id: uid(), role: "ai", text: v.say, time: ts() }); return; }
+      if (v.cmd === "unmute") setVoiceOut(true);
+      if (v.cmd === "scroll-down") window.scrollBy({ top: Math.round(window.innerHeight * 0.8), behavior: "smooth" });
+      if (v.cmd === "scroll-up") window.scrollBy({ top: -Math.round(window.innerHeight * 0.8), behavior: "smooth" });
+      if (v.cmd === "top") window.scrollTo({ top: 0, behavior: "smooth" });
+      addMsg({ id: uid(), role: "ai", text: v.say, time: ts() });
+      if (v.cmd === "close") { voiceTurnRef.current = false; setTimeout(() => setOpen(false), 700); }
+      return;
+    }
+    if (v.kind === "ask") { addMsg({ id: uid(), role: "ai", text: v.say, time: ts(), suggestions: v.options.map((o) => "Take me to " + o.label) }); return; }
+    addMsg({ id: uid(), role: "ai", text: v.say, time: ts(), navButton: { label: "OPEN " + v.label.toUpperCase(), page: v.page } });
+    setTimeout(() => { setPage(v.page); window.scrollTo({ top: 0, behavior: "smooth" }); }, 900);
+  };
+  const handleVoiceRef = useRef(handleVoice);
+  handleVoiceRef.current = handleVoice;
+
   const startListening = useCallback(() => {
     if (!micSupported) return;
     setMicError(null);
@@ -1533,12 +1730,17 @@ export default function NexusAI({ page, setPage, onThemeChange }: NexusAIProps) 
     if (!SR) { setMicError("Voice recognition is not supported in this browser."); return; }
     const recognition = new SR();
     recognition.continuous = false;
-    recognition.interimResults = false;
+    recognition.interimResults = true;
     recognition.lang = "en-US";
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     recognition.onresult = (e: any) => {
-      const transcript: string = (e.results?.[0]?.[0]?.transcript ?? "").trim();
-      if (transcript) processInputRef.current(transcript);
+      const res = e.results?.[e.results.length - 1];
+      const transcript: string = (res?.[0]?.transcript ?? "").trim();
+      if (!transcript) return;
+      if (!res.isFinal) { setInput(transcript); return; }   // live captions while talking
+      setInput("");
+      voiceTurnRef.current = true;
+      handleVoiceRef.current(transcript);
     };
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     recognition.onerror = (e: any) => {
@@ -1568,7 +1770,7 @@ export default function NexusAI({ page, setPage, onThemeChange }: NexusAIProps) 
   // Uses count tracking to avoid re-speaking messages from session storage on load,
   // and to avoid speaking when voice is toggled on for an existing conversation.
   useEffect(() => {
-    if (!ttsSupported || !voiceOut || typing || messages.length === 0) {
+    if (!ttsSupported || (!voiceOut && !voiceTurnRef.current) || typing || messages.length === 0) {
       // Keep counter current so enabling voice later won't re-speak old messages
       lastSpokenCountRef.current = messages.length;
       return;
@@ -1581,6 +1783,7 @@ export default function NexusAI({ page, setPage, onThemeChange }: NexusAIProps) 
     lastSpokenCountRef.current = messages.length;
     if (last.role === "ai" && !last.clearConfirm) {
       speakRef.current(last.text);
+      voiceTurnRef.current = false;
     }
   // speakText deliberately omitted — accessed via speakRef to avoid dep loop
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -1907,9 +2110,9 @@ function MessageBubble({
           fontSize: 13, lineHeight: 1.55,
           color: isAI ? "rgba(210,225,255,0.88)" : "rgba(230,245,255,0.95)",
           wordBreak: "break-word",
-          whiteSpace: "pre-line",
+          whiteSpace: isAI ? "normal" : "pre-line",
         }}>
-          {msg.text}
+          {isAI ? <Streamed id={msg.id} text={msg.text} /> : msg.text}
         </div>
       </div>
 
@@ -1929,7 +2132,7 @@ function MessageBubble({
 
       {msg.themeButtons && (
         <div style={{ display: "flex", flexWrap: "wrap", gap: 5, marginLeft: 20, maxWidth: 300 }}>
-          {(["aurora", "cyber", "void", "inferno", "neon", "crimson", "cosmic"] as const).map(t => (
+          {(["aurora", "cyber", "void", "inferno", "neon", "crimson", "cosmic", "neoncity","wing","galactic","arrakis","grimdark","armor","gotham"] as const).map(t => (
             <button key={t} onClick={() => onTheme(t)} style={{
               background: "rgba(255,255,255,0.04)",
               border: "1px solid rgba(150,100,220,0.3)",

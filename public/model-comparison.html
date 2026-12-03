@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Nexus Hybrid | Model Comparison</title>
+<style>
+:root{color-scheme:dark;font-family:Inter,'Segoe UI',Arial,sans-serif;background:#070e1e;color:#eaf2ff}*{box-sizing:border-box}
+body{margin:0;background:radial-gradient(ellipse at 5% 0,#173c5e 0,transparent 45%),#070e1e;line-height:1.55}
+main{max-width:1100px;margin:0 auto;padding:18px 16px 60px}a{color:#7cc4ff}
+.back{display:inline-block;margin-bottom:10px;font-size:14px}
+h1{margin:4px 0 6px;font-size:28px}h2{margin:30px 0 8px;font-size:21px;border-bottom:1px solid rgba(120,170,255,.25);padding-bottom:6px}
+.muted{opacity:.8}.panel{background:rgba(10,22,48,.8);border:1px solid rgba(100,160,255,.25);border-radius:12px;padding:16px;margin:12px 0}
+.note{background:rgba(255,193,7,.08);border:1px solid rgba(255,193,7,.4);border-radius:10px;padding:12px 14px;margin:12px 0}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:12px}
+.card{background:rgba(10,22,48,.8);border:1px solid rgba(100,160,255,.25);border-radius:12px;padding:12px 14px}
+.card .v{font-size:24px;font-weight:700}.card .l{font-size:12px;opacity:.75;text-transform:uppercase;letter-spacing:.05em}
+.tablewrap{overflow-x:auto;border:1px solid rgba(100,160,255,.25);border-radius:10px}
+table{border-collapse:collapse;width:100%;font-size:13.5px;min-width:820px}th,td{padding:7px 9px;border-bottom:1px solid rgba(255,255,255,.08);text-align:left}
+th{background:rgba(30,60,110,.55);position:sticky;top:0}td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+tr.best td{background:rgba(39,211,195,.12)}.det td:first-child::after{content:" (benign-only)";font-size:11px;opacity:.7}
+.warn{color:#ffb86b}.good{color:#6ee7b7}
+figure{margin:14px 0}figure img{max-width:100%;height:auto;border-radius:8px;background:#fff}figcaption{font-size:13px;opacity:.85;margin-top:6px}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:14px}
+.grid2>*{min-width:0}code{background:rgba(255,255,255,.1);padding:1px 5px;border-radius:4px}
+pre{background:rgba(0,0,0,.45);padding:10px;border-radius:8px;overflow-x:auto}
+.foot{margin-top:30px;font-size:12px;opacity:.65}
+</style></head><body><main>
+<a class="back" target="_top" href="/">← Back to Nexus Hybrid</a>
+<h1>Model comparison: botnet detection</h1>
+<p class="muted">Twelve models are tested on exactly the same network flows: ten traditional supervised classifiers and the two benign-only anomaly detectors from the botnet study.</p>
+
+<div id="status" class="note">Loading results…</div>
+
+<div id="body" hidden>
+<div class="cards" id="cards"></div>
+
+<h2>What was compared and how</h2>
+<div class="panel" id="method"></div>
+
+<h2>Results table</h2>
+<p class="muted">Sorted by test F1-score. The interval is a 95% bootstrap range for F1. “Gap” is training F1 minus test F1.</p>
+<div class="tablewrap"><table id="tbl"><thead><tr>
+<th>Model</th><th class="num">Accuracy</th><th class="num">Precision</th><th class="num">Recall</th><th class="num">F1</th><th class="num">F1 95% range</th><th class="num">ROC-AUC</th><th class="num">PR-AUC</th><th class="num">False alarm rate</th><th class="num">Gap</th><th class="num">Train time</th>
+</tr></thead><tbody id="tb"></tbody></table></div>
+
+<h2>What the results say</h2>
+<div class="panel" id="reading"></div>
+
+<h2>Charts</h2>
+<div class="grid2">
+<figure><img id="f1" alt="Grouped bar chart of accuracy, precision, recall and F1 for each model"><figcaption>Accuracy, precision, recall and F1 on the test flows. Accuracy looks high for every model because botnet flows are rare, so F1 and recall matter more.</figcaption></figure>
+<figure><img id="f2" alt="Confusion matrix of the best model"><figcaption>Confusion matrix of the best model by F1: how many benign and botnet flows were classified correctly and incorrectly.</figcaption></figure>
+<figure><img id="f3" alt="ROC curves for all models"><figcaption>ROC curves. A curve closer to the top-left corner means the model separates botnet from benign flows better across all alert thresholds. Dashed lines are the benign-only detectors.</figcaption></figure>
+<figure><img id="f4" alt="Precision-recall curves for all models"><figcaption>Precision-recall curves. These are more informative than ROC when one class is rare, because they show how many alerts are real.</figcaption></figure>
+<figure><img id="f5" alt="Training versus test F1 for each model"><figcaption>Training F1 against test F1. A model that is near perfect on training flows but much lower on test flows has memorized the training data (overfitting).</figcaption></figure>
+<figure><img id="f6" alt="Training time of each model on a log scale"><figcaption>Training time. In a monitoring product, retraining cost matters as much as accuracy.</figcaption></figure>
+</div>
+
+<h2>Limitations</h2>
+<div class="panel"><ul id="limits"></ul></div>
+
+<h2>How these results were produced</h2>
+<div class="panel"><p>The numbers on this page come from running <code>model_comparison.py</code> on the real CIC-IDS2017 Botnet-Friday file. Nothing on this page is typed in by hand. To repeat the experiment:</p>
+<pre>cd botnet-research
+.\.venv\Scripts\Activate.ps1
+python model_comparison.py</pre>
+<p class="muted" id="env"></p></div>
+</div>
+
+<h2>References</h2>
+<ul class="muted">
+<li>Sharafaldin, I., Lashkari, A. H., &amp; Ghorbani, A. A. (2018). Toward generating a new intrusion detection dataset and intrusion traffic characterization. <em>ICISSP</em>.</li>
+<li>Pedregosa, F., et al. (2011). Scikit-learn: Machine learning in Python. <em>Journal of Machine Learning Research, 12</em>, 2825–2830.</li>
+<li>Liu, F. T., Ting, K. M., &amp; Zhou, Z.-H. (2008). Isolation Forest. <em>IEEE ICDM</em>.</li>
+<li>Schölkopf, B., et al. (2001). Estimating the support of a high-dimensional distribution. <em>Neural Computation, 13</em>(7).</li>
+<li>Saito, T., &amp; Rehmsmeier, M. (2015). The precision-recall plot is more informative than the ROC plot when evaluating binary classifiers on imbalanced datasets. <em>PLOS ONE, 10</em>(3).</li>
+</ul>
+<p class="foot">Nexus Hybrid · Research demonstration using historical network-flow records. It does not monitor live traffic.</p>
+</main>
+<script src="/js/model-comparison.js"></script></body></html>

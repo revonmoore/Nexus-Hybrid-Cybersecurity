@@ -1,0 +1,278 @@
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import "./noc.css";
+import { LEVELS, SLA_MIN, type Snap, type NocApi, type Dev, type Ev, type Tk, type Site, type Act, type TStatus } from "./nocTypes";
+import { liveApi } from "./nocDemo";
+import { TrafficView, SecurityView } from "./NocReal";
+import AdminConsole from "./components/DatabaseCenter";
+
+const lc = (n: number) => LEVELS[Math.min(5, Math.max(1, n)) - 1]!.color;
+const ln = (n: number) => LEVELS[Math.min(5, Math.max(1, n)) - 1]!.name;
+const ago = (iso: string) => { const s = Math.max(0, (Date.now() - Date.parse(iso)) / 1000); return s < 60 ? `${Math.floor(s)}s` : s < 3600 ? `${Math.floor(s / 60)}m` : s < 86400 ? `${Math.floor(s / 3600)}h` : `${Math.floor(s / 86400)}d`; };
+const bps = (n: number | null) => (n == null ? "—" : n > 1e9 ? (n / 1e9).toFixed(2) + " Gbps" : n > 1e6 ? (n / 1e6).toFixed(0) + " Mbps" : (n / 1e3).toFixed(0) + " Kbps");
+const ST: Record<string, string> = { Online: "#3dffa0", Offline: "#ff3b5c", Maintenance: "#ffd24a", Unknown: "#8892a6" };
+const TS_LABEL: Record<TStatus, string> = { new: "New", triaged: "Triaged", in_progress: "In progress", resolved: "Resolved", closed: "Closed" };
+const NEXT: Record<TStatus, TStatus | null> = { new: "triaged", triaged: "in_progress", in_progress: "resolved", resolved: "closed", closed: null };
+const JOB_TYPES = ["event.triage", "ticket.sla_check", "device.probe", "notify.oncall", "test.ok", "test.fail"];
+
+/* ---------- data hook: live MySQL API, with automatic fallback to the in-browser demo engine ---------- */
+function useNoc() {
+  const [snap, setSnap] = useState<Snap | null>(null); const [msg, setMsg] = useState(""); const [offline, setOffline] = useState("");
+  const api = useRef<NocApi>(liveApi()); const fails = useRef(0); const hist = useRef(new Map<number, number[]>());
+  const load = useCallback(async () => {
+    try {
+      const s = await api.current.snapshot(); setSnap(s); fails.current = 0; setOffline("");
+      s.devices.forEach((d) => { if (d.cpu_percent != null) { const a = hist.current.get(d.device_id) ?? []; a.push(d.cpu_percent); if (a.length > 40) a.shift(); hist.current.set(d.device_id, a); } });
+    } catch (e) { fails.current++; if (fails.current >= 2) setOffline((e as Error).message || "Backend unreachable"); }
+  }, []);
+  useEffect(() => { void load(); const t = window.setInterval(load, 3000); return () => clearInterval(t); }, [load]);
+  const act = useCallback(async (fn: (a: NocApi) => Promise<unknown>) => { try { await fn(api.current); setMsg(""); await load(); } catch (e) { setMsg((e as Error).message); } }, [load]);
+  return { snap, offline, act, msg, setMsg, hist: hist.current, apiRef: api };
+}
+function useTick(ms = 1000) { const [, f] = useState(0); useEffect(() => { const t = setInterval(() => f((x) => x + 1), ms); return () => clearInterval(t); }, [ms]); }
+
+/* ---------- small pieces ---------- */
+const Lvl = ({ n }: { n: number }) => <span className="lv" style={{ ["--c" as string]: lc(n) }}>L{n} {ln(n)}</span>;
+function Spark({ v, color = "var(--primary)" }: { v: number[]; color?: string }) {
+  if (v.length < 2) return <svg className="spark" viewBox="0 0 100 24" />;
+  const p = v.map((x, i) => `${i ? "L" : "M"}${(i / (v.length - 1)) * 100},${24 - (x / 100) * 22}`).join(" ");
+  return <svg className="spark" viewBox="0 0 100 24" preserveAspectRatio="none"><path d={p} fill="none" stroke={color} strokeWidth="1.5" /></svg>;
+}
+function Gauge({ level }: { level: number }) {
+  return (
+    <div className="gauge" style={{ ["--c" as string]: level ? lc(level) : "#3dffa0" }}>
+      <div className="gauge-n">{level || 0}</div><div className="gauge-t">{level ? ln(level).toUpperCase() : "ALL CLEAR"}</div>
+      <div className="gauge-seg">{LEVELS.map((l) => <i key={l.n} className={l.n <= level ? "on" : ""} style={{ ["--c" as string]: l.color }} />)}</div>
+      <div className="gauge-h">GLOBAL THREAT LEVEL · LAST HOUR</div>
+    </div>
+  );
+}
+const siteHealth = (s: Site, devs: Dev[], evs: Ev[]) => { const d = devs.filter((x) => x.site_id === s.site_id); const off = d.filter((x) => x.status === "Offline").length; const hot = Math.max(0, ...evs.filter((e) => e.site_id === s.site_id && e.status === "open").map((e) => e.level)); return { off, hot, color: off > 0 || hot >= 5 ? "#ff3b5c" : hot >= 4 ? "#ff8a2a" : hot === 3 ? "#ffd24a" : "#3dffa0" }; };
+
+/* ---------- globe of sites ---------- */
+function SiteGlobe({ snap, site, onSite }: { snap: Snap; site: number | null; onSite: (id: number | null) => void }) {
+  const cv = useRef<HTMLCanvasElement>(null); const live = useRef(snap); live.current = snap; const st = useRef({ rot: -1.1, drag: false, lx: 0, moved: 0 });
+  const selRef = useRef(site); selRef.current = site; const [tip, setTip] = useState<{ x: number; y: number; t: string } | null>(null);
+  useEffect(() => {
+    const c = cv.current!; const ctx = c.getContext("2d")!; let raf = 0; const tilt = 0.4; const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const V = (lat: number, lon: number) => { const p = lat * Math.PI / 180, l = lon * Math.PI / 180; return [Math.cos(p) * Math.sin(l), Math.sin(p), Math.cos(p) * Math.cos(l)] as const; };
+    const P = (v: readonly number[], R: number, cx: number, cy: number) => { const r = st.current.rot; const x = v[0]! * Math.cos(r) - v[2]! * Math.sin(r), z0 = v[0]! * Math.sin(r) + v[2]! * Math.cos(r); const y = v[1]! * Math.cos(tilt) - z0 * Math.sin(tilt), z = v[1]! * Math.sin(tilt) + z0 * Math.cos(tilt); return { x: cx + x * R, y: cy - y * R, z }; };
+    const rs = () => { const r = c.getBoundingClientRect(); c.width = r.width * devicePixelRatio; c.height = r.height * devicePixelRatio; }; rs(); window.addEventListener("resize", rs);
+    const draw = (now: number) => {
+      const s = live.current; const dpr = devicePixelRatio; const w = c.width, h = c.height, R = Math.min(w, h) * 0.41, cx = w / 2, cy = h / 2; const pc = getComputedStyle(document.documentElement).getPropertyValue("--primary").trim() || "#0ff";
+      ctx.clearRect(0, 0, w, h); if (!st.current.drag && !still) st.current.rot += 0.0014;
+      const g = ctx.createRadialGradient(cx, cy, R * 0.3, cx, cy, R * 1.3); g.addColorStop(0, "rgba(0,0,0,0)"); g.addColorStop(0.82, pc + "26"); g.addColorStop(1, "rgba(0,0,0,0)"); ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
+      ctx.strokeStyle = pc; ctx.lineWidth = dpr; ctx.globalAlpha = 0.2; ctx.beginPath(); ctx.arc(cx, cy, R, 0, 7); ctx.stroke();
+      for (let la = -60; la <= 60; la += 30) { ctx.beginPath(); let on = false; for (let lo = -180; lo <= 180; lo += 6) { const p = P(V(la, lo), R, cx, cy); if (p.z > 0) { on ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y); on = true; } else on = false; } ctx.stroke(); }
+      for (let lo = -180; lo < 180; lo += 30) { ctx.beginPath(); let on = false; for (let la = -90; la <= 90; la += 6) { const p = P(V(la, lo), R, cx, cy); if (p.z > 0) { on ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y); on = true; } else on = false; } ctx.stroke(); }
+      ctx.globalAlpha = 1;
+      const devSite = new Map(s.devices.map((d) => [d.device_id, d])); const byId = new Map(s.sites.map((x) => [x.site_id, x]));
+      const seen = new Set<string>();
+      s.links.forEach((l, li) => { const a = devSite.get(l.a), b = devSite.get(l.b); if (!a?.site_id || !b?.site_id || a.site_id === b.site_id) return; const k = [a.site_id, b.site_id].sort().join("-"); if (seen.has(k)) return; seen.add(k);
+        const sa = byId.get(a.site_id)!, sb = byId.get(b.site_id)!; const A = V(sa.latitude, sa.longitude), B = V(sb.latitude, sb.longitude); const om = Math.acos(Math.max(-1, Math.min(1, A[0] * B[0] + A[1] * B[1] + A[2] * B[2]))); const down = a.status === "Offline" || b.status === "Offline";
+        ctx.strokeStyle = down ? "#ff3b5c" : pc; ctx.globalAlpha = down ? 0.55 : 0.3; ctx.lineWidth = 1.4 * dpr; ctx.beginPath(); let on = false;
+        const pt = (f: number) => { const k1 = Math.sin((1 - f) * om) / Math.sin(om || 1), k2 = Math.sin(f * om) / Math.sin(om || 1), lift = 1 + Math.sin(Math.PI * f) * 0.2; return P([(A[0] * k1 + B[0] * k2) * lift, (A[1] * k1 + B[1] * k2) * lift, (A[2] * k1 + B[2] * k2) * lift], R, cx, cy); };
+        for (let i = 0; i <= 28; i++) { const q = pt(i / 28); if (q.z > -0.05) { on ? ctx.lineTo(q.x, q.y) : ctx.moveTo(q.x, q.y); on = true; } else on = false; } ctx.stroke(); ctx.globalAlpha = 1;
+        if (!down) for (let n = 0; n < 2; n++) { const f = ((now / 2600 + li * 0.173 + n * 0.5) % 1); const q = pt(f); if (q.z > 0) { ctx.fillStyle = "#fff"; ctx.shadowColor = pc; ctx.shadowBlur = 8 * dpr; ctx.beginPath(); ctx.arc(q.x, q.y, 2.2 * dpr, 0, 7); ctx.fill(); ctx.shadowBlur = 0; } } });
+      s.sites.forEach((x, i) => { const p = P(V(x.latitude, x.longitude), R, cx, cy); if (p.z <= 0) return; const hl = siteHealth(x, s.devices, s.events); const pulse = (Math.sin(now / 420 + i) + 1) / 2;
+        ctx.strokeStyle = hl.color; ctx.globalAlpha = 0.55 - pulse * 0.35; ctx.lineWidth = dpr; ctx.beginPath(); ctx.arc(p.x, p.y, (7 + pulse * 10) * dpr, 0, 7); ctx.stroke(); ctx.globalAlpha = 1;
+        ctx.fillStyle = hl.color; ctx.beginPath(); ctx.arc(p.x, p.y, (x.is_hq ? 6 : 4.5) * dpr, 0, 7); ctx.fill();
+        if (selRef.current === x.site_id) { ctx.strokeStyle = "#fff"; ctx.lineWidth = 2 * dpr; ctx.strokeRect(p.x - 11 * dpr, p.y - 11 * dpr, 22 * dpr, 22 * dpr); }
+        ctx.fillStyle = "#fff"; ctx.globalAlpha = 0.85; ctx.font = `${10 * dpr}px JetBrains Mono, monospace`; ctx.fillText(x.code, p.x + 10 * dpr, p.y - 8 * dpr); ctx.globalAlpha = 1; });
+      raf = requestAnimationFrame(draw);
+    };
+    raf = requestAnimationFrame(draw); return () => { cancelAnimationFrame(raf); window.removeEventListener("resize", rs); };
+  }, []);
+  const near = (e: React.MouseEvent) => { const c = cv.current!; const r = c.getBoundingClientRect(), dpr = devicePixelRatio; const mx = (e.clientX - r.left) * dpr, my = (e.clientY - r.top) * dpr; const R = Math.min(c.width, c.height) * 0.41; let best: Site | null = null, bd = 24 * dpr; const rot = st.current.rot, tilt = 0.4;
+    live.current.sites.forEach((s) => { const p = s.latitude * Math.PI / 180, l = s.longitude * Math.PI / 180; const v = [Math.cos(p) * Math.sin(l), Math.sin(p), Math.cos(p) * Math.cos(l)]; const x = v[0]! * Math.cos(rot) - v[2]! * Math.sin(rot), z0 = v[0]! * Math.sin(rot) + v[2]! * Math.cos(rot); const y = v[1]! * Math.cos(tilt) - z0 * Math.sin(tilt), z = v[1]! * Math.sin(tilt) + z0 * Math.cos(tilt); if (z <= 0) return; const d = Math.hypot(c.width / 2 + x * R - mx, c.height / 2 - y * R - my); if (d < bd) { bd = d; best = s; } }); return best as Site | null; };
+  return (
+    <div className="sglobe"><canvas ref={cv}
+      onMouseDown={(e) => { st.current.drag = true; st.current.lx = e.clientX; st.current.moved = 0; }}
+      onMouseUp={(e) => { st.current.drag = false; if (st.current.moved < 4) { const s = near(e); onSite(s ? (s.site_id === selRef.current ? null : s.site_id) : null); } }}
+      onMouseLeave={() => { st.current.drag = false; setTip(null); }}
+      onMouseMove={(e) => { if (st.current.drag) { st.current.moved += Math.abs(e.clientX - st.current.lx); st.current.rot += (e.clientX - st.current.lx) * 0.006; st.current.lx = e.clientX; return; } const s = near(e); const r = e.currentTarget.getBoundingClientRect(); setTip(s ? { x: e.clientX - r.left, y: e.clientY - r.top, t: `${s.name} · ${s.country}` } : null); }} />
+      {tip && <div className="pf-tip" style={{ left: tip.x + 12, top: tip.y + 12 }}>{tip.t}</div>}
+    </div>
+  );
+}
+
+/* ---------- topology ---------- */
+function Topology({ snap, site, onSite, onDev }: { snap: Snap; site: number | null; onSite: (id: number | null) => void; onDev: (d: Dev) => void }) {
+  const W = 960; const devs = snap.devices;
+  const openBy = useMemo(() => { const m = new Map<number, number>(); snap.events.filter((e) => e.status === "open" && e.device_id).forEach((e) => m.set(e.device_id!, Math.max(m.get(e.device_id!) ?? 0, e.level))); return m; }, [snap.events]);
+  if (site === null) { // backbone view
+    const H = 460, cx = W / 2, cy = H / 2; const pos = new Map<number, { x: number; y: number }>(); snap.sites.forEach((s, i) => { const a = (i / snap.sites.length) * Math.PI * 2 - Math.PI / 2; pos.set(s.site_id, { x: cx + Math.cos(a) * 340, y: cy + Math.sin(a) * 175 }); });
+    const dm = new Map(devs.map((d) => [d.device_id, d])); const drawn = new Set<string>();
+    return (
+      <svg viewBox={`0 0 ${W} ${H}`} className="topo">
+        {snap.links.map((l) => { const a = dm.get(l.a), b = dm.get(l.b); if (!a?.site_id || !b?.site_id || a.site_id === b.site_id) return null; const k = [a.site_id, b.site_id].sort().join("-"); if (drawn.has(k)) return null; drawn.add(k); const p = pos.get(a.site_id)!, q = pos.get(b.site_id)!; const down = a.status === "Offline" || b.status === "Offline";
+          return <g key={l.link_id}><line x1={p.x} y1={p.y} x2={q.x} y2={q.y} className={"tl" + (down ? " down" : "")} /><text x={(p.x + q.x) / 2} y={(p.y + q.y) / 2 - 4} className="tt">{l.label}</text></g>; })}
+        {snap.sites.map((s) => { const p = pos.get(s.site_id)!; const h = siteHealth(s, devs, snap.events); const n = devs.filter((d) => d.site_id === s.site_id).length;
+          return <g key={s.site_id} className="tn" transform={`translate(${p.x},${p.y})`} onClick={() => onSite(s.site_id)}><circle r="26" fill="rgba(3,7,22,.9)" stroke={h.color} strokeWidth="2" /><circle r="34" fill="none" stroke={h.color} strokeOpacity=".3" className="ring" /><text y="4" className="tc">{s.code}</text><text y="48" className="tl2">{s.city}</text><text y="62" className="tt">{n} devices{h.off ? ` · ${h.off} down` : ""}</text></g>; })}
+      </svg>
+    );
+  }
+  const sd = devs.filter((d) => d.site_id === site); const tier = (d: Dev) => d.hardware_type === "Router" ? 0 : d.hardware_type === "Firewall" ? 1 : d.hardware_type === "Switch" ? (/core/i.test(d.role ?? "") ? 2 : 3) : 4;
+  const rows: Dev[][] = [[], [], [], [], []]; sd.forEach((d) => rows[tier(d)]!.push(d)); const H = 420; const pos = new Map<number, { x: number; y: number }>();
+  rows.forEach((r, ti) => r.forEach((d, i) => pos.set(d.device_id, { x: ((i + 1) / (r.length + 1)) * W, y: 50 + ti * 80 })));
+  const ids = new Set(sd.map((d) => d.device_id)); const dm = new Map(devs.map((d) => [d.device_id, d]));
+  return (
+    <svg viewBox={`0 0 ${W} ${H}`} className="topo">
+      {snap.links.filter((l) => ids.has(l.a) && ids.has(l.b)).map((l) => { const p = pos.get(l.a)!, q = pos.get(l.b)!; const down = dm.get(l.a)!.status === "Offline" || dm.get(l.b)!.status === "Offline"; return <line key={l.link_id} x1={p.x} y1={p.y} x2={q.x} y2={q.y} className={"tl" + (down ? " down" : "")} />; })}
+      {sd.map((d) => { const p = pos.get(d.device_id)!; const col = ST[d.status] ?? ST.Unknown!; const lvl = openBy.get(d.device_id) ?? 0; const icon = d.hardware_type === "Router" ? "◈" : d.hardware_type === "Firewall" ? "▣" : d.hardware_type === "Switch" ? "☰" : d.hardware_type === "Server" ? "▤" : "◉";
+        return <g key={d.device_id} className="tn" transform={`translate(${p.x},${p.y})`} onClick={() => onDev(d)}><rect x="-26" y="-20" width="52" height="40" rx="6" fill="rgba(3,7,22,.92)" stroke={col} strokeWidth="2" className={d.status === "Offline" ? "blink" : ""} /><text y="6" className="ti" fill={col}>{icon}</text><text y="36" className="tl2">{d.hostname.replace(/^[a-z]+-/, "")}</text>{lvl > 0 && <g transform="translate(24,-18)"><circle r="9" fill={lc(lvl)} /><text y="3.5" className="tb">{lvl}</text></g>}</g>; })}
+      {["WAN", "FIREWALL", "CORE", "ACCESS", "SERVERS · WIRELESS"].map((t, i) => <text key={t} x="8" y={54 + i * 80} className="tt side">{t}</text>)}
+    </svg>
+  );
+}
+
+/* ---------- main page ---------- */
+type Tab = "overview" | "traffic" | "security" | "topology" | "threats" | "tickets" | "queues" | "inventory" | "admin";
+const TABS: [Tab, string, string][] = [["overview", "Overview", "◉"], ["traffic", "Traffic", "≋"], ["security", "Security", "⛨"], ["topology", "Topology", "⌬"], ["threats", "Threats", "⚠"], ["tickets", "Tickets", "✎"], ["queues", "Queues", "⇉"], ["inventory", "Inventory", "▤"], ["admin", "Admin", "⚙"]];
+
+export default function NocCenter() {
+  const { snap, offline, act, msg, setMsg, hist } = useNoc(); useTick();
+  const [tab, setTab] = useState<Tab>("overview"); const [site, setSite] = useState<number | null>(null);
+  const [lvFilter, setLvFilter] = useState<number | null>(null); const [evStatus, setEvStatus] = useState<"open" | "all">("open");
+  const [dev, setDev] = useState<Dev | null>(null); const [ticket, setTicket] = useState<number | null>(null); const [q, setQ] = useState(""); const [typeF, setTypeF] = useState("all"); const [statF, setStatF] = useState("all");
+  const [now, setNow] = useState(new Date()); useEffect(() => { const t = setInterval(() => setNow(new Date()), 1000); return () => clearInterval(t); }, []);
+  if (!snap) return offline ? (
+    <div className="noc"><section className="noc-card noc-offline">
+      <h2>Network Operations is offline</h2>
+      <p>The page could not reach its backend or database ({offline}). This screen shows live data only, so nothing is displayed until the backend is up.</p>
+      <p>In PowerShell, from the project folder:</p>
+      <pre>{"net start MySQL80\nnpm run up"}</pre>
+      <p>This one command starts the API, the web page and the sensor that measures your real network.</p>
+      <p>Database tables are created by <code>database/01–04_*.sql</code>. This page retries every few seconds.</p>
+    </section></div>
+  ) : <div className="noc"><div className="noc-boot">Connecting to the NOC…</div></div>;
+  const demo = false; const canWrite = snap.user !== null;
+  const devs = snap.devices.filter((d) => site === null || d.site_id === site); const evs = snap.events.filter((e) => (site === null || e.site_id === site));
+  const online = devs.filter((d) => d.status === "Online").length, off = devs.filter((d) => d.status === "Offline").length;
+  const openEv = evs.filter((e) => e.status === "open"); const tickets = snap.tickets; const activeT = tickets?.filter((t) => ["new", "triaged", "in_progress"].includes(t.status)) ?? [];
+  const breached = activeT.filter((t) => t.sla_due && Date.parse(t.sla_due) < Date.now()).length; const qs = (s: string) => snap.queue_stats?.find((x) => x.status === s)?.n ?? 0;
+  const byName = new Map(snap.devices.map((d) => [d.device_id, d])); const siteName = (id: number | null) => snap.sites.find((s) => s.site_id === id)?.code ?? "—";
+  const sel = ticket !== null ? tickets?.find((t) => t.ticket_id === ticket) ?? null : null;
+  const lock = (el: ReactNode) => (canWrite ? el : <span className="noc-lock" title="Sign in (top right) to use this control">🔒</span>);
+  const guard = (p: ReactNode) => (tickets === null ? <div className="noc-card noc-empty">🔒 Sign in with a SuperAdmin or SecurityAnalyst account (top right) to view {p}.</div> : null);
+  const sla = (t: Tk) => { if (!t.sla_due || t.status === "resolved" || t.status === "closed") return null; const s = (Date.parse(t.sla_due) - Date.now()) / 1000; const a = Math.abs(s); const txt = a > 3600 ? `${Math.floor(a / 3600)}h ${Math.floor((a % 3600) / 60)}m` : `${Math.floor(a / 60)}m ${Math.floor(a % 60)}s`; return <span className={"sla" + (s < 0 ? " over" : s < 600 ? " soon" : "")}>{s < 0 ? "OVERDUE " : "SLA "}{txt}</span>; };
+
+  return (
+    <div className="noc">
+      <header className="noc-head">
+        <div className="noc-brand"><span className="noc-logo">⬡</span><div><b>NEXUS NETWORK OPERATIONS CENTER</b><small>{snap.sites.length} sites · {snap.devices.length} devices · {site === null ? "global view" : snap.sites.find((s) => s.site_id === site)?.name}</small></div></div>
+        <div className={"noc-mode " + (demo ? "demo" : "live")}><i />LIVE · MySQL</div>
+        <div className="noc-clock">{now.toUTCString().slice(17, 25)} UTC</div>
+        <Gauge level={snap.top_level} />
+      </header>
+      {msg && <div className="noc-msg" onClick={() => setMsg("")}>{msg} <em>(click to dismiss)</em></div>}
+      <div className="noc-body">
+        <nav className="noc-rail">{TABS.map(([id, name, ic]) => <button key={id} className={tab === id ? "on" : ""} onClick={() => setTab(id)}><span>{ic}</span>{name}{id === "threats" && openEv.length > 0 && <em>{openEv.length}</em>}{id === "tickets" && activeT.length > 0 && <em>{activeT.length}</em>}{id === "queues" && (snap.error_stats?.unresolved ?? 0) > 0 && <em className="bad">{snap.error_stats!.unresolved}</em>}</button>)}
+          <div className="noc-sites"><small>SITE FILTER</small><button className={site === null ? "on" : ""} onClick={() => setSite(null)}>All sites</button>{snap.sites.map((s) => { const h = siteHealth(s, snap.devices, snap.events); return <button key={s.site_id} className={site === s.site_id ? "on" : ""} onClick={() => setSite(s.site_id === site ? null : s.site_id)}><i style={{ background: h.color }} />{s.code}</button>; })}</div></nav>
+        <main className="noc-main" key={tab}>
+          {tab === "overview" && <>
+            <div className="noc-kpis">
+              <div className="nk"><span>DEVICES ONLINE</span><b>{online}<em>/{devs.length}</em></b><small className={off ? "bad" : ""}>{off} offline</small></div>
+              <div className="nk"><span>OPEN THREATS</span><b style={{ color: openEv.length ? lc(Math.max(...openEv.map((e) => e.level))) : "#3dffa0" }}>{openEv.length}</b><small>{openEv.filter((e) => e.level >= 4).length} high or critical</small></div>
+              <div className="nk"><span>ACTIVE TICKETS</span><b>{tickets ? activeT.length : "—"}</b><small className={breached ? "bad" : ""}>{tickets ? `${breached} past SLA` : "sign in"}</small></div>
+              <div className="nk"><span>QUEUE DEPTH</span><b>{snap.queue_stats ? qs("queued") + qs("processing") : "—"}</b><small>{snap.queue_stats ? `${qs("processing")} processing` : "sign in"}</small></div>
+              <div className="nk"><span>ERROR QUEUE</span><b className={(snap.error_stats?.unresolved ?? 0) ? "bad" : ""}>{snap.error_stats ? snap.error_stats.unresolved : "—"}</b><small>unresolved</small></div>
+              <div className="nk"><span>TRAFFIC (SAMPLED)</span><b>{bps(devs.reduce((a, d) => a + (d.bandwidth_in_bps ?? 0), 0))}</b><small>inbound, all devices</small></div>
+            </div>
+            <div className="noc-grid2">
+              <section className="noc-card"><h2>Global network</h2><SiteGlobe snap={snap} site={site} onSite={setSite} /><div className="noc-hint">DRAG TO ROTATE · CLICK A SITE TO FILTER EVERYTHING · RED = OUTAGE OR LEVEL 5</div></section>
+              <section className="noc-card"><h2>Threat levels <small>unresolved</small></h2>
+                <div className="lvbars">{LEVELS.slice().reverse().map((l) => { const n = snap.by_level.find((b) => b.level === l.n)?.n ?? 0; const max = Math.max(1, ...snap.by_level.map((b) => b.n)); return <button key={l.n} onClick={() => { setLvFilter(l.n); setTab("threats"); }} style={{ ["--c" as string]: l.color }}><b>{l.n}</b><span>{l.name}</span><i><u style={{ width: (n / max) * 100 + "%" }} /></i><em>{n}</em></button>; })}</div>
+                <h2 style={{ marginTop: 14 }}>Live events</h2>
+                <div className="evfeed">{evs.slice(0, 7).map((e) => <div key={e.event_id} className="evrow" style={{ ["--c" as string]: lc(e.level) }}><b>{e.level}</b><span>{e.message}</span><em>{siteName(e.site_id)} · {ago(e.created_at)}</em></div>)}{!evs.length && <div className="noc-empty">No events.</div>}</div></section>
+            </div>
+          </>}
+
+          {tab === "traffic" && <TrafficView />}
+          {tab === "security" && (guard("security controls") ?? <SecurityView canWrite={canWrite} />)}
+          {tab === "topology" && <section className="noc-card"><h2>{site === null ? "Global backbone" : snap.sites.find((s) => s.site_id === site)?.name + " — site topology"} {site !== null && <button className="nbtn ghost" onClick={() => setSite(null)}>← Backbone</button>}</h2>
+            <Topology snap={snap} site={site} onSite={setSite} onDev={setDev} /><div className="noc-hint">{site === null ? "CLICK A SITE TO DRILL IN · LINE LABELS ARE LINK CAPACITY" : "CLICK A DEVICE FOR DETAILS · BADGE = HIGHEST OPEN THREAT LEVEL · RED BLINK = OFFLINE"}</div></section>}
+
+          {tab === "threats" && <>
+            <div className="lvtiles">{LEVELS.map((l) => { const n = snap.by_level.find((b) => b.level === l.n)?.n ?? 0; return <button key={l.n} className={lvFilter === l.n ? "on" : ""} style={{ ["--c" as string]: l.color }} onClick={() => setLvFilter(lvFilter === l.n ? null : l.n)}><b>{l.n}</b><span>{l.name}</span><small>{l.hint}</small><em>{n}</em></button>; })}</div>
+            <section className="noc-card"><div className="noc-row"><h2>Event stream</h2><div className="nseg"><button className={evStatus === "open" ? "on" : ""} onClick={() => setEvStatus("open")}>Open</button><button className={evStatus === "all" ? "on" : ""} onClick={() => setEvStatus("all")}>All</button></div></div>
+              <div className="ntable"><div className="nth ev"><span>LEVEL</span><span>SITE</span><span>CATEGORY</span><span>MESSAGE</span><span>AGE</span><span>ACTIONS</span></div>
+                {evs.filter((e) => (lvFilter === null || e.level === lvFilter) && (evStatus === "all" || e.status === "open")).slice(0, 40).map((e) => <div key={e.event_id} className="ntr ev"><span><Lvl n={e.level} /></span><span>{siteName(e.site_id)}</span><span>{e.category}</span><span title={e.message}>{e.message}</span><span>{ago(e.created_at)}</span>
+                  <span className="acts">{e.ticket_id ? <em className="tag">ticket #{e.ticket_id}</em> : lock(<button onClick={() => act((a) => a.createTicket(`[${ln(e.level)}] ${e.category}: ${e.message}`.slice(0, 160), e.message, e.level, e.device_id))}>Ticket</button>)}{e.status === "open" && lock(<button onClick={() => act((a) => a.setEvent(e.event_id, "acknowledged"))}>Ack</button>)}{e.status !== "resolved" && lock(<button onClick={() => act((a) => a.setEvent(e.event_id, "resolved"))}>Resolve</button>)}{e.status !== "open" && <em className="tag">{e.status}</em>}</span></div>)}
+              </div></section>
+            <RaiseForm snap={snap} canWrite={canWrite} act={act} />
+          </>}
+
+          {tab === "tickets" && (guard("the ticket queue") ?? <>
+            <div className="noc-row"><h2>Ticket queue</h2><NewTicket snap={snap} canWrite={canWrite} act={act} /></div>
+            <div className="kanban">{(["new", "triaged", "in_progress", "resolved"] as TStatus[]).map((s) => <div key={s} className="kcol"><h3>{TS_LABEL[s]} <em>{tickets!.filter((t) => t.status === s && (site === null || byName.get(t.device_id ?? -1)?.site_id === site || t.device_id === null)).length}</em></h3>
+              {tickets!.filter((t) => t.status === s && (site === null || byName.get(t.device_id ?? -1)?.site_id === site || t.device_id === null)).slice(0, 14).map((t) => <div key={t.ticket_id} className={"kcard" + (ticket === t.ticket_id ? " sel" : "")} style={{ ["--c" as string]: lc(t.level) }} onClick={() => setTicket(t.ticket_id)}><div className="kh"><b>#{t.ticket_id}</b><Lvl n={t.level} /></div><p>{t.subject}</p><div className="kf"><span>{t.assignee ?? "unassigned"}</span>{sla(t)}</div></div>)}</div>)}</div>
+          </>)}
+
+          {tab === "queues" && (guard("the job and error queues") ?? <QueuesView snap={snap} canWrite={canWrite} act={act} />)}
+
+          {tab === "inventory" && <section className="noc-card"><div className="noc-row"><h2>Device inventory <small>{devs.length}</small></h2><input className="pf-in" placeholder="Search hostname, IP, role…" value={q} onChange={(e) => setQ(e.target.value)} />
+            <select className="nsel" value={typeF} onChange={(e) => setTypeF(e.target.value)}><option value="all">All types</option>{["Router", "Firewall", "Switch", "Server", "Access Point", "Workstation", "Other"].map((t) => <option key={t}>{t}</option>)}</select>
+            <select className="nsel" value={statF} onChange={(e) => setStatF(e.target.value)}><option value="all">All status</option>{["Online", "Offline", "Maintenance", "Unknown"].map((t) => <option key={t}>{t}</option>)}</select></div>
+            <div className="ntable"><div className="nth inv"><span>STATUS</span><span>HOSTNAME</span><span>IP</span><span>TYPE</span><span>SITE</span><span>CPU</span><span>MEM</span><span>LATENCY</span><span>PORTS</span></div>
+              {devs.filter((d) => (typeF === "all" || d.hardware_type === typeF) && (statF === "all" || d.status === statF) && (!q || `${d.hostname} ${d.ip_address} ${d.role}`.toLowerCase().includes(q.toLowerCase()))).slice(0, 80).map((d) => <div key={d.device_id} className="ntr inv click" onClick={() => setDev(d)}><span style={{ color: ST[d.status] }}>● {d.status}</span><span>{d.hostname}</span><span>{d.ip_address}</span><span>{d.hardware_type}</span><span>{siteName(d.site_id)}</span><span><Bar v={d.cpu_percent} /></span><span><Bar v={d.memory_percent} /></span><span>{d.latency_ms == null ? "—" : Number(d.latency_ms).toFixed(1) + " ms"}</span><span>{d.ports_total ? `${d.ports_used}/${d.ports_total}` : "—"}</span></div>)}</div></section>}
+
+          {tab === "admin" && <div className="noc-admin"><div className="noc-hint" style={{ marginBottom: 10 }}>ADMIN CONSOLE · DEVICE REGISTRATION, INCIDENT RECORDS, POLICIES AND AUDIT TRAIL (REQUIRES SIGN-IN)</div><AdminConsole /></div>}
+        </main>
+      </div>
+
+      {dev && <aside className="drawer"><button className="x" onClick={() => setDev(null)}>✕</button>{(() => { const d = snap.devices.find((x) => x.device_id === dev.device_id) ?? dev; const de = snap.events.filter((e) => e.device_id === d.device_id).slice(0, 5); return <>
+        <h2>{d.hostname}</h2><div className="dst" style={{ color: ST[d.status] }}>● {d.status}</div>
+        <div className="pf-kv"><span>IP</span><b>{d.ip_address}</b><span>Type</span><b>{d.hardware_type}</b><span>Role</span><b>{d.role || "—"}</b><span>Site</span><b>{siteName(d.site_id)} · rack {d.rack || "—"}</b><span>OS</span><b>{d.os_version || "—"}</b><span>Criticality</span><b>{d.criticality ?? "—"}/5</b><span>Ports</span><b>{d.ports_total ? `${d.ports_used}/${d.ports_total} used` : "—"}</b><span>Traffic</span><b>{bps(d.bandwidth_in_bps)} in · {bps(d.bandwidth_out_bps)} out</b><span>Source</span><b>{d.source}</b></div>
+        <h3>CPU history</h3><Spark v={hist.get(d.device_id) ?? []} /><h3>Recent events</h3>{de.length ? de.map((e) => <div key={e.event_id} className="evrow" style={{ ["--c" as string]: lc(e.level) }}><b>{e.level}</b><span>{e.message}</span><em>{ago(e.created_at)}</em></div>) : <div className="noc-empty">None.</div>}
+        <div className="noc-row" style={{ marginTop: 14 }}>{lock(<button className="nbtn" onClick={() => act((a) => a.enqueue("device.probe", 3, { device_id: d.device_id }))}>Queue probe</button>)}{lock(<button className="nbtn ghost" onClick={() => act((a) => a.createTicket(`Investigate ${d.hostname}`, `Manual ticket for ${d.hostname} (${d.ip_address}).`, Math.max(2, d.criticality ? d.criticality - 1 : 2), d.device_id))}>Open ticket</button>)}</div></>; })()}</aside>}
+      {sel && <TicketDrawer t={sel} snap={snap} canWrite={canWrite} act={act} close={() => setTicket(null)} />}
+    </div>
+  );
+}
+const Bar = ({ v }: { v: number | null }) => <span className="mbar"><i style={{ width: (v ?? 0) + "%", background: (v ?? 0) > 85 ? "#ff3b5c" : (v ?? 0) > 65 ? "#ffd24a" : "var(--primary)" }} /><em>{v == null ? "—" : Math.round(v) + "%"}</em></span>;
+
+function RaiseForm({ snap, canWrite, act }: { snap: Snap; canWrite: boolean; act: (f: (a: NocApi) => Promise<unknown>) => Promise<void> }) {
+  const [lv, setLv] = useState(3); const [cat, setCat] = useState("security"); const [m, setM] = useState(""); const [d, setD] = useState("");
+  return <section className="noc-card"><h2>Raise an event</h2><div className="noc-row">
+    <select className="nsel" value={lv} onChange={(e) => setLv(+e.target.value)}>{LEVELS.map((l) => <option key={l.n} value={l.n}>Level {l.n} — {l.name}</option>)}</select>
+    <select className="nsel" value={cat} onChange={(e) => setCat(e.target.value)}>{["security", "availability", "performance", "config", "info"].map((c) => <option key={c}>{c}</option>)}</select>
+    <select className="nsel" value={d} onChange={(e) => setD(e.target.value)}><option value="">No device</option>{snap.devices.slice(0, 200).map((x) => <option key={x.device_id} value={x.device_id}>{x.hostname}</option>)}</select>
+    <input className="pf-in" style={{ flex: 1, minWidth: 220 }} placeholder="Describe what happened…" maxLength={300} value={m} onChange={(e) => setM(e.target.value)} />
+    <button className="nbtn" disabled={!canWrite || !m.trim()} title={canWrite ? "" : "Sign in first"} onClick={async () => { await act((a) => a.raise(lv, cat, m.trim(), d ? Number(d) : null)); setM(""); }}>Raise</button></div>
+    <div className="noc-hint">LEVEL 3 AND ABOVE OPENS A TICKET AUTOMATICALLY THROUGH THE QUEUE · LEVEL 5 ALSO PAGES ON-CALL</div></section>;
+}
+function NewTicket({ snap, canWrite, act }: { snap: Snap; canWrite: boolean; act: (f: (a: NocApi) => Promise<unknown>) => Promise<void> }) {
+  const [open, setOpen] = useState(false); const [s, setS] = useState(""); const [lv, setLv] = useState(2); const [d, setD] = useState("");
+  return open ? <div className="noc-row"><input className="pf-in" placeholder="Subject" maxLength={160} value={s} onChange={(e) => setS(e.target.value)} /><select className="nsel" value={lv} onChange={(e) => setLv(+e.target.value)}>{LEVELS.map((l) => <option key={l.n} value={l.n}>L{l.n} {l.name}</option>)}</select>
+    <select className="nsel" value={d} onChange={(e) => setD(e.target.value)}><option value="">No device</option>{snap.devices.slice(0, 200).map((x) => <option key={x.device_id} value={x.device_id}>{x.hostname}</option>)}</select>
+    <button className="nbtn" disabled={!canWrite || !s.trim()} onClick={async () => { await act((a) => a.createTicket(s.trim(), s.trim(), lv, d ? Number(d) : null)); setS(""); setOpen(false); }}>Create</button><button className="nbtn ghost" onClick={() => setOpen(false)}>Cancel</button></div>
+    : <button className="nbtn" onClick={() => setOpen(true)}>＋ New ticket</button>;
+}
+function TicketDrawer({ t, snap, canWrite, act, close }: { t: Tk; snap: Snap; canWrite: boolean; act: (f: (a: NocApi) => Promise<unknown>) => Promise<void>; close: () => void }) {
+  const [acts, setActs] = useState<Act[]>([]); const [c, setC] = useState(""); const apiAct = useRef(act); apiAct.current = act;
+  useEffect(() => { let on = true; const load = () => apiAct.current(async (a) => { const r = await a.activity(t.ticket_id); if (on) setActs(r); }); load(); const i = setInterval(load, 3000); return () => { on = false; clearInterval(i); }; }, [t.ticket_id]);
+  const d = snap.devices.find((x) => x.device_id === t.device_id); const next = NEXT[t.status]; const me = snap.user?.name ?? null;
+  return <aside className="drawer"><button className="x" onClick={close}>✕</button><h2>Ticket #{t.ticket_id}</h2><Lvl n={t.level} /><p className="dsub">{t.subject}</p>
+    <div className="pf-kv"><span>Status</span><b>{TS_LABEL[t.status]}</b><span>Assignee</span><b>{t.assignee ?? "unassigned"}</b><span>Device</span><b>{d?.hostname ?? "—"}</b><span>Opened</span><b>{ago(t.created_at)} ago</b><span>SLA</span><b>{t.sla_due ? new Date(t.sla_due).toLocaleString() : "none"}{t.escalated ? ` · escalated ${t.escalated}×` : ""}</b></div>
+    <div className="noc-row">{next && <button className="nbtn" disabled={!canWrite} onClick={() => act((a) => a.patchTicket(t.ticket_id, { status: next }))}>Move to {TS_LABEL[next]} →</button>}
+      {me && t.assignee !== me && <button className="nbtn ghost" disabled={!canWrite} onClick={() => act((a) => a.patchTicket(t.ticket_id, { assignee: me }))}>Assign to me</button>}
+      {t.level < 5 && <button className="nbtn ghost" disabled={!canWrite} onClick={() => act((a) => a.patchTicket(t.ticket_id, { level: t.level + 1 }))}>Escalate ▲</button>}{t.level > 1 && <button className="nbtn ghost" disabled={!canWrite} onClick={() => act((a) => a.patchTicket(t.ticket_id, { level: t.level - 1 }))}>De-escalate ▼</button>}</div>
+    <h3>Activity</h3><div className="acts-log">{acts.map((a) => <div key={a.activity_id}><b>{a.actor}</b> <em>{a.kind}</em><p>{a.message}</p><small>{ago(a.created_at)} ago</small></div>)}{!acts.length && <div className="noc-empty">No activity yet.</div>}</div>
+    <div className="noc-row"><input className="pf-in" style={{ flex: 1 }} placeholder="Add a comment…" maxLength={500} value={c} onChange={(e) => setC(e.target.value)} /><button className="nbtn" disabled={!canWrite || !c.trim()} onClick={async () => { await act((a) => a.comment(t.ticket_id, c.trim())); setC(""); }}>Post</button></div></aside>;
+}
+function QueuesView({ snap, canWrite, act }: { snap: Snap; canWrite: boolean; act: (f: (a: NocApi) => Promise<unknown>) => Promise<void> }) {
+  const [type, setType] = useState("test.ok"); const [pr, setPr] = useState(3); const jobs = snap.jobs ?? [], errs = snap.errors ?? []; const n = (s: string) => snap.queue_stats?.find((x) => x.status === s)?.n ?? 0;
+  const statCol: Record<string, string> = { queued: "#ffd24a", processing: "#3dd5f3", done: "#3dffa0", failed: "#ff3b5c" };
+  return <>
+    <div className="noc-kpis">{["queued", "processing", "done", "failed"].map((s) => <div key={s} className="nk"><span>{s.toUpperCase()}</span><b style={{ color: statCol[s] }}>{n(s)}</b><small>jobs</small></div>)}<div className="nk"><span>ERROR QUEUE</span><b className={snap.error_stats?.unresolved ? "bad" : ""}>{snap.error_stats?.unresolved ?? 0}</b><small>unresolved of {snap.error_stats?.total ?? 0}</small></div></div>
+    <section className="noc-card"><h2>Enqueue work</h2><div className="noc-row"><select className="nsel" value={type} onChange={(e) => setType(e.target.value)}>{JOB_TYPES.map((t) => <option key={t}>{t}</option>)}</select>
+      <select className="nsel" value={pr} onChange={(e) => setPr(+e.target.value)}>{[1, 2, 3, 4, 5].map((p) => <option key={p} value={p}>Priority {p}{p === 5 ? " (first)" : ""}</option>)}</select>
+      <button className="nbtn" disabled={!canWrite} onClick={() => act((a) => a.enqueue(type, pr))}>Enqueue</button><button className="nbtn ghost" disabled={!canWrite} onClick={() => act((a) => a.enqueue("test.fail", 3, null, 2))}>⚡ Inject failing job</button>
+      <button className="nbtn ghost" disabled={!canWrite} onClick={async () => { for (const p of [1, 5, 3, 4, 2]) await act((a) => a.enqueue("test.ok", p)); }}>＋ 5 mixed priorities</button></div>
+      <div className="noc-hint">HIGHER PRIORITY RUNS FIRST · A FAILING JOB RETRIES AFTER 5 s, 10 s, 20 s … THEN MOVES TO THE ERROR QUEUE, WHERE YOU CAN REQUEUE OR DISMISS IT</div></section>
+    <div className="noc-grid2"><section className="noc-card"><h2>Job queue</h2><div className="ntable"><div className="nth job"><span>ID</span><span>QUEUE</span><span>TYPE</span><span>PRI</span><span>STATUS</span><span>TRIES</span></div>
+      {jobs.slice(0, 18).map((j) => <div key={j.job_id} className="ntr job" title={j.last_error ?? ""}><span>#{j.job_id}</span><span>{j.queue}</span><span>{j.type}</span><span>{j.priority}</span><span style={{ color: statCol[j.status] }}>● {j.status}{j.status === "queued" && j.attempts > 0 ? " (retry)" : ""}</span><span>{j.attempts}/{j.max_attempts}</span></div>)}{!jobs.length && <div className="noc-empty">Queue is empty.</div>}</div></section>
+      <section className="noc-card"><h2>Error queue <small>dead letters</small></h2>{errs.length === 0 && <div className="noc-empty">No failed jobs. Try “Inject failing job” — it fails twice, then lands here.</div>}
+        {errs.slice(0, 10).map((e) => <div key={e.error_id} className={"errrow " + e.status}><div><b>#{e.job_id} {e.type}</b> <em>{e.queue} · {e.attempts} tries · {ago(e.failed_at)} ago</em><p>{e.error_message}</p></div>{e.status === "unresolved" ? <div className="acts">{canWrite && <button onClick={() => act((a) => a.requeue(e.error_id))}>Requeue</button>}{canWrite && <button onClick={() => act((a) => a.dismiss(e.error_id))}>Dismiss</button>}</div> : <em className="tag">{e.status}</em>}</div>)}</section></div>
+  </>;
+}

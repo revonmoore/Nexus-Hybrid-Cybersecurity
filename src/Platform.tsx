@@ -1,0 +1,209 @@
+import { useEffect, useMemo, useRef, useState } from "react";
+import "./platform.css";
+import { sim, useSim, refresh, NODES, KINDS, PROTOS, type Pkt, type Alert, type Proto, type Kind } from "./trafficSim";
+
+const fmt = (n: number) => Math.round(n).toLocaleString();
+const SEV: Record<string, string> = { low: "LOW", med: "MED", high: "HIGH", crit: "CRIT" };
+const cssv = (n: string, fb: string) => getComputedStyle(document.documentElement).getPropertyValue(n).trim() || fb;
+
+/* ---------- Globe: draggable, rotating, live flow arcs ---------- */
+export function Globe({ sel, onSel }: { sel: number | null; onSel: (n: number | null) => void }) {
+  const cv = useRef<HTMLCanvasElement>(null);
+  const st = useRef({ rot: -1.2, drag: false, lx: 0, hover: -1, ox: 0 });
+  const [tip, setTip] = useState<{ x: number; y: number; t: string } | null>(null);
+  useEffect(() => {
+    const c = cv.current!; const ctx = c.getContext("2d")!; let raf = 0; let pc = "#0ff", ac = "#f0f", rc = "#f44", frame = 0;
+    const tilt = 0.45; const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const vec = (lat: number, lon: number) => { const p = lat * Math.PI / 180, l = lon * Math.PI / 180; return [Math.cos(p) * Math.sin(l), Math.sin(p), Math.cos(p) * Math.cos(l)] as const; };
+    const proj = (v: readonly number[], R: number, cx: number, cy: number, r0: number) => {
+      const cr = Math.cos(r0), sr = Math.sin(r0); const x = v[0]! * cr - v[2]! * sr, z0 = v[0]! * sr + v[2]! * cr;
+      const ct = Math.cos(tilt), stt = Math.sin(tilt); const y = v[1]! * ct - z0 * stt, z = v[1]! * stt + z0 * ct;
+      return { x: cx + x * R, y: cy - y * R, z };
+    };
+    const resize = () => { const r = c.getBoundingClientRect(); c.width = r.width * devicePixelRatio; c.height = r.height * devicePixelRatio; };
+    resize(); window.addEventListener("resize", resize);
+    const draw = () => {
+      if (frame++ % 60 === 0) { pc = cssv("--primary", "#0ff"); ac = cssv("--accent-purple", "#f0f"); rc = cssv("--accent-red", "#f44"); }
+      const w = c.width, h = c.height, dpr = devicePixelRatio; const R = Math.min(w, h) * 0.4, cx = w / 2, cy = h / 2;
+      ctx.clearRect(0, 0, w, h);
+      if (!st.current.drag && !still) st.current.rot += 0.0016;
+      const r0 = st.current.rot;
+      const g = ctx.createRadialGradient(cx, cy, R * 0.2, cx, cy, R * 1.25); g.addColorStop(0, "rgba(0,0,0,0)"); g.addColorStop(0.8, pc + "22"); g.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
+      ctx.strokeStyle = pc; ctx.globalAlpha = 0.18; ctx.lineWidth = dpr;
+      ctx.beginPath(); ctx.arc(cx, cy, R, 0, 7); ctx.stroke();
+      for (let la = -60; la <= 60; la += 30) { ctx.beginPath(); let on = false; for (let lo = -180; lo <= 180; lo += 6) { const p = proj(vec(la, lo), R, cx, cy, r0); if (p.z > 0) { on ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y); on = true; } else on = false; } ctx.stroke(); }
+      for (let lo = -180; lo < 180; lo += 30) { ctx.beginPath(); let on = false; for (let la = -90; la <= 90; la += 6) { const p = proj(vec(la, lo), R, cx, cy, r0); if (p.z > 0) { on ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y); on = true; } else on = false; } ctx.stroke(); }
+      ctx.globalAlpha = 1;
+      const pts = NODES.map((n) => proj(vec(n.lat, n.lon), R, cx, cy, r0));
+      // live flows from the packet stream
+      const now = sim.simT; const recent = sim.pkts.filter((p) => now - p.t < 3.2).slice(-46);
+      for (const p of recent) {
+        const a = vec(NODES[p.sn]!.lat, NODES[p.sn]!.lon), b = vec(NODES[p.dn]!.lat, NODES[p.dn]!.lon);
+        const dot = a[0] * b[0] + a[1] * b[1] + a[2] * b[2]; const om = Math.acos(Math.max(-1, Math.min(1, dot))); const prog = (now - p.t) / 3.2;
+        const col = p.flag === "ok" ? pc : p.flag === "suspect" ? rc : ac;
+        ctx.strokeStyle = col; ctx.globalAlpha = p.flag === "ok" ? 0.12 : 0.3; ctx.lineWidth = dpr; ctx.beginPath(); let on = false;
+        for (let i = 0; i <= 24; i++) { const f = i / 24; const k1 = Math.sin((1 - f) * om) / Math.sin(om || 1), k2 = Math.sin(f * om) / Math.sin(om || 1); const lift = 1 + Math.sin(Math.PI * f) * 0.22;
+          const v = [(a[0] * k1 + b[0] * k2) * lift, (a[1] * k1 + b[1] * k2) * lift, (a[2] * k1 + b[2] * k2) * lift]; const q = proj(v, R, cx, cy, r0); if (q.z > -0.05) { on ? ctx.lineTo(q.x, q.y) : ctx.moveTo(q.x, q.y); on = true; } else on = false; }
+        ctx.stroke(); ctx.globalAlpha = 1;
+        const f = Math.min(1, prog); const k1 = Math.sin((1 - f) * om) / Math.sin(om || 1), k2 = Math.sin(f * om) / Math.sin(om || 1); const lift = 1 + Math.sin(Math.PI * f) * 0.22;
+        const q = proj([(a[0] * k1 + b[0] * k2) * lift, (a[1] * k1 + b[1] * k2) * lift, (a[2] * k1 + b[2] * k2) * lift], R, cx, cy, r0);
+        if (q.z > 0) { ctx.fillStyle = col; ctx.shadowColor = col; ctx.shadowBlur = 8 * dpr; ctx.beginPath(); ctx.arc(q.x, q.y, (p.flag === "ok" ? 1.6 : 2.6) * dpr, 0, 7); ctx.fill(); ctx.shadowBlur = 0; }
+      }
+      NODES.forEach((n, i) => { const p = pts[i]!; if (p.z <= 0) return; const hot = sim.scen.some((s) => s.sn === i) ; const col = n.home ? "#3dffa0" : hot ? rc : pc;
+        const pulse = (Math.sin(performance.now() / 400 + i) + 1) / 2;
+        ctx.strokeStyle = col; ctx.globalAlpha = 0.5 - pulse * 0.3; ctx.lineWidth = dpr; ctx.beginPath(); ctx.arc(p.x, p.y, (6 + pulse * 8 + (n.home ? 4 : 0)) * dpr, 0, 7); ctx.stroke(); ctx.globalAlpha = 1;
+        ctx.fillStyle = col; ctx.beginPath(); ctx.arc(p.x, p.y, (n.home ? 5 : 3.5) * dpr, 0, 7); ctx.fill();
+        if (sel === i || st.current.hover === i) { ctx.strokeStyle = col; ctx.lineWidth = 2 * dpr; ctx.strokeRect(p.x - 9 * dpr, p.y - 9 * dpr, 18 * dpr, 18 * dpr); }
+        ctx.fillStyle = "#fff"; ctx.globalAlpha = 0.8; ctx.font = `${10 * dpr}px JetBrains Mono, monospace`; ctx.fillText(n.name.split(" · ")[0]!, p.x + 9 * dpr, p.y - 8 * dpr); ctx.globalAlpha = 1; });
+      raf = requestAnimationFrame(draw);
+    };
+    raf = requestAnimationFrame(draw);
+    return () => { cancelAnimationFrame(raf); window.removeEventListener("resize", resize); };
+  }, [sel]);
+
+  const hit = (e: React.MouseEvent) => {
+    const c = cv.current!; const r = c.getBoundingClientRect(); const dpr = devicePixelRatio; const mx = (e.clientX - r.left) * dpr, my = (e.clientY - r.top) * dpr;
+    const R = Math.min(c.width, c.height) * 0.4, cx = c.width / 2, cy = c.height / 2, r0 = st.current.rot, tilt = 0.45;
+    let best = -1, bd = 22 * dpr;
+    NODES.forEach((n, i) => { const p = n.lat * Math.PI / 180, l = n.lon * Math.PI / 180; const v = [Math.cos(p) * Math.sin(l), Math.sin(p), Math.cos(p) * Math.cos(l)];
+      const x = v[0]! * Math.cos(r0) - v[2]! * Math.sin(r0), z0 = v[0]! * Math.sin(r0) + v[2]! * Math.cos(r0); const y = v[1]! * Math.cos(tilt) - z0 * Math.sin(tilt), z = v[1]! * Math.sin(tilt) + z0 * Math.cos(tilt);
+      if (z <= 0) return; const d = Math.hypot(cx + x * R - mx, cy - y * R - my); if (d < bd) { bd = d; best = i; } });
+    return best;
+  };
+  return (
+    <div className="pf-globe">
+      <canvas ref={cv} onMouseDown={(e) => { st.current.drag = true; st.current.lx = e.clientX; }}
+        onMouseUp={(e) => { st.current.drag = false; if (Math.abs(e.clientX - st.current.lx) < 4) { const n = hit(e); onSel(n === sel ? null : n >= 0 ? n : null); } }}
+        onMouseLeave={() => { st.current.drag = false; st.current.hover = -1; setTip(null); }}
+        onMouseMove={(e) => { if (st.current.drag) { st.current.rot += (e.clientX - st.current.lx) * 0.006; st.current.lx = e.clientX; return; }
+          const n = hit(e); st.current.hover = n; const r = e.currentTarget.getBoundingClientRect(); setTip(n >= 0 ? { x: e.clientX - r.left, y: e.clientY - r.top, t: NODES[n]!.name } : null); }} />
+      {tip && <div className="pf-tip" style={{ left: tip.x + 12, top: tip.y + 12 }}>{tip.t}</div>}
+      <div className="pf-globe-hint">DRAG TO ROTATE · CLICK A NODE TO FILTER</div>
+    </div>
+  );
+}
+
+/* ---------- Bandwidth chart with crosshair ---------- */
+export function Chart({ metric }: { metric: "mbps" | "pps" | "thr" }) {
+  const s = sim; const d = s.hist; const [hv, setHv] = useState<number | null>(null);
+  const W = 560, H = 160; const vals = d.map((x) => x[metric]); const max = Math.max(...vals, metric === "thr" ? 100 : 1) * 1.1; const min = metric === "thr" ? 0 : Math.min(...vals) * 0.9;
+  const X = (i: number) => (i / Math.max(1, d.length - 1)) * W; const Y = (v: number) => H - ((v - min) / (max - min || 1)) * (H - 14) - 4;
+  const line = vals.map((v, i) => `${i ? "L" : "M"}${X(i).toFixed(1)},${Y(v).toFixed(1)}`).join(" ");
+  const i = hv ?? d.length - 1; const unit = metric === "mbps" ? "Mbps" : metric === "pps" ? "pkt/s" : "/100";
+  return (
+    <div>
+      <svg viewBox={`0 0 ${W} ${H}`} className="pf-chart" onMouseMove={(e) => { const r = e.currentTarget.getBoundingClientRect(); setHv(Math.round(((e.clientX - r.left) / r.width) * (d.length - 1))); }} onMouseLeave={() => setHv(null)}>
+        <defs><linearGradient id={"pfg" + metric} x1="0" x2="0" y1="0" y2="1"><stop offset="0" stopColor="var(--primary)" stopOpacity=".35" /><stop offset="1" stopColor="var(--primary)" stopOpacity="0" /></linearGradient></defs>
+        {[0.25, 0.5, 0.75].map((f) => <line key={f} x1="0" x2={W} y1={H * f} y2={H * f} stroke="var(--primary)" strokeOpacity=".1" strokeDasharray="3 5" />)}
+        <path d={`${line} L${W},${H} L0,${H} Z`} fill={`url(#pfg${metric})`} /><path d={line} fill="none" stroke="var(--primary)" strokeWidth="2" />
+        {d[i] && <g><line x1={X(i)} x2={X(i)} y1="0" y2={H} stroke="var(--primary)" strokeOpacity=".5" /><circle cx={X(i)} cy={Y(d[i]![metric])} r="4" fill="var(--primary)" /></g>}
+      </svg>
+      <div className="pf-chart-read">{d[i] ? `${metric === "mbps" ? d[i]!.mbps.toFixed(1) : fmt(d[i]![metric])} ${unit}` : "—"}<span> · t+{d[i] ? d[i]!.t.toFixed(0) : 0}s</span></div>
+    </div>
+  );
+}
+
+function hexdump(p: Pkt) {
+  let x = p.id * 2654435761 >>> 0; const rows: string[] = [];
+  for (let r = 0; r < 4; r++) { const bytes: string[] = []; let asc = ""; for (let i = 0; i < 16; i++) { x = (x * 1664525 + 1013904223) >>> 0; const b = x >>> 24; bytes.push(b.toString(16).padStart(2, "0")); asc += b > 31 && b < 127 ? String.fromCharCode(b) : "."; } rows.push(`${(r * 16).toString(16).padStart(4, "0")}  ${bytes.join(" ")}  ${asc}`); }
+  return rows.join("\n");
+}
+const kbytes = (b: number) => (b > 1e6 ? (b / 1e6).toFixed(2) + " MB" : b > 1e3 ? (b / 1e3).toFixed(1) + " KB" : b + " B");
+
+/* ---------- Console page ---------- */
+export function ConsolePage({ go }: { go: (id: string) => void }) {
+  const s = useSim();
+  const [q, setQ] = useState(""); const [pf, setPf] = useState<Proto | "ALL">("ALL"); const [node, setNode] = useState<number | null>(null);
+  const [only, setOnly] = useState<"all" | "flagged">("all"); const [selPkt, setSelPkt] = useState<Pkt | null>(null); const [metric, setMetric] = useState<"mbps" | "pps" | "thr">("mbps");
+  const [selAlert, setSelAlert] = useState<Alert | null>(null);
+  const rows = useMemo(() => s.pkts.slice(-120).reverse().filter((p) => (pf === "ALL" || p.proto === pf) && (only === "all" || p.flag !== "ok") && (node === null || p.sn === node || p.dn === node) && (!q || (p.src + p.dst + p.proto + p.port + (p.tag ?? "")).toLowerCase().includes(q.toLowerCase()))).slice(0, 14), [s.simT, q, pf, only, node]); // eslint-disable-line
+  const total = Object.values(s.proto).reduce((a, b) => a + b, 0) || 1;
+  const talkers = [...s.talk.entries()].sort((a, b) => b[1].bytes - a[1].bytes).slice(0, 6);
+  const tmax = talkers[0]?.[1].bytes || 1;
+  const sc = s.score; const scCol = sc > 66 ? "var(--accent-red)" : sc > 33 ? "var(--accent-orange)" : "#3dffa0";
+  return (
+    <div className="pf">
+      <header className="pf-head">
+        <div><div className="pf-eyebrow">NEXUS · TRAFFIC INTELLIGENCE PLATFORM</div><h1>Live Operations Console</h1>
+          <p>Every panel below is interactive. The feed is a <b>simulated demo stream</b> — packets, attacks and timings are generated fresh each session and the detectors run on it for real, so results change every time.</p></div>
+        <div className="pf-badge"><i className={s.running ? "live" : ""} />{s.running ? "DEMO FEED · LIVE" : "PAUSED"}</div>
+      </header>
+      <div className="pf-bar">
+        <button className="nm-btn" onClick={() => { s.running = !s.running; refresh(); }}>{s.running ? "❚❚ Pause" : "▶ Resume"}</button>
+        <div className="pf-seg">{[1, 2, 4].map((n) => <button key={n} className={s.speed === n ? "on" : ""} onClick={() => { s.speed = n; refresh(); }}>{n}×</button>)}</div>
+        <span className="pf-sep" />
+        <span className="pf-lbl">INJECT ATTACK</span>
+        {KINDS.map((k) => <button key={k.id} className="nm-btn ghost" title={k.blurb} onClick={() => { s.inject(k.id as Kind); refresh(); }}>⚡ {k.label}</button>)}
+        <span className="pf-sep" />
+        <label className="pf-chk"><input type="checkbox" checked={s.auto} onChange={(e) => { s.auto = e.target.checked; refresh(); }} /> Auto-mitigate</label>
+        <label className="pf-chk"><input type="checkbox" checked={s.random} onChange={(e) => { s.random = e.target.checked; refresh(); }} /> Random incidents</label>
+        <button className="nm-btn ghost" onClick={() => { s.reset(); setSelPkt(null); setSelAlert(null); refresh(); }}>↺ Reset</button>
+      </div>
+
+      <div className="pf-kpis">
+        <div className="pf-k"><span>PACKETS / SEC</span><b>{fmt(s.pps)}</b><small>{fmt(s.pktsTotal)} analysed</small></div>
+        <div className="pf-k"><span>BANDWIDTH</span><b>{s.mbps.toFixed(1)}<em> Mbps</em></b><small>inbound + outbound</small></div>
+        <div className="pf-k"><span>OPEN THREATS</span><b style={{ color: s.openCount ? "var(--accent-red)" : "#3dffa0" }}>{s.openCount}</b><small>{s.alerts.length} raised this session</small></div>
+        <div className="pf-k"><span>BLOCKED PACKETS</span><b>{fmt(s.blockedTotal)}</b><small>{s.block.size} sources blocked</small></div>
+        <div className="pf-k"><span>MEAN TIME TO DETECT</span><b>{s.mttd.length ? s.avgMttd.toFixed(1) : "—"}<em>{s.mttd.length ? " s" : ""}</em></b><small>{s.mttd.length} incidents measured</small></div>
+        <div className="pf-k"><span>THREAT SCORE</span><b style={{ color: scCol }}>{sc}</b><div className="pf-meter"><i style={{ width: sc + "%", background: scCol }} /></div></div>
+      </div>
+
+      <div className="pf-grid">
+        <section className="nm-card pf-pad"><h2>Global flow map</h2>{node !== null && <button className="pf-clear" onClick={() => setNode(null)}>Filter: {NODES[node]!.name} ✕</button>}<Globe sel={node} onSel={setNode} /></section>
+        <section className="nm-card pf-pad">
+          <div className="pf-tabs">{([["mbps", "Bandwidth"], ["pps", "Packets/s"], ["thr", "Threat score"]] as const).map(([k, l]) => <button key={k} className={metric === k ? "on" : ""} onClick={() => setMetric(k)}>{l}</button>)}</div>
+          <Chart metric={metric} />
+          <h3>Protocol mix</h3>
+          <div className="pf-protos">{PROTOS.map((p) => { const pct = (s.proto[p] / total) * 100; return (
+            <button key={p} className={"pf-pr" + (pf === p ? " on" : "")} onClick={() => setPf(pf === p ? "ALL" : p)}><span>{p}</span><i><u style={{ width: pct + "%" }} /></i><em>{pct.toFixed(1)}%</em></button>); })}</div>
+        </section>
+      </div>
+
+      <div className="pf-grid b">
+        <section className="nm-card pf-pad">
+          <div className="pf-row"><h2>Packet stream</h2>
+            <input className="pf-in" placeholder="Search IP, port, protocol, tag…" value={q} onChange={(e) => setQ(e.target.value)} />
+            <div className="pf-seg"><button className={only === "all" ? "on" : ""} onClick={() => setOnly("all")}>All</button><button className={only === "flagged" ? "on" : ""} onClick={() => setOnly("flagged")}>Flagged</button></div></div>
+          <div className="pf-table"><div className="pf-th"><span>TIME</span><span>SOURCE</span><span>DEST</span><span>PROTO</span><span>PORT</span><span>SIZE</span><span>STATUS</span></div>
+            {rows.map((p) => <button key={p.id} className={"pf-tr " + p.flag + (selPkt?.id === p.id ? " sel" : "")} onClick={() => setSelPkt(p)}>
+              <span>{p.t.toFixed(1)}s</span><span>{p.src}</span><span>{p.dst}</span><span>{p.proto}</span><span>{p.port || "—"}</span><span>{kbytes(p.bytes)}</span><span>{p.flag === "ok" ? "clean" : p.flag === "blocked" ? "BLOCKED" : (p.tag ?? "suspect")}</span></button>)}
+            {!rows.length && <div className="pf-empty">No packets match these filters yet.</div>}</div>
+        </section>
+        <section className="nm-card pf-pad">
+          <h2>Threat queue <small>{s.openCount} open</small></h2>
+          <div className="pf-alerts">
+            {s.alerts.slice(0, 7).map((a) => <div key={a.id} className={"pf-al " + a.sev + " " + a.status} onClick={() => setSelAlert(a)}>
+              <div className="pf-al-h"><b>{SEV[a.sev]}</b><span>{KINDS.find((k) => k.id === a.kind)!.label}</span><em>{a.t.toFixed(0)}s</em></div>
+              <div className="pf-al-d">{a.detail}</div><div className="pf-al-s">{a.src} → {a.dst}</div>
+              {a.status === "open" ? <div className="pf-al-a" onClick={(e) => e.stopPropagation()}>
+                <button onClick={() => { s.mitigate(a.id, "block"); refresh(); }}>Block</button>
+                {a.kind === "ddos" && <button onClick={() => { s.mitigate(a.id, "limit"); refresh(); }}>Rate-limit</button>}
+                <button onClick={() => { s.setStatus(a.id, "ack"); refresh(); }}>Acknowledge</button>
+                <button onClick={() => { s.setStatus(a.id, "dismissed"); refresh(); }}>False positive</button></div>
+                : <div className="pf-al-r">✓ {a.action}</div>}
+            </div>)}
+            {!s.alerts.length && <div className="pf-empty">All quiet. Inject an attack above, or wait — incidents occur at random.</div>}
+          </div>
+        </section>
+      </div>
+
+      <div className="pf-grid c">
+        <section className="nm-card pf-pad"><h2>Top talkers</h2>
+          {talkers.map(([ipx, e]) => <div className="pf-tk" key={ipx}><span>{ipx}</span><i><u style={{ width: (e.bytes / tmax) * 100 + "%" }} /></i><em>{kbytes(e.bytes)}</em>
+            {s.block.has(ipx) ? <button onClick={() => { s.unblock(ipx); refresh(); }}>Unblock</button> : <button onClick={() => { s.block.add(ipx); refresh(); }}>Block</button>}</div>)}
+          {s.block.size > 0 && <div className="pf-bl">Blocklist ({s.block.size}): {[...s.block].slice(-5).join(" · ")}</div>}
+        </section>
+        <section className="nm-card pf-pad">
+          <h2>Inspector</h2>
+          {selPkt ? <div className="pf-insp"><div className="pf-kv"><span>Packet</span><b>#{selPkt.id}</b><span>Route</span><b>{NODES[selPkt.sn]!.name.split(" · ")[0]} → {NODES[selPkt.dn]!.name.split(" · ")[0]}</b><span>Flow</span><b>{selPkt.src} → {selPkt.dst}:{selPkt.port || "n/a"}</b><span>Protocol</span><b>{selPkt.proto}</b><span>Size</span><b>{kbytes(selPkt.bytes)}</b><span>Verdict</span><b className={selPkt.flag}>{selPkt.flag.toUpperCase()}{selPkt.tag ? " · " + selPkt.tag : ""}</b></div><pre>{hexdump(selPkt)}</pre><small>Synthetic payload bytes — demo data.</small></div>
+            : selAlert ? <div className="pf-insp"><div className="pf-kv"><span>Incident</span><b>#{selAlert.id} {KINDS.find((k) => k.id === selAlert.kind)!.label}</b><span>Severity</span><b>{SEV[selAlert.sev]}</b><span>Detected</span><b>{selAlert.mttd.toFixed(1)} s after onset</b><span>Evidence</span><b>{selAlert.detail}</b><span>How it was caught</span><b>{KINDS.find((k) => k.id === selAlert.kind)!.blurb}</b></div></div>
+              : <div className="pf-empty">Click any packet or threat to inspect it.</div>}
+        </section>
+      </div>
+      <div className="pf-foot">Want your own real measurements? <button className="nm-btn ghost" onClick={() => go("monitor")}>Open the Network Monitor →</button></div>
+    </div>
+  );
+}
+export default ConsolePage;

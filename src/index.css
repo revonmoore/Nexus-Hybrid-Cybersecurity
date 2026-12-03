@@ -1190,3 +1190,135 @@ body:not(.hp-bg-space) .home-decor-layer {
 .ssc-sev-real-high      { color: #ef4444; border-color: rgba(239,68,68,0.45); background: rgba(239,68,68,0.08); }
 .ssc-sev-real-informational { color: var(--primary); border-color: var(--glass-border-col); }
 
+
+/* NEXUS HYBRID — COMPACT NAVIGATION */
+
+.nexus-nav-inner {
+  width: 100%;
+  max-width: 1600px;
+  margin: 0 auto;
+  padding: 0 20px;
+  min-height: 76px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  box-sizing: border-box;
+}
+
+.nexus-nav-inner .nav-brand {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+
+.nexus-primary-links {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: 1 1 auto;
+  min-width: 0;
+  gap: 2px;
+}
+
+.nexus-primary-links > .nav-link,
+.nexus-coursework-menu > .nav-link {
+  font-size: 13px;
+  padding: 7px 9px;
+  white-space: nowrap;
+}
+
+.nexus-nav-controls {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex: 0 0 auto;
+  gap: 10px;
+  min-width: 0;
+}
+
+.nexus-account-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 0 0 auto;
+}
+
+.nexus-coursework-menu {
+  position: relative;
+}
+
+.nexus-coursework-dropdown {
+  position: absolute;
+  top: calc(100% + 12px);
+  right: 0;
+  z-index: 250;
+  width: 290px;
+  max-width: calc(100vw - 24px);
+  padding: 10px;
+  background: rgba(5, 10, 29, 0.98);
+  border: 1px solid var(--glass-border-col, rgba(0, 216, 200, .3));
+  border-radius: 10px;
+  box-shadow: 0 15px 45px rgba(0, 0, 0, .55);
+}
+
+.nexus-coursework-dropdown .nav-link {
+  display: block;
+  width: 100%;
+  text-align: left;
+  padding: 12px;
+  font-size: 13px;
+  white-space: normal;
+  box-sizing: border-box;
+}
+
+@media (max-width: 1400px) {
+  .nexus-nav-inner {
+    padding: 0 14px;
+    gap: 8px;
+  }
+
+  .nexus-primary-links > .nav-link,
+  .nexus-coursework-menu > .nav-link {
+    font-size: 12px;
+    padding: 6px;
+  }
+}
+
+@media (max-width: 1250px) {
+  .nexus-primary-links {
+    display: none !important;
+  }
+
+  .nexus-nav-inner {
+    justify-content: space-between;
+  }
+
+  .nexus-nav-controls .hamburger {
+    display: flex;
+  }
+}
+
+@media (max-width: 600px) {
+  .nexus-nav-inner {
+    padding: 0 10px;
+    gap: 6px;
+  }
+
+  .nexus-nav-inner .nav-brand {
+    font-size: 11px;
+    max-width: 130px;
+    white-space: normal;
+  }
+
+  .nexus-nav-controls {
+    gap: 5px;
+  }
+
+  .nexus-account-controls {
+    gap: 4px;
+  }
+
+  .mobile-nav {
+    max-height: calc(100dvh - 76px);
+    overflow-y: auto;
+  }
+}

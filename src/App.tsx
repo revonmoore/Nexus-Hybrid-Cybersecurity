@@ -1,5 +1,20 @@
 import React, { useState, useEffect, useRef } from "react";
+import MonitorHome from "./MonitorHome";
+import { XssPage, DdosPage, ThreatModelPage, ArchitecturePage } from "./SecurityOps";
+import { BotnetPage, ModelsPage } from "./ResearchPages";
+import HudFrame from "./HudFrame";
+import Motion from "./Motion";
+import ConsolePage from "./Platform";
+import Landing from "./Landing";
+import PageHero from "./PageHero";
+import CompanySections from "./Company";
+import PageLab from "./PageLabs";
+import NocCenter from "./Noc";
+import { PACK_THEMES, PACK_IDS } from "./themePacks";
 import NexusAI from "./NexusAI";
+import { askAssistant } from "./NexusAI";
+import SiteControlHost from "./SiteControlHost";
+import DigitalPersonPage from "./DigitalPerson";
 import NexusSecurity from "./NexusSecurity";
 import SecurityStatusCenter from "./SecurityStatusCenter";
 import UnifiedThreatStatus from "./components/UnifiedThreatStatus";
@@ -11,7 +26,7 @@ import type { Profile, NetworkEventRow } from "./types/database";
 import { getRecentNetworkEvents } from "./services/database";
 import { setupNetworkMonitor } from "./lib/networkMonitor";
 
-type Page = "home" | "about" | "tech" | "cyber" | "network" | "database";
+type Page = "home" | "about" | "tech" | "cyber" | "network" | "database" | "monitor" | "platform" | "threat" | "architecture" | "botnet" | "ddos" | "xss" | "avatar" | "models";
 
 /* ══════════════════════════════════════════════════════
    CANVAS HOOK
@@ -32,7 +47,7 @@ function useAnimCanvas(
     const resize = () => { el.width = window.innerWidth; el.height = window.innerHeight; };
     resize();
     window.addEventListener("resize", resize);
-    const loop = () => { fnRef.current(ctx, el.width, el.height, t++); raf = requestAnimationFrame(loop); };
+    const loop = () => { fnRef.current(ctx, el.width, el.height, t++); }; /* single static frame: no continuous animation */
     loop();
     return () => { cancelAnimationFrame(raf); window.removeEventListener("resize", resize); };
   }, []);
@@ -45,6 +60,7 @@ function useAnimCanvas(
 ══════════════════════════════════════════════════════ */
 type CP = [number,number,number];
 const CANVAS_PALS: Record<string, readonly CP[]> = {
+  ...Object.fromEntries(PACK_THEMES.map((p) => [p.id, p.pal as readonly CP[]])),
   aurora:  [[0,210,200],[155,93,229],[0,190,255],[220,70,110],[255,120,50],[0,160,240],[180,50,220]],
   cyber:   [[0,230,255],[0,88,210],[0,185,230],[0,120,255],[20,160,255],[0,60,195],[50,130,255]],
   void:    [[180,80,255],[120,40,220],[145,65,240],[100,30,200],[200,100,255],[80,20,185],[165,60,245]],
@@ -1381,10 +1397,11 @@ const THEMES: ThemeDef[] = [
       "--tech-glow": "rgba(120,80,255,0.17)",
     },
   },
+  ...PACK_THEMES.map((p) => ({ id: p.id, name: p.name, desc: p.desc, swatches: p.swatches, vars: p.vars })),
 ];
 
 function getSavedTheme(): string {
-  return safeLocalGet("siteTheme", new Set(["aurora","cyber","void","inferno","neon","crimson","cosmic"]), "aurora");
+  return safeLocalGet("siteTheme", new Set(["aurora","cyber","void","inferno","neon","crimson","cosmic", ...PACK_IDS]), "aurora");
 }
 
 function applyThemeVars(themeId: string, animate = true) {
@@ -1459,7 +1476,7 @@ function ThemeSelector({ activeId, onSelect }: { activeId: string; onSelect: (id
 
       {open && (
         <div style={{
-          position: "fixed", top: 78, right: 14,
+          position: "fixed", top: 78, right: 14, maxHeight: "calc(100vh - 96px)", overflowY: "auto",
           width: 272,
           background: "rgba(4, 7, 28, 0.97)",
           backdropFilter: "blur(28px)",
@@ -1508,6 +1525,7 @@ function ThemeSelector({ activeId, onSelect }: { activeId: string; onSelect: (id
   );
 }
 
+
 function NavBar({ page, setPage, activeTheme, onThemeChange, onProfileChange, profile, onAdminOpen }: {
   page: Page; setPage: (p: Page) => void;
   activeTheme: string; onThemeChange: (id: string) => void;
@@ -1516,75 +1534,170 @@ function NavBar({ page, setPage, activeTheme, onThemeChange, onProfileChange, pr
   onAdminOpen: () => void;
 }) {
   const [menuOpen, setMenuOpen] = useState(false);
+  const [courseworkOpen, setCourseworkOpen] = useState(false);
 
-  const links: { label: string; id: Page }[] = [
+  const mainLinks: { label: string; id: Page }[] = [
     { label: "Home", id: "home" },
+    { label: "Live Console", id: "platform" },
+    { label: "Network Monitor", id: "monitor" },
     { label: "About Me", id: "about" },
-    { label: "My Technology Interests", id: "tech" },
-    { label: "My Cybersecurity Awareness", id: "cyber" },
-    { label: "Network Security Dashboard", id: "network" },
+    { label: "Technology Interests", id: "tech" },
+    { label: "Cybersecurity Awareness", id: "cyber" },
+  ];
+
+  const securityLinks: { label: string; id: Page }[] = [
     { label: "Network Operations", id: "database" },
+  ];
+
+  const moduleLinks: { label: string; id: Page }[] = [
+    { label: "Threat Modeling", id: "threat" },
+    { label: "Secure Architecture", id: "architecture" },
+    { label: "Botnet Detection", id: "botnet" },
+    { label: "DoS/DDoS Detection", id: "ddos" },
+    { label: "Model Comparison", id: "models" },
+    { label: "XSS Security Lab", id: "xss" },
+    { label: "Digital Assistant", id: "avatar" },
   ];
 
   const handleNav = (id: Page) => {
     setPage(id);
     setMenuOpen(false);
+    setCourseworkOpen(false);
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
   return (
     <>
       <nav className="nav-bar">
-        <div style={{ maxWidth: 1400, margin: "0 auto", padding: "0 24px", display: "flex", alignItems: "center", justifyContent: "space-between", height: 76 }}>
-          <button className="nav-brand" onClick={() => handleNav("home")} style={{ background: "none", border: "none", cursor: "pointer", textAlign: "left" }}>
-            IT &amp; CYBERSECURITY
+        <div className="nexus-nav-inner">
+          <button
+            className="nav-brand"
+            onClick={() => handleNav("home")}
+            style={{ background: "none", border: "none", cursor: "pointer", textAlign: "left" }}
+          >
+            <span className="brand-mark" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22"><path d="M12 2 3 7v10l9 5 9-5V7z" fill="none" stroke="currentColor" strokeWidth="1.6"/><path d="M8 15V9l8 6V9" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"/></svg></span>
+            <span className="brand-text"><b>NEXUS</b><small>Network Intelligence</small></span>
           </button>
-          <div className="desktop-nav" style={{ display: "flex", alignItems: "center", gap: 2, flexWrap: "nowrap", flexShrink: 0, marginLeft: 16 }}>
-            {links.map((l) => (
-              <button key={l.id} className={`nav-link${page === l.id ? " active" : ""}`} onClick={() => handleNav(l.id)}>
+
+          <div className="desktop-nav nexus-primary-links">
+            {mainLinks.map((l) => (
+              <button
+                key={l.id}
+                className={`nav-link${page === l.id ? " active" : ""}`}
+                onClick={() => handleNav(l.id)}
+              >
                 {l.label}
               </button>
             ))}
 
-            <a
-              href="/kaggle-analysis.html"
-              className="nav-link"
-              style={{ textDecoration: "none" }}
+            <div className="nexus-coursework-menu">
+              <button
+                className="nav-link"
+                aria-expanded={courseworkOpen}
+                aria-haspopup="true"
+                onClick={() => setCourseworkOpen(!courseworkOpen)}
+              >
+                Security Operations ▾
+              </button>
+
+              {courseworkOpen && (
+                <div className="nexus-coursework-dropdown">
+                  {securityLinks.map((l) => (
+                    <button
+                      key={l.id}
+                      className="nav-link"
+                      onClick={() => handleNav(l.id)}
+                    >
+                      {l.label}
+                    </button>
+                  ))}
+
+                  {moduleLinks.map((l) => (
+                    <button
+                      key={l.id}
+                      className={`nav-link${page === l.id ? " active" : ""}`}
+                      onClick={() => handleNav(l.id)}
+                    >
+                      {l.label}
+                    </button>
+                  ))}
+
+                </div>
+              )}
+            </div>
+          </div>
+
+          <div className="nexus-nav-controls">
+            <ThemeSelector activeId={activeTheme} onSelect={onThemeChange} />
+
+            <div className="nexus-account-controls">
+              <AuthPanel onProfileChange={onProfileChange} />
+              {profile?.role === "admin" && (
+                <button
+                  onClick={onAdminOpen}
+                  style={{
+                    fontFamily: "var(--font-mono)",
+                    fontSize: 9,
+                    letterSpacing: "0.08em",
+                    padding: "5px 10px",
+                    borderRadius: 5,
+                    cursor: "pointer",
+                    border: "1px solid rgba(245,158,11,0.5)",
+                    background: "rgba(245,158,11,0.07)",
+                    color: "#f59e0b",
+                  }}
+                >
+                  ADMIN
+                </button>
+              )}
+            </div>
+
+            <button
+              className={`hamburger${menuOpen ? " open" : ""}`}
+              onClick={() => {
+                setMenuOpen(!menuOpen);
+                setCourseworkOpen(false);
+              }}
+              aria-label="Toggle navigation"
+              aria-expanded={menuOpen}
             >
-              Kaggle Analysis
-            </a>
+              <span /><span /><span />
+            </button>
           </div>
-          <ThemeSelector activeId={activeTheme} onSelect={onThemeChange} />
-          <div style={{ display: "flex", alignItems: "center", gap: 8, flexShrink: 0 }}>
-            <AuthPanel onProfileChange={onProfileChange} />
-            {profile?.role === "admin" && (
-              <button onClick={onAdminOpen} style={{
-                fontFamily: "var(--font-mono)", fontSize: 9, letterSpacing: "0.08em",
-                padding: "5px 10px", borderRadius: 5, cursor: "pointer",
-                border: "1px solid rgba(245,158,11,0.5)", background: "rgba(245,158,11,0.07)",
-                color: "#f59e0b",
-              }}>ADMIN</button>
-            )}
-          </div>
-          <button className={`hamburger${menuOpen ? " open" : ""}`} onClick={() => setMenuOpen(!menuOpen)} aria-label="Toggle navigation">
-            <span /><span /><span />
-          </button>
         </div>
       </nav>
+
       <div className={`mobile-nav${menuOpen ? " open" : ""}`}>
-        {links.map((l) => (
-          <button key={l.id} className={`nav-link${page === l.id ? " active" : ""}`} onClick={() => handleNav(l.id)}>
+        {mainLinks.map((l) => (
+          <button
+            key={l.id}
+            className={`nav-link${page === l.id ? " active" : ""}`}
+            onClick={() => handleNav(l.id)}
+          >
             {l.label}
           </button>
         ))}
 
-        <a
-          href="/kaggle-analysis.html"
-          className="nav-link"
-          style={{ textDecoration: "none" }}
-        >
-          Kaggle Analysis
-        </a>
+        {securityLinks.map((l) => (
+          <button
+            key={l.id}
+            className={`nav-link${page === l.id ? " active" : ""}`}
+            onClick={() => handleNav(l.id)}
+          >
+            {l.label}
+          </button>
+        ))}
+
+        {moduleLinks.map((l) => (
+          <button
+            key={l.id}
+            className={`nav-link${page === l.id ? " active" : ""}`}
+            onClick={() => handleNav(l.id)}
+          >
+            {l.label}
+          </button>
+        ))}
+
       </div>
     </>
   );
@@ -1593,10 +1706,23 @@ function NavBar({ page, setPage, activeTheme, onThemeChange, onProfileChange, pr
 /* ══════════════════════════════════════════════════════
    FOOTER
 ══════════════════════════════════════════════════════ */
-function Footer() {
+function Footer({ go }: { go?: (id: string) => void }) {
+  const L = (id: string, t: string) => (
+    <button type="button" className="ft-link" onClick={() => { go?.(id); window.scrollTo({ top: 0, behavior: "smooth" }); }}>{t}</button>
+  );
   return (
     <footer className="site-footer">
-      Revon Moore&nbsp;&nbsp;|&nbsp;&nbsp;Information Technology&nbsp;&nbsp;|&nbsp;&nbsp;Kean University&nbsp;&nbsp;|&nbsp;&nbsp;Fall 2026
+      <div className="ft-grid">
+        <div className="ft-col ft-about">
+          <div className="ft-brand"><b>NEXUS</b> <small>Network Intelligence</small></div>
+          <p>Network traffic monitoring, threat detection and incident operations in one place.</p>
+        </div>
+        <div className="ft-col"><h4>Platform</h4>{L("platform", "Live Console")}{L("monitor", "Network Monitor")}{L("database", "Network Operations")}</div>
+        <div className="ft-col"><h4>Security</h4>{L("threat", "Threat Modeling")}{L("architecture", "Secure Architecture")}{L("ddos", "DoS / DDoS Detection")}{L("xss", "XSS Lab")}</div>
+        <div className="ft-col"><h4>Research</h4>{L("botnet", "Botnet Detection")}{L("models", "Model Comparison")}{L("cyber", "Security Awareness")}{L("avatar", "Digital Assistant")}</div>
+        <div className="ft-col"><h4>Company</h4>{L("about", "About")}{L("tech", "Technology")}{L("home", "Home")}</div>
+      </div>
+      <div className="ft-bar"><span>&copy; 2026 Nexus Hybrid. Built by Revon Moore.</span><span className="ft-stat"><i /> Systems nominal</span></div>
     </footer>
   );
 }
@@ -1926,7 +2052,7 @@ function HomePage({ setPage }: { setPage: (p: Page) => void }) {
         {/* ── HEADER LABEL + SECURITY STATUS + CUSTOMIZE ── */}
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 14, gap: 10 }}>
           <p className="section-label" style={{ margin: 0, flex: 1, minWidth: 0 }}>
-            &#x25B6;&nbsp;&nbsp;KEAN UNIVERSITY &mdash; FALL 2026 &mdash; IT &amp; CYBERSECURITY
+            Kean University &middot; Information Technology &amp; Cybersecurity
           </p>
           <div style={{ display: "flex", gap: 8, alignItems: "center", flexShrink: 0 }}>
             <SecurityStatusCenter setPage={nav} />
@@ -1945,7 +2071,7 @@ function HomePage({ setPage }: { setPage: (p: Page) => void }) {
             <div className="hud-tr hud-corner" />
             <div className="hud-bl hud-corner" />
             <div className="hud-br hud-corner" />
-            <p className="section-label" style={{ marginBottom: 10, width: "100%", textAlign: "center", fontSize: 9 }}>// OPERATOR PROFILE</p>
+            <p className="section-label" style={{ marginBottom: 10, width: "100%", textAlign: "center", fontSize: 9 }}>Profile</p>
             {/* SVG fills all available height — portrait panel expands to match center */}
             <div style={{ flex: 1, width: "100%", minHeight: 320, display: "flex", alignItems: "stretch" }}>
               <HoodedFigure />
@@ -1961,7 +2087,7 @@ function HomePage({ setPage }: { setPage: (p: Page) => void }) {
             <div className="hud-tr hud-corner" />
             <div className="hud-bl hud-corner" />
             <div className="hud-br hud-corner" />
-            <p className="section-label" style={{ marginBottom: 12 }}>// NEXUS TERMINAL &mdash; PROFILE ACCESS</p>
+            <p className="section-label" style={{ marginBottom: 12 }}>Welcome</p>
             <div style={{ fontFamily: "var(--font-body)", fontSize: "clamp(13px,1.4vw,16px)", color: "var(--muted-foreground)", marginBottom: 3, letterSpacing: "0.02em" }}>
               Hello, I&rsquo;m
             </div>
@@ -1988,7 +2114,7 @@ function HomePage({ setPage }: { setPage: (p: Page) => void }) {
             <div className="hud-tr hud-corner" />
             <div className="hud-bl hud-corner" />
             <div className="hud-br hud-corner" />
-            <p className="section-label" style={{ marginBottom: 16 }}>// PROFILE DATA</p>
+            <p className="section-label" style={{ marginBottom: 16 }}>At a glance</p>
             <div style={{ flex: 1, display: "flex", flexDirection: "column", gap: 11 }}>
               {profileFields.map(({ label, value }) => (
                 <div key={label}>
@@ -2050,7 +2176,7 @@ function HomePage({ setPage }: { setPage: (p: Page) => void }) {
           <div className="home-panel" style={{ padding: "18px 18px 16px" }}>
             <div className="hud-tl hud-corner" />
             <div className="hud-tr hud-corner" />
-            <p className="section-label" style={{ marginBottom: 12, fontSize: 15 }}>// CORE SKILLS</p>
+            <p className="section-label" style={{ marginBottom: 12, fontSize: 15 }}>Core Skills</p>
             <div style={{ display: "flex", flexWrap: "wrap", gap: 7 }}>
               {skills.map((skill) => (
                 <span key={skill} style={{
@@ -2069,7 +2195,7 @@ function HomePage({ setPage }: { setPage: (p: Page) => void }) {
           <div className="home-panel" style={{ padding: "18px 18px 16px" }}>
             <div className="hud-tl hud-corner" />
             <div className="hud-tr hud-corner" />
-            <p className="section-label" style={{ marginBottom: 12, fontSize: 15 }}>// CURRENT FOCUS</p>
+            <p className="section-label" style={{ marginBottom: 12, fontSize: 15 }}>Current Focus</p>
             <ul style={{ listStyle: "none", margin: 0, padding: 0, display: "flex", flexDirection: "column", gap: 10 }}>
               {focusItems.map((item) => (
                 <li key={item} style={{ display: "flex", gap: 10, alignItems: "flex-start" }}>
@@ -2084,7 +2210,7 @@ function HomePage({ setPage }: { setPage: (p: Page) => void }) {
           <div className="home-panel" style={{ padding: "18px 18px 16px" }}>
             <div className="hud-tl hud-corner" />
             <div className="hud-tr hud-corner" />
-            <p className="section-label" style={{ marginBottom: 12, fontSize: 15 }}>// PERSONAL INTERESTS</p>
+            <p className="section-label" style={{ marginBottom: 12, fontSize: 15 }}>Personal Interests</p>
             <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 7 }}>
               {interests.map(({ icon, label }) => (
                 <div key={label} style={{
@@ -2126,8 +2252,7 @@ function AboutPage() {
       <AboutDecorLayer />
 
       <div style={{ maxWidth: 1100, margin: "0 auto", padding: "60px 24px 100px", position: "relative", zIndex: 10 }}>
-        <p className="section-label">// PERSONNEL FILE &mdash; STATION INTERIOR</p>
-        <h1 className="section-title" style={{ marginBottom: 48 }}>About Me</h1>
+        <PageHero title="About Me" sub="IT major with a Cybersecurity minor at Kean University. I learn by building, breaking and fixing real systems." />
 
         {/* Bio panel */}
         <div className="glass-panel-bright glow-top" style={{ padding: "44px 44px", marginBottom: 52, position: "relative" }}>
@@ -2135,7 +2260,7 @@ function AboutPage() {
           <div className="hud-tr hud-corner" />
           <div className="hud-bl hud-corner" />
           <div className="hud-br hud-corner" />
-          <p className="section-label" style={{ marginBottom: 20 }}>// PROFILE TRANSMISSION</p>
+          <p className="section-label" style={{ marginBottom: 20 }}>Background</p>
           <p style={{ fontSize: 20, lineHeight: 1.85, color: "var(--card-foreground)", margin: 0 }}>
             I have always preferred learning technology by actually working with it and figuring out
             how things operate. I enjoy setting up systems, solving problems, and learning how
@@ -2150,7 +2275,7 @@ function AboutPage() {
         </div>
 
         <div className="cyber-divider" style={{ marginBottom: 44 }} />
-        <p className="section-label" style={{ marginBottom: 12 }}>// TECHNOLOGY AREAS</p>
+        <p className="section-label" style={{ marginBottom: 12 }}>Technology Areas</p>
         <h2 className="section-title" style={{ marginBottom: 40 }}>Areas of Experience</h2>
 
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(300px, 1fr))", gap: 22 }}>
@@ -2237,8 +2362,7 @@ function TechPage() {
       <TechDecorLayer />
 
       <div style={{ maxWidth: 1060, margin: "0 auto", padding: "60px 24px 100px", position: "relative", zIndex: 10 }}>
-        <p className="section-label">// TECHNOLOGY INTERFACE &mdash; ENGINEERING DECK</p>
-        <h1 className="section-title" style={{ marginBottom: 44 }}>My Technology Interests</h1>
+        <PageHero title="Technology Interests" sub="What I use, what I want to get better at, and where I want my career in IT to go." />
 
         {/* Main content panel */}
         <div className="glass-panel-bright glow-top" style={{ padding: "44px 44px", marginBottom: 60, position: "relative" }}>
@@ -2246,7 +2370,7 @@ function TechPage() {
           <div className="hud-tr hud-corner" />
           <div className="hud-bl hud-corner" />
           <div className="hud-br hud-corner" />
-          <p className="section-label" style={{ marginBottom: 20 }}>// PERSONAL TRANSMISSION</p>
+          <p className="section-label" style={{ marginBottom: 20 }}>Beyond the keyboard</p>
           <p style={{ fontSize: 20, lineHeight: 1.85, color: "var(--card-foreground)", marginBottom: 28 }}>
             These experiences have helped me learn which areas of technology interest me the most.
             The areas of technology that interest me the most are networking, systems administration,
@@ -2262,7 +2386,7 @@ function TechPage() {
         </div>
 
         <div className="cyber-divider" style={{ marginBottom: 44 }} />
-        <p className="section-label" style={{ marginBottom: 12 }}>// SYSTEMS INQUIRY LOG</p>
+        <p className="section-label" style={{ marginBottom: 12 }}>Areas of inquiry</p>
         <h2 className="section-title" style={{ marginBottom: 44 }}>Q &amp; A</h2>
 
         <div style={{ display: "flex", flexDirection: "column", gap: 28, paddingLeft: 22 }}>
@@ -2292,10 +2416,9 @@ function CyberPage() {
       <CyberDecorLayer />
 
       <div style={{ maxWidth: 1060, margin: "0 auto", padding: "60px 24px 100px", position: "relative", zIndex: 10 }}>
-        <p className="section-label">// CYBER-DEFENSE COMMAND CENTER &mdash; AWARENESS LOG</p>
-        <h1 className="section-title" style={{ marginBottom: 48 }}>My Cybersecurity Awareness</h1>
+        <PageHero title="Cybersecurity Awareness" sub="How I think about protecting systems, networks and data, and what I am learning next." />
 
-        <p className="section-label" style={{ marginBottom: 12 }}>// SECURITY AWARENESS DEBRIEF</p>
+        <p className="section-label" style={{ marginBottom: 12 }}>Key takeaways</p>
         <h2 className="section-title" style={{ marginBottom: 44 }}>Q &amp; A</h2>
 
         <div style={{ display: "flex", flexDirection: "column", gap: 28, paddingLeft: 22 }}>
@@ -2740,7 +2863,7 @@ function NetworkDashboardPage() {
   useEffect(() => {
     let active = true;
     async function load() {
-      const rows = await getRecentNetworkEvents(20);
+      let rows: NetworkEventRow[] = []; try { rows = await getRecentNetworkEvents(20); } catch { /* signed out: the event list needs a sign-in */ }
       if (active) { setEvents(rows); setLoading(false); }
     }
     load();
@@ -2772,28 +2895,7 @@ function NetworkDashboardPage() {
 
       <div style={{ maxWidth: 1320, margin: "0 auto", padding: "60px 24px 100px", position: "relative", zIndex: 10 }}>
 
-        {/* ── PAGE HEADER ── */}
-        <div style={{ marginBottom: 44 }}>
-          <p className="section-label" style={{ marginBottom: 10 }}>
-            // SECURITY OPERATIONS CENTER &mdash; LIVE MONITORING
-          </p>
-          <h1 className="section-title" style={{ fontSize: "clamp(26px,4.5vw,48px)", marginBottom: 10 }}>
-            NETWORK SECURITY DASHBOARD
-          </h1>
-          <p style={{
-            fontFamily: "var(--font-display)", fontSize: "clamp(13px,1.8vw,17px)",
-            color: "var(--primary)", letterSpacing: "0.1em", marginBottom: 16,
-            textShadow: "0 0 14px rgba(0,216,200,0.5)",
-          }}>
-            Real-Time API &amp; Network Error Monitoring
-          </p>
-          <span style={{
-            fontFamily: "var(--font-mono)", fontSize: 11,
-            background: "rgba(0,200,185,0.08)", border: "1px solid rgba(0,200,185,0.28)",
-            color: "rgba(0,200,185,0.75)", padding: "4px 12px", borderRadius: 3,
-            letterSpacing: "0.15em",
-          }}>LIVE MONITORING</span>
-        </div>
+        <PageHero title="Network Security Dashboard" sub="Security incidents, network errors and device warnings from your database, with every status marked unverified until a real check passes." />
 
         <div style={{ marginBottom: 20 }}>
           <UnifiedThreatStatus />
@@ -2806,7 +2908,7 @@ function NetworkDashboardPage() {
           <div style={panel()}>
             <div className="hud-tl hud-corner" /><div className="hud-tr hud-corner" />
             <div className="hud-bl hud-corner" /><div className="hud-br hud-corner" />
-            <p className="section-label" style={{ marginBottom: 20, fontSize: 12 }}>// SYSTEM STATUS</p>
+            <p className="section-label" style={{ marginBottom: 20, fontSize: 12 }}>System Status</p>
             <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(170px,1fr))", gap: 14 }}>
               {[
                 { label: "Network",            value: "NOT VERIFIED", col: "rgba(255,160,40,1)" },
@@ -2837,7 +2939,7 @@ function NetworkDashboardPage() {
           {/* Threat Level */}
           <div style={panel()}>
             <div className="hud-tl hud-corner" /><div className="hud-tr hud-corner" />
-            <p className="section-label" style={{ marginBottom: 18, fontSize: 12 }}>// RECORDED EVENT SEVERITY</p>
+            <p className="section-label" style={{ marginBottom: 18, fontSize: 12 }}>Recorded Event Severity</p>
             <div style={{ position: "relative", height: 22, borderRadius: 3, overflow: "hidden", marginBottom: 10,
               background: "linear-gradient(90deg, #00d0b8 0%, #00aaff 22%, #9b5de5 44%, #ff7043 68%, #e03060 100%)" }}>
               <div style={{ position: "absolute", top: 0, bottom: 0, left: `${threat.pct}%`, width: 3,
@@ -2871,7 +2973,7 @@ function NetworkDashboardPage() {
           {/* Network Devices */}
           <div style={panel()}>
             <div className="hud-tl hud-corner" /><div className="hud-bl hud-corner" />
-            <p className="section-label" style={{ marginBottom: 18, fontSize: 12 }}>// DEMO NETWORK DEVICES &mdash; {DEVICES.length} PREDEFINED</p>
+            <p className="section-label" style={{ marginBottom: 18, fontSize: 12 }}>Sample network devices ({DEVICES.length}, predefined)</p>
             <div style={{ overflowX: "auto" }}>
               <table style={{ width: "100%", borderCollapse: "collapse", fontFamily: "var(--font-mono)", fontSize: 13 }}>
                 <thead>
@@ -2912,7 +3014,7 @@ function NetworkDashboardPage() {
           {/* Network Events */}
           <div style={panel()}>
             <div className="hud-tr hud-corner" /><div className="hud-br hud-corner" />
-            <p className="section-label" style={{ marginBottom: 18, fontSize: 12 }}>// NETWORK EVENTS</p>
+            <p className="section-label" style={{ marginBottom: 18, fontSize: 12 }}>Network Events</p>
             <div style={{ display: "flex", flexDirection: "column", gap: 8, maxHeight: 360, overflowY: "auto" }}>
               {loading && (
                 <div style={{ fontFamily: "var(--font-mono)", fontSize: 12, color: "rgba(130,160,200,0.5)", textAlign: "center", padding: "32px 0", letterSpacing: "0.1em" }}>
@@ -2966,7 +3068,7 @@ function NetworkDashboardPage() {
         <div style={{ marginBottom: 20 }}>
           <div style={panel()}>
             <div className="hud-tl hud-corner" /><div className="hud-tr hud-corner" />
-            <p className="section-label" style={{ marginBottom: 20, fontSize: 12 }}>// EVENT SUMMARY &mdash; RECENT RECORDED EVENTS</p>
+            <p className="section-label" style={{ marginBottom: 20, fontSize: 12 }}>Event Summary &mdash; Recent Recorded Events</p>
             <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(180px,1fr))", gap: 14 }}>
               {[
                 { label: "Critical Events",  value: critCount,    col: "rgba(220,50,70,1)",   bg: "rgba(200,30,50,0.1)"   },
@@ -3011,7 +3113,7 @@ function NetworkDashboardPage() {
         {/* ── PROJECT PROPOSAL ── */}
         <div style={{ marginTop: 52 }}>
           <div className="cyber-divider" style={{ marginBottom: 44 }} />
-          <p className="section-label" style={{ marginBottom: 10 }}>// ACADEMIC DOCUMENTATION</p>
+          <p className="section-label" style={{ marginBottom: 10 }}>Documentation</p>
           <h2 className="section-title" style={{ marginBottom: 44, fontSize: "clamp(24px,3.5vw,38px)" }}>
             PROJECT PROPOSAL
           </h2>
@@ -3107,10 +3209,26 @@ function NetworkDashboardPage() {
 }
 
 /* ══════════════════════════════════════════════════════
+   SECURITY OPERATIONS MODULES (same-origin pages shown inside the app)
+══════════════════════════════════════════════════════ */
+function ModulePage({ title, src }: { title: string; src: string }) {
+  return (
+    <section aria-label={title} style={{ width: "100%", maxWidth: 1400, margin: "0 auto", padding: "0 12px" }}>
+      <iframe
+        title={title}
+        src={src}
+        style={{ width: "100%", height: "calc(100vh - 84px)", minHeight: 620, border: 0, borderRadius: 10, background: "#070e1e" }}
+      />
+    </section>
+  );
+}
+
+/* ══════════════════════════════════════════════════════
    ROOT APP
 ══════════════════════════════════════════════════════ */
 export default function App() {
-  const [page, setPage]         = useState<Page>("home");
+  const [page, setPageRaw]      = useState<Page>("home");
+  const setPage = (p: Page) => setPageRaw(p === "network" ? "platform" : p); // the old Security Dashboard now lives in the Live Console
   const [siteTheme, setSiteTheme] = useState<string>(getSavedTheme);
   const [authProfile, setAuthProfile] = useState<Profile | null>(null);
   const [adminOpen, setAdminOpen] = useState(false);
@@ -3121,6 +3239,8 @@ export default function App() {
     setupNetworkMonitor();
   }, []);
 
+  const go = (id: string) => setPage(id as Page);
+
   const handleThemeChange = (id: string) => {
     applyThemeVars(id);
     setSiteTheme(id);
@@ -3128,6 +3248,8 @@ export default function App() {
 
   return (
     <div style={{ minHeight: "100vh", display: "flex", flexDirection: "column" }}>
+      <Motion page={page} />
+      <HudFrame page={page} theme={siteTheme} onTheme={handleThemeChange} />
       <StarfieldBase />
       <div className="aurora-overlay" />
       <NavBar
@@ -3137,20 +3259,35 @@ export default function App() {
         profile={authProfile}
         onAdminOpen={() => setAdminOpen(true)}
       />
-      <div className="page-content" style={{ flex: 1 }}>
-        {page === "home"     && <HomePage  setPage={setPage} />}
+      <div className="page-content" key={page} style={{ flex: 1 }}>
+        {page === "home"     && <Landing go={go} avatar={<HoodedFigure />} />}
+        {page === "home"     && <CompanySections go={go} />}
+        {page === "platform" && <ConsolePage go={go} />}
+        {page === "monitor"  && <MonitorHome go={go} />}
         {page === "about"    && <AboutPage />}
         {page === "tech"     && <TechPage  />}
         {page === "cyber"    && <CyberPage />}
         {page === "network"  && <NetworkDashboardPage />}
-        {page === "database" && <DatabaseCenterPage />}
+        {page === "database" && <NocCenter />}
+        {page === "threat"       && <ThreatModelPage go={go} />}
+        {page === "architecture" && <ArchitecturePage go={go} />}
+        {page === "botnet"       && <BotnetPage go={go} />}
+        {page === "ddos"         && <DdosPage go={go} />}
+        {page === "models"       && <ModelsPage go={go} />}
+        {page === "xss"          && <XssPage go={go} />}
+        {page === "avatar"       && <DigitalPersonPage ask={(q: string) => askAssistant(q, page)} />}
       </div>
-      <Footer />
+      <PageLab page={page === "database" ? "" : page} />
+      <Footer go={go} />
       <NexusAI page={page} setPage={setPage} activeTheme={siteTheme} onThemeChange={handleThemeChange} />
       <NexusSecurity activeTheme={siteTheme} />
+      <SiteControlHost setPage={setPage} onThemeChange={handleThemeChange} />
       {adminOpen && authProfile?.role === "admin" && (
         <AdminPanel profile={authProfile} onClose={() => setAdminOpen(false)} />
       )}
     </div>
   );
 }
+
+/* Previous profile-style home layout, kept for reference. */
+export { HomePage };

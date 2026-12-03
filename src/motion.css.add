@@ -1,0 +1,35 @@
+
+/* ===== Motion system (Motion.tsx) ===== */
+.mv-in{opacity:0;translate:0 26px;filter:blur(6px);transition:opacity .75s cubic-bezier(.2,.7,.2,1),translate .75s cubic-bezier(.2,.7,.2,1),filter .75s ease;transition-delay:var(--mv-d,0ms)}
+.mv-in.mv-show{opacity:1;translate:0 0;filter:none}
+h1.mv-in,h2.mv-in{translate:-22px 0;letter-spacing:.18em}
+h1.mv-in.mv-show,h2.mv-in.mv-show{letter-spacing:inherit;transition-property:opacity,translate,filter,letter-spacing;transition-duration:.9s}
+.hp-card,.nm-kpi{translate:var(--dx,0) var(--dy,0)}
+.hp-card.mv-in.mv-show,.nm-kpi.mv-in.mv-show{transition:opacity .4s,filter .4s,translate .25s ease-out,box-shadow .3s}
+/* coordinated breathing wave across panels */
+@keyframes mvBreath{0%,100%{box-shadow:0 6px 36px rgba(0,0,0,.32),0 0 0 color-mix(in srgb,var(--primary) 0%,transparent)}50%{box-shadow:0 6px 36px rgba(0,0,0,.32),0 0 26px color-mix(in srgb,var(--primary) 22%,transparent)}}
+.home-panel.mv-show,.nm-card.mv-show{animation:mvBreath 7s ease-in-out infinite;animation-delay:calc(var(--mv-i,0)*-.55s)}
+/* light that travels along every panel's top edge */
+.home-panel,.nm-card{background-image:linear-gradient(90deg,transparent,color-mix(in srgb,var(--primary) 70%,transparent),transparent);background-repeat:no-repeat;background-size:30% 1px;background-position:-40% 0;animation-name:mvBreath,mvEdge;animation-duration:7s,9s;animation-iteration-count:infinite;animation-timing-function:ease-in-out,linear;animation-delay:calc(var(--mv-i,0)*-.55s),calc(var(--mv-i,0)*-.8s)}
+@keyframes mvEdge{0%{background-position:-40% 0}100%{background-position:140% 0}}
+/* background parallax */
+.aurora-overlay{translate:calc(var(--px,0)*-26px) calc(var(--py,0)*-18px);scale:1.06;transition:translate .6s ease-out}
+.hf-ambient{translate:calc(var(--px,0)*14px) calc(var(--py,0)*10px);transition:translate .6s ease-out}
+/* scroll progress + page sweep */
+.mv-prog{position:fixed;top:0;left:0;right:0;height:2px;z-index:400;transform-origin:0 50%;transform:scaleX(var(--sp,0));background:linear-gradient(90deg,var(--accent-purple),var(--primary));box-shadow:0 0 10px var(--primary);pointer-events:none}
+.mv-wipe{position:fixed;inset:0;z-index:350;pointer-events:none;background:linear-gradient(100deg,transparent 40%,color-mix(in srgb,var(--primary) 22%,transparent) 50%,transparent 60%);transform:translateX(-100%);animation:mvWipe .8s cubic-bezier(.6,0,.3,1) both}
+@keyframes mvWipe{0%{transform:translateX(-100%)}100%{transform:translateX(100%)}}
+/* nav + controls come alive */
+header nav>*,nav>*{animation:mvDrop .6s cubic-bezier(.2,.7,.2,1) both}
+nav>*:nth-child(2){animation-delay:.06s}nav>*:nth-child(3){animation-delay:.12s}nav>*:nth-child(4){animation-delay:.18s}nav>*:nth-child(5){animation-delay:.24s}nav>*:nth-child(6){animation-delay:.3s}
+@keyframes mvDrop{from{opacity:0;translate:0 -14px}to{opacity:1;translate:0 0}}
+.nm-btn,.hp-card,.nm-kpi{transition:transform .25s,box-shadow .25s,border-color .25s,background .25s}
+.nm-btn:hover{transform:translateY(-2px);box-shadow:0 0 18px color-mix(in srgb,var(--primary) 45%,transparent)}
+.nm-btn:active{transform:scale(.96)}
+/* running demos glow like live equipment */
+.hud-sim{animation:mvBreath 4s ease-in-out infinite}
+.hud-sim .hud-tr i.live{animation:mvBlink 1s steps(2) infinite}
+@keyframes mvBlink{50%{opacity:.2}}
+.nm-kpi b,.nm-kpi .v{animation:mvGlow 4s ease-in-out infinite}
+@keyframes mvGlow{50%{text-shadow:0 0 14px color-mix(in srgb,var(--primary) 70%,transparent)}}
+@media (prefers-reduced-motion:reduce){.mv-in{opacity:1;translate:none;filter:none}.mv-wipe,.mv-prog{display:none}.home-panel,.nm-card{animation:none}}

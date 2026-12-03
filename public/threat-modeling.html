@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Nexus Hybrid | Threat Model</title>
+<style>
+:root{color-scheme:dark;--bg:#070b1c;--panel:#10182f;--border:#2d4265;--accent:#02d5d3;--purple:#bd81ff;--text:#e6edff;--muted:#a7bad9}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 75% 0,#201337 0,transparent 45%),var(--bg);color:var(--text);font:15px/1.55 system-ui,Segoe UI,sans-serif}a{color:var(--accent)}header{position:sticky;top:0;z-index:5;background:#070b1df2;border-bottom:1px solid var(--border);padding:14px max(18px,calc((100vw - 1150px)/2));display:flex;align-items:center;justify-content:space-between;gap:15px}header strong{color:var(--accent);letter-spacing:.12em;font-size:13px}main{max-width:1150px;margin:42px auto;padding:0 18px 60px}h1{font-size:clamp(30px,4vw,46px);margin:0 0 6px}h2{font-size:21px;color:var(--accent);margin:0 0 12px}h3{font-size:16px;margin:0 0 8px}p{color:var(--muted)}.lead{font-size:17px;max-width:850px}.panel{border:1px solid var(--border);border-radius:13px;padding:22px;background:#0e162ce8;margin:18px 0}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(245px,1fr));gap:13px}.node{background:#111e37;border:1px solid #29616c;border-radius:9px;padding:13px;min-height:95px}.node strong{display:block;color:var(--accent)}.node small{color:var(--muted)}.flow{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:17px 0}.flow .node{flex:1;min-width:145px}.arrow{color:var(--purple);font-size:22px}.note{border-left:3px solid var(--purple);padding:10px 15px;background:#18132f;color:var(--text)}.toolbar{display:flex;flex-wrap:wrap;gap:12px;align-items:end;margin:15px 0}label{display:flex;flex-direction:column;gap:5px;color:var(--muted);font-size:13px}select,button{font:inherit;color:var(--text);background:#14213b;border:1px solid #3a5774;border-radius:7px;padding:9px 11px}button{cursor:pointer}button:hover{border-color:var(--accent)}button:focus-visible,select:focus-visible,a:focus-visible{outline:2px solid var(--accent);outline-offset:3px}.threat{border:1px solid var(--border);border-radius:10px;background:#111a32;margin:12px 0;padding:18px}.threat-top{display:flex;justify-content:space-between;gap:12px;align-items:flex-start;flex-wrap:wrap}.pill{display:inline-block;border-radius:20px;padding:3px 9px;font-size:12px;font-weight:700;border:1px solid #546b89}.critical{color:#ffb5b5;border-color:#d85d65}.high{color:#ffc2a3;border-color:#cf8246}.medium{color:#ffe3a5;border-color:#b49a45}.low{color:#a4eac4;border-color:#3d9b75}.fields{display:flex;gap:14px;flex-wrap:wrap;margin:12px 0}.fields select{min-width:75px}.threat p{margin:7px 0}.muted{color:var(--muted)}.summary{display:flex;flex-wrap:wrap;gap:10px}.stat{padding:12px 18px;background:#141e37;border:1px solid var(--border);border-radius:9px}.stat strong{font-size:24px;display:block;color:var(--accent)}.tag{font-size:12px;color:var(--purple);letter-spacing:.06em;text-transform:uppercase}details{margin-top:12px}summary{cursor:pointer;color:var(--accent)}.footer{font-size:13px;color:var(--muted)}@media(max-width:650px){header{align-items:flex-start;flex-direction:column}.arrow{display:none}.flow{flex-direction:column;align-items:stretch}.flow .node{min-height:0}}
+</style>
+
+<style>
+/* Interactive assessment additions */
+.hero-grid{display:grid;grid-template-columns:1.5fr 1fr;gap:15px}
+.signal{background:linear-gradient(135deg,#102b3c,#191432);border:1px solid #285c6a;border-radius:12px;padding:20px}
+.signal strong{font-size:32px;color:var(--accent);display:block}
+.signal small{color:var(--muted)}
+.arch-buttons{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.arch-button{text-align:left;min-height:110px;transition:transform .15s,border-color .15s}
+.arch-button:hover,.arch-button.selected{transform:translateY(-2px);border-color:var(--accent);background:#133046}
+.arch-button strong{display:block;color:var(--accent);margin-bottom:7px}
+.arch-button small{color:var(--muted)}
+.inspect{margin-top:12px;padding:15px;border:1px solid #386075;border-radius:9px;background:#0a2034}
+.inspect h3{color:var(--accent)}
+.matrix{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:5px;max-width:670px}
+.matrix .cell{border:1px solid #30405c;min-height:64px;border-radius:6px;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:4px;font-size:12px}
+.matrix .cell small{color:#d9e3ff}
+.matrix .head{background:#121b30;min-height:34px;color:#c5d4ef}
+.matrix .low-bg{background:#12392f}.matrix .medium-bg{background:#514521}.matrix .high-bg{background:#60341f}.matrix .critical-bg{background:#652534}
+.matrix .selected-cell{outline:2px solid #8fece5}
+.risk-layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(240px,.8fr);gap:22px}
+.scenario-actions{display:flex;gap:9px;flex-wrap:wrap;margin-top:12px}
+.scenario-button.active{border-color:var(--accent);color:var(--accent)}
+.stepper{padding:18px;background:#111e37;border:1px solid #315f6b;border-radius:10px;min-height:165px}
+.stepper .tag{margin-bottom:7px}
+.progress{height:8px;border-radius:10px;background:#233149;overflow:hidden;margin:12px 0}
+.progress > span{display:block;height:100%;background:linear-gradient(90deg,#00d5d3,#bd81ff);transition:width .2s}
+.checkrow{display:flex;gap:10px;align-items:flex-start;border:1px solid #2a4260;padding:12px;border-radius:8px;margin:8px 0;cursor:pointer}
+.checkrow input{margin-top:5px;accent-color:#02d5d3}
+.checkrow strong{display:block;color:#e7edff}
+.checkrow small{color:var(--muted)}
+.kicker{color:var(--accent);text-transform:uppercase;letter-spacing:.13em;font-size:11px}
+.btn-primary{border-color:#0acdc8;color:#0ee9e2}
+@media(max-width:800px){.hero-grid,.risk-layout{grid-template-columns:1fr}.arch-buttons{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:440px){.arch-buttons{grid-template-columns:1fr}.matrix .cell{min-height:48px;font-size:10px}}
+@media(prefers-reduced-motion:reduce){.arch-button,.progress>span{transition:none}}
+</style>
+</head>
+<body>
+<header><strong>NEXUS HYBRID / THREAT MODEL</strong><a target="_top" href="/">← Return to Nexus Hybrid</a></header>
+<main>
+<h1>Interactive Website Threat Model</h1>
+<p class="lead">A structured STRIDE assessment of the Nexus Hybrid cybersecurity website. Explore attack surfaces, adjust risk ratings, and review proposed security controls. This is a threat model, not a live vulnerability scanner.</p>
+<section class="hero-grid" aria-label="Assessment overview">
+<div class="signal"><span class="kicker">Nexus Security Lab / Threat Intelligence</span><strong>STRIDE WORKBENCH</strong><small>Explore trust boundaries, rank security risks, and walk through defensive scenarios. All interactions are local to this browser.</small></div>
+<div class="signal"><span class="kicker">Assessment mode</span><strong style="font-size:25px">DESIGN REVIEW</strong><small>No scanning, packet capture, attacks, or network requests are performed by this page.</small></div>
+</section>
+<section class="panel"><h2>1. System Architecture & Trust Boundaries</h2><div class="flow"><div class="node"><strong>Visitor / Admin</strong><small>Untrusted user input, credentials</small></div><span class="arrow">→</span><div class="node"><strong>Web Browser / React</strong><small>UI, forms, client-side state</small></div><span class="arrow">→</span><div class="node"><strong>Express API</strong><small>Authentication, validation, authorization</small></div><span class="arrow">→</span><div class="node"><strong>MySQL Database</strong><small>Accounts, sessions, security records</small></div></div><div class="grid"><div class="node"><strong>Boundary A: Browser → API</strong><small>Browser input is untrusted. Server must independently validate every request.</small></div><div class="node"><strong>Boundary B: User → Admin</strong><small>Admin-only actions require server-side role checks, not just hidden UI.</small></div><div class="node"><strong>Boundary C: API → Database</strong><small>Use parameterized queries, restricted database credentials, and protected secrets.</small></div><div class="node"><strong>Boundary D: API → External AI</strong><small>Protect provider keys and avoid sending sensitive information unnecessarily.</small></div></div><p class="note">Scope: the website, Express API, MySQL database, authentication/session flows, and external AI integration. The Kaggle historical-traffic demo is a separate local inference service, not live network monitoring.</p></section>
+<section class="panel" id="boundary-lab">
+<h2>Interactive Trust Boundary Explorer</h2>
+<p>Select a component to inspect its security responsibilities and the threats that can cross its boundary.</p>
+<div class="arch-buttons" id="architecture" role="group" aria-label="System components">
+<button class="arch-button selected" data-node="browser"><strong>01 / Browser</strong><small>Untrusted input, session cookie, React UI</small></button>
+<button class="arch-button" data-node="api"><strong>02 / Express API</strong><small>Authentication, authorization, validation</small></button>
+<button class="arch-button" data-node="db"><strong>03 / MySQL</strong><small>Stored accounts, sessions, security events</small></button>
+<button class="arch-button" data-node="ai"><strong>04 / External AI</strong><small>Third-party processing boundary</small></button>
+</div>
+<div class="inspect" id="node-inspector" aria-live="polite"></div>
+</section>
+<section class="panel"><h2>Risk Matrix / Prioritization</h2><p>Each cell shows the number of assessed threats at that likelihood and impact. Click a cell to filter the threat register below.</p>
+<div class="risk-layout"><div><div id="matrix" class="matrix" aria-label="Interactive risk matrix"></div><div class="scenario-actions"><button id="clear-matrix">Clear matrix filter</button><span class="muted" id="matrix-caption" aria-live="polite"></span></div></div><div><h3>How to interpret the matrix</h3><p>Likelihood: how plausible the attack is (1–5). Impact: how serious the consequences could be (1–5). Multiply to prioritize review; these are estimates, not measured exploit probabilities.</p><p><span class="pill low">Low 1–5</span> <span class="pill medium">Medium 6–11</span> <span class="pill high">High 12–19</span> <span class="pill critical">Critical 20–25</span></p></div></div>
+</section>
+<section class="panel"><h2>2. STRIDE Threat Register</h2><p>Risk score = likelihood (1–5) × impact (1–5). Change either value to recalculate severity. These are illustrative assessments, not results of penetration testing.</p><div class="toolbar"><label>STRIDE category<select id="filter"><option value="all">All categories</option><option>Spoofing</option><option>Tampering</option><option>Repudiation</option><option>Information Disclosure</option><option>Denial of Service</option><option>Elevation of Privilege</option></select></label><button id="reset">Reset ratings</button><button id="export">Export assessment (JSON)</button></div><div id="stats" class="summary" aria-live="polite"></div><div id="threats"></div></section>
+<section class="panel"><h2>3. Security Controls & Verification</h2><p>Implementation status must be confirmed through code review and testing. Existing project descriptions suggest some controls, but this page does not claim they have passed a security audit.</p><div class="grid"><div class="node"><strong>Authentication</strong><small>Verify password hashing, MFA enrollment, login error handling, and rate limiting.</small></div><div class="node"><strong>Authorization</strong><small>Verify server-side admin checks for every privileged endpoint.</small></div><div class="node"><strong>SQL injection</strong><small>Review database access for parameterized queries; use the isolated SQL injection lab to compare approaches.</small></div><div class="node"><strong>Sessions</strong><small>Check HttpOnly/SameSite cookies, expiry, logout invalidation, HTTPS in deployment, and CSRF defenses.</small></div><div class="node"><strong>XSS & input handling</strong><small>Check output encoding, safe rendering, and server-side validation.</small></div><div class="node"><strong>Availability & logging</strong><small>Assess request limits, event logging, backup/recovery, and monitoring.</small></div></div></section>
+<section class="panel" id="scenario-lab">
+<h2>4. Attack Path Walkthrough — Defensive Simulation</h2>
+<p>Choose a scenario to step through a hypothetical attack path and its defensive checkpoints. This is an educational walkthrough, not an executed attack.</p>
+<div class="scenario-actions" id="scenario-picker"><button class="scenario-button active" data-scenario="account">Credential abuse</button><button class="scenario-button" data-scenario="sql">SQL injection</button><button class="scenario-button" data-scenario="admin">Unauthorized admin access</button></div>
+<div class="stepper" id="scenario-step" aria-live="polite"></div>
+<div class="scenario-actions"><button id="scenario-prev">← Previous</button><button id="scenario-next" class="btn-primary">Next checkpoint →</button><span class="muted" id="step-count"></span></div>
+</section>
+<section class="panel" id="verification">
+<h2>5. Verification Checklist</h2>
+<p>Track which safeguards you've personally checked. A checked item means <em>reviewed locally</em>, not independently certified secure. Progress is saved in this browser only.</p>
+<div id="checklist"></div><div class="progress" aria-label="Checklist completion"><span id="check-progress" style="width:0%"></span></div><div class="scenario-actions"><span class="muted" id="check-count"></span><button id="reset-checks">Clear checks</button><button id="export-full" class="btn-primary">Export complete assessment (JSON)</button></div>
+</section>
+<section class="panel"><h2>6. How to Present This Model</h2><p>Start with the architecture and identify the browser-to-server trust boundary. Filter to <strong>Spoofing</strong> to discuss account compromise, then <strong>Tampering</strong> for SQL injection, and <strong>Elevation of Privilege</strong> for admin access. Change a risk rating and explain why higher impact changes priority. Finish with the controls that need verification.</p><p class="footer">STRIDE = Spoofing, Tampering, Repudiation, Information Disclosure, Denial of Service, Elevation of Privilege. Educational security assessment; no attacks are executed from this page.</p></section>
+</main>
+<script src="/js/threat-modeling.js"></script>
+</body>
+</html>

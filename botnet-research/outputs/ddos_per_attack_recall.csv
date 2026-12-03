@@ -1,0 +1,19 @@
+dataset,attack_type,flows,detector,detected,recall
+DoS (Wednesday),DoS Hulk,172846,Statistical rule,167,0.000966177985027134
+DoS (Wednesday),DoS GoldenEye,10286,Statistical rule,0,0.0
+DoS (Wednesday),DoS slowloris,5385,Statistical rule,1,0.00018570102135561745
+DoS (Wednesday),DoS Slowhttptest,5228,Statistical rule,3,0.0005738332058148432
+DoS (Wednesday),Heartbleed,11,Statistical rule,0,0.0
+DoS (Wednesday),DoS Hulk,172846,Isolation Forest,658,0.0038068569709452343
+DoS (Wednesday),DoS GoldenEye,10286,Isolation Forest,23,0.002236048998638927
+DoS (Wednesday),DoS slowloris,5385,Isolation Forest,1035,0.19220055710306408
+DoS (Wednesday),DoS Slowhttptest,5228,Isolation Forest,2938,0.5619739862280031
+DoS (Wednesday),Heartbleed,11,Isolation Forest,11,1.0
+DoS (Wednesday),DoS Hulk,172846,One-Class SVM,135586,0.7844323848975389
+DoS (Wednesday),DoS GoldenEye,10286,One-Class SVM,5057,0.491639121135524
+DoS (Wednesday),DoS slowloris,5385,One-Class SVM,3271,0.6074280408542247
+DoS (Wednesday),DoS Slowhttptest,5228,One-Class SVM,4960,0.9487375669472073
+DoS (Wednesday),Heartbleed,11,One-Class SVM,11,1.0
+DDoS (Friday),DDoS,128014,Statistical rule,4,3.1246582405049445e-05
+DDoS (Friday),DDoS,128014,Isolation Forest,2334,0.018232380833346353
+DDoS (Friday),DDoS,128014,One-Class SVM,81377,0.6356882840939272

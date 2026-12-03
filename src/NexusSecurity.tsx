@@ -154,6 +154,13 @@ export function checkInput(text: string): { safe: boolean; reason?: string } {
   if (text.length > 2000) return { safe: false, reason: "Input exceeds maximum length." };
   if (CONTROL_CHAR_RE.test(text)) return { safe: false, reason: "Input contains control characters." };
   if (UNSAFE_INPUT_RE.test(text)) return { safe: false, reason: "Suspicious markup detected." };
+  // Also test a decoded copy, so entity-encoded tricks such as "jav&#x09;ascript:" are caught.
+  const decoded = text
+    .replace(/&#x([0-9a-f]+);?/gi, (_m, h: string) => String.fromCharCode(parseInt(h, 16)))
+    .replace(/&#(\d+);?/g, (_m, d: string) => String.fromCharCode(parseInt(d, 10)))
+    .replace(/&(tab|newline|colon);/gi, (_m, n: string) => (n.toLowerCase() === "colon" ? ":" : ""))
+    .replace(/[\t\n\r]/g, "");
+  if (decoded !== text && UNSAFE_INPUT_RE.test(decoded)) return { safe: false, reason: "Encoded suspicious markup detected." };
   return { safe: true };
 }
 
@@ -295,7 +302,7 @@ export function validateInternalPage(page: string, feature: string): { safe: boo
 // LOCALSTAGE VALUE VALIDATORS
 // ══════════════════════════════════════════════════════
 
-const VALID_THEMES     = new Set(["aurora","cyber","void","inferno","neon","crimson","cosmic"]);
+const VALID_THEMES     = new Set(["aurora","cyber","void","inferno","neon","crimson","cosmic","neoncity","wing","galactic","arrakis","grimdark","armor","gotham"]);
 const VALID_BG_STYLES  = new Set(["space","particles","flow","cyberpunk-city","hyperspace","milky-way"]);
 const VALID_ANIM_SPEED = new Set(["slower","normal","faster"]);
 
