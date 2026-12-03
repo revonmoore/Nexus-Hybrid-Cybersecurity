@@ -29,3 +29,7 @@ botnet-research/outputs/predictions_friday.csv
 # Local before-edit copies
 *.before-*
 *.backup
+
+apply_*.py
+*.zip
+docs/
