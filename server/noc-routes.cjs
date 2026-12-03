@@ -14,7 +14,7 @@ module.exports = function createNocRoutes({ pool, requireAuth, writeRoles, audit
   const authed = (req, res) => new Promise((resolve) => requireAuth(req, res, (e) => resolve(!e && !!req.user)));
 
   /* One call returns everything the NOC screen needs. Restricted sections are null unless signed in. */
-  router.get('/snapshot', wrap(async (req, res) => {
+  router.get('/snapshot', requireAuth, wrap(async (req, res) => {
     const [sites] = await pool.query('SELECT site_id, code, name, city, country, latitude, longitude, is_hq FROM noc_sites ORDER BY site_id');
     const [devices] = await pool.query(`
       SELECT d.device_id, d.hostname, d.ip_address, d.hardware_type, d.vendor, d.status, d.source,
@@ -41,7 +41,7 @@ module.exports = function createNocRoutes({ pool, requireAuth, writeRoles, audit
   }));
 
   /* ── Real telemetry written by the sensor (npm run sensor) ── */
-  router.get('/traffic', wrap(async (req, res) => {
+  router.get('/traffic', requireAuth, wrap(async (req, res) => {
     const mins = Math.min(1440, Math.max(5, Number(req.query.minutes) || 60));
     const [samples] = await pool.query(`SELECT sampled_at, rx_bps, tx_bps, established, listening, remote_hosts, public_remote, cpu_percent, mem_percent FROM noc_traffic_samples WHERE sampled_at > DATE_SUB(NOW(), INTERVAL ${mins} MINUTE) ORDER BY sample_id DESC LIMIT 720`);
     const [[last]] = await pool.query('SELECT MAX(sampled_at) AS at FROM noc_traffic_samples');
