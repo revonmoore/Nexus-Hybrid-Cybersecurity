@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { asset } from "./base";
 import type { MRow } from "./ModelGuide";
 
 /* One source of truth for model results across the whole site (Model Comparison page, home page, intro animation).
@@ -8,8 +9,8 @@ import type { MRow } from "./ModelGuide";
 export type ColabRaw = { environment?: string; created?: string; versions?: Record<string, string>; dataset?: string; rows: number; bot_rows: number; train_rows: number; test_rows: number; test_bot: number; block_size: number; seed?: number; models: (MRow & { task?: string })[]; curves?: Record<string, { roc: [number, number][]; pr: [number, number][] }>; importance?: Record<string, { feature: string; value: number }[]> };
 export type ModelSource = { kind: "colab" | "laptop"; label: string; models: MRow[]; best: MRow; testRows: number; colab: ColabRaw | null };
 
-export const COLAB_FILE = "/research-data/botnet/colab_botnet10_results.json";
-export const LAPTOP_FILE = "/research-data/model-comparison/model_comparison.json";
+export const COLAB_FILE = asset("/research-data/botnet/colab_botnet10_results.json");
+export const LAPTOP_FILE = asset("/research-data/model-comparison/model_comparison.json");
 export const DROP_KEY = "nexus-botnet10-results";
 const EVT = "nexus-model-data";
 

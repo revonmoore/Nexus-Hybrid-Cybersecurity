@@ -1,6 +1,6 @@
 (()=>{'use strict';
 const API='http://127.0.0.1:5050';
-const STATIC_BASE='/research-data/botnet/';
+const STATIC_BASE='research-data/botnet/';
 const LOCAL=['localhost','127.0.0.1'].includes(location.hostname);
 let liveOk=LOCAL,replay=null,replayMode=false;
 async function staticJSON(name){const r=await fetch(STATIC_BASE+name,{cache:'no-store'});if(!r.ok)throw new Error('HTTP '+r.status);return r.json()}

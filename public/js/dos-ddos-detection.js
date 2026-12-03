@@ -1,6 +1,6 @@
 (()=>{'use strict';
-const DATA='/research-data/ddos/ddos_results.json',FIGS='/research-data/ddos/';
-const MOVIE='/media/security-operations-film.mp4',CAPTIONS='/media/security-operations-film.vtt';
+const DATA='research-data/ddos/ddos_results.json',FIGS='research-data/ddos/';
+const MOVIE='media/security-operations-film.mp4',CAPTIONS='media/security-operations-film.vtt';
 /* COLAB_URL comes from /js/colab-link.js */
 const el=id=>document.getElementById(id);
 const nf=n=>typeof n==='number'?n.toLocaleString('en-US'):'—';

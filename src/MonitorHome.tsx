@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { asset } from "./base";
 import "./monitor.css";
 import { HowItWorks } from "./Hud";
 import PageHero from "./PageHero";
@@ -13,12 +14,12 @@ type NetInfo = { effectiveType?: string; downlink?: number; rtt?: number; saveDa
 type Traffic = { requests: number; bytes: number; byType: Record<string, { n: number; bytes: number }>; byProto: Record<string, number> };
 
 const SERVICES: { name: string; path: string; json: boolean }[] = [
-  { name: "Web application", path: "/index.html", json: false },
-  { name: "Botnet detection data", path: "/research-data/botnet/results.json", json: true },
-  { name: "DoS / DDoS detection data", path: "/research-data/ddos/ddos_results.json", json: true },
-  { name: "Model comparison data", path: "/research-data/model-comparison/model_comparison.json", json: true },
+  { name: "Web application", path: asset("/index.html"), json: false },
+  { name: "Botnet detection data", path: asset("/research-data/botnet/results.json"), json: true },
+  { name: "DoS / DDoS detection data", path: asset("/research-data/ddos/ddos_results.json"), json: true },
+  { name: "Model comparison data", path: asset("/research-data/model-comparison/model_comparison.json"), json: true },
   { name: "Backend API (sign-in, device database)", path: "/api/health", json: true },
-  { name: "Speed-test file", path: "/speedtest/payload.bin", json: false },
+  { name: "Speed-test file", path: asset("/speedtest/payload.bin"), json: false },
   { name: "Sign-in service", path: "/api/auth/me", json: false },
   { name: "Network Operations API", path: "/api/noc/traffic", json: false },
 ];
@@ -26,7 +27,7 @@ const SERVICES: { name: string; path: string; json: boolean }[] = [
 async function ping(): Promise<number | null> {
   const t0 = performance.now();
   try {
-    await fetch(`/index.html?ping=${Math.random().toString(36).slice(2)}`, { method: "HEAD", cache: "no-store" });
+    await fetch(asset(`/index.html?ping=${Math.random().toString(36).slice(2)}`), { method: "HEAD", cache: "no-store" });
     return performance.now() - t0;
   } catch {
     return null;
@@ -153,7 +154,7 @@ export default function MonitorHome({ go }: { go: (id: string) => void }) {
   useEffect(() => { checkServices(); const id = window.setInterval(checkServices, 30000); return () => window.clearInterval(id); }, [checkServices]);
 
   useEffect(() => {
-    fetch("/research-data/model-comparison/model_comparison.json").then((r) => r.json())
+    fetch(asset("/research-data/model-comparison/model_comparison.json")).then((r) => r.json())
       .then((m) => setModel({ best: m.best_model, rows: m.rows, bots: m.bot_rows })).catch(() => setModel(null));
   }, []);
 
@@ -167,7 +168,7 @@ export default function MonitorHome({ go }: { go: (id: string) => void }) {
     let mbps: number | null = null; let note = "Download measured against this site's server.";
     try {
       const t0 = performance.now();
-      const r = await fetch(`/speedtest/payload.bin?r=${Math.random()}`, { cache: "no-store" });
+      const r = await fetch(asset(`/speedtest/payload.bin?r=${Math.random()}`), { cache: "no-store" });
       const buf = await r.arrayBuffer();
       const sec = (performance.now() - t0) / 1000;
       if (buf.byteLength > 1_000_000) mbps = (buf.byteLength * 8) / sec / 1e6;

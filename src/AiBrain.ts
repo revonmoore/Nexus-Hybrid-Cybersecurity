@@ -1,3 +1,4 @@
+import { asset } from "./base";
 // Extra "brain" for the NEXUS assistant: real calculators and live checks that run in the browser,
 // a quiz, and a fuzzy search over the built-in notes so questions phrased differently still get an answer.
 // Nothing here is faked: every number is computed from the question or measured from this browser.
@@ -177,7 +178,7 @@ const b64d = (s: string) => new TextDecoder().decode(Uint8Array.from(atob(s), (c
 // ---------- live checks ----------
 async function probe(): Promise<number | null> {
   const t0 = performance.now();
-  try { await fetch(`/index.html?ai=${Math.random().toString(36).slice(2)}`, { method: "HEAD", cache: "no-store" }); return performance.now() - t0; } catch { return null; }
+  try { await fetch(asset(`index.html?ai=${Math.random().toString(36).slice(2)}`), { method: "HEAD", cache: "no-store" }); return performance.now() - t0; } catch { return null; }
 }
 async function liveTest(): Promise<BrainOut> {
   const r: number[] = []; let lost = 0;

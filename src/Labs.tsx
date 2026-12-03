@@ -1,4 +1,5 @@
 import { BitFighter } from "./LabsG";
+import { asset } from "./base";
 import { ThreatLive } from "./LabsF";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import "./labs.css";
@@ -185,7 +186,7 @@ type MM = { model: string; family: string; precision: number; recall: number; f1
 const METS: [keyof MM, string, boolean][] = [["f1", "F1", false], ["precision", "Precision", false], ["recall", "Recall", false], ["roc_auc", "ROC-AUC", false], ["fpr", "False alarms", true], ["fit_seconds", "Training time", true]];
 export function ModelLab() {
   const [rows, setRows] = useState<MM[] | null>(null); const [fail, setFail] = useState(false); const [met, setMet] = useState<keyof MM>("f1"); const [sel, setSel] = useState<string | null>(null); const [grow, setGrow] = useState(true);
-  useEffect(() => { fetch("/research-data/model-comparison/model_comparison.json").then((r) => (r.ok ? r.json() : Promise.reject())).then((d) => setRows(d.models)).catch(() => setFail(true)); }, []);
+  useEffect(() => { fetch(asset("/research-data/model-comparison/model_comparison.json")).then((r) => (r.ok ? r.json() : Promise.reject())).then((d) => setRows(d.models)).catch(() => setFail(true)); }, []);
   useEffect(() => { setGrow(false); const id = setTimeout(() => setGrow(true), 60); return () => clearTimeout(id); }, [met]);
   if (fail) return null; if (!rows) return <Frame eyebrow="Try it" title="Loading the leaderboard…"><div /></Frame>;
   const low = METS.find((m) => m[0] === met)![2]; const sorted = [...rows].sort((a, b) => (low ? (a[met] as number) - (b[met] as number) : (b[met] as number) - (a[met] as number)));

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { asset } from "./base";
 import { AttackLab } from "./DdosAttacks";
 import { XssExplainer, XssSpot, XssGlossary } from "./XssGuide";
 import { SqlDefense, inspect } from "./SqlDefense";
@@ -63,7 +64,7 @@ async function runChecks(): Promise<Check[]> {
   add("https", "Traffic is encrypted (HTTPS)", window.location.protocol === "https:" ? "pass" : isLocal ? "na" : "fail", window.location.protocol === "https:" ? "Page is served over HTTPS." : isLocal ? "Local development uses http. The published site is served over HTTPS." : "Page is not served over HTTPS.");
 
   try {
-    const r = await fetch(`/index.html?hdr=${Date.now()}`, { cache: "no-store" });
+    const r = await fetch(asset(`/index.html?hdr=${Date.now()}`), { cache: "no-store" });
     const csp = r.headers.get("content-security-policy") || "";
     const nosniff = (r.headers.get("x-content-type-options") || "").toLowerCase() === "nosniff";
     if (!csp) {
@@ -225,7 +226,7 @@ export function DdosPage({ go }: { go?: (id: string) => void }) {
   mitRef.current = mitigate;
 
   useEffect(() => {
-    fetch("/research-data/ddos/ddos_results.json").then((r) => r.json()).then((d) => {
+    fetch(asset("/research-data/ddos/ddos_results.json")).then((r) => r.json()).then((d) => {
       const out: DdosData[] = [];
       for (const k of Object.keys(d.results)) {
         const x = d.results[k];
@@ -264,7 +265,7 @@ export function DdosPage({ go }: { go?: (id: string) => void }) {
         total++; counter.current++;
         if (mitRef.current && !checkRateLimit("ddos-lab", 20, 1000).allowed) { setBlocked((b) => b + 1); continue; }
         setSent((s) => s + 1);
-        fetch(`/index.html?flood=${total}`, { method: "HEAD", cache: "no-store" }).catch(() => undefined);
+        fetch(asset(`/index.html?flood=${total}`), { method: "HEAD", cache: "no-store" }).catch(() => undefined);
       }
       if (ticks >= 80 || total >= cap) { window.clearInterval(id); setRunning(false); }
     }, 100);

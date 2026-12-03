@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { asset } from "./base";
 import { CATALOG, filterProducts, type PageId, type SiteAction } from "./siteCommands";
 
 /* Applies website-control actions sent by the chatbot or the digital person.
@@ -10,8 +11,8 @@ export function sendSiteAction(a: SiteAction) {
   window.dispatchEvent(new CustomEvent<SiteAction>(CONTROL_EVENT, { detail: a }));
 }
 
-const FILM_URL = "/media/security-operations-film.mp4";
-const CAPTIONS_URL = "/media/security-operations-film.vtt";
+const FILM_URL = asset("/media/security-operations-film.mp4");
+const CAPTIONS_URL = asset("/media/security-operations-film.vtt");
 
 const SECURITY_PATTERN =
   "url(\"data:image/svg+xml;utf8," +

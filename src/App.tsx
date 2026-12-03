@@ -1722,7 +1722,7 @@ function Footer({ go }: { go?: (id: string) => void }) {
         <div className="ft-col"><h4>Research</h4>{L("botnet", "Botnet Detection")}{L("models", "Model Comparison")}{L("cyber", "Security Awareness")}{L("avatar", "Digital Assistant")}</div>
         <div className="ft-col"><h4>Company</h4>{L("about", "About")}{L("tech", "Technology")}{L("home", "Home")}</div>
       </div>
-      <div className="ft-bar"><span>&copy; 2026 Nexus Hybrid. Built by Revon Moore.</span><span className="ft-stat"><i /> Systems nominal</span></div>
+      <div className="ft-bar"><span>&copy; 2026 Nexus Hybrid. Built by Revon Moore. <a href="https://github.com/revonmoore/Nexus-Hybrid-Cybersecurity" target="_blank" rel="noopener noreferrer" style={{ color: "inherit", textDecoration: "underline" }}>Source code on GitHub</a></span><span className="ft-stat"><i /> Systems nominal</span></div>
     </footer>
   );
 }

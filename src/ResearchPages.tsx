@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { asset } from "./base";
 import "./monitor.css";
 import { HowItWorks, NextLinks } from "./Hud";
 import PageHero from "./PageHero";
@@ -7,8 +8,8 @@ import { ColabTen } from "./BotnetColab10";
 import { useModelData } from "./ModelData";
 import { BotnetExplainer, Haystack, Glossary, FEAT_PLAIN, OUTCOME_PLAIN, type FullRes } from "./BotnetGuide";
 
-const BASE = "/research-data/botnet/";
-const MC = "/research-data/model-comparison/";
+const BASE = asset("/research-data/botnet/");
+const MC = asset("/research-data/model-comparison/");
 const nf = (n: unknown) => (typeof n === "number" ? n.toLocaleString("en-US") : "--");
 const f3 = (n: unknown) => (typeof n === "number" ? n.toFixed(3) : "--");
 const pc = (n: unknown, d = 1) => (typeof n === "number" ? (n * 100).toFixed(d) + "%" : "--");

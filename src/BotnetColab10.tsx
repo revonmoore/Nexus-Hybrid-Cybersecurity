@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { asset } from "./base";
 import type { MRow } from "./ModelGuide";
 import { useModelData, acceptDroppedText, type ColabRaw } from "./ModelData";
 import { HBars, Scatter, ConfusionMini, PairBars, Scan, HOW, f3, nf, SUP } from "./BotnetModels";
@@ -9,7 +10,7 @@ import { HBars, Scatter, ConfusionMini, PairBars, Scan, HOW, f3, nf, SUP } from 
 type Pt = [number, number];
 type Data = ColabRaw;
 
-const NOTEBOOK = "/research-data/botnet/Nexus_Botnet_10_Models_Colab.ipynb";
+const NOTEBOOK = asset("/research-data/botnet/Nexus_Botnet_10_Models_Colab.ipynb");
 const URLKEY = "nexus-colab-url";
 
 const PLAN: { name: string; task: string; why: string; idea: string }[] = [

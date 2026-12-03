@@ -1,5 +1,5 @@
 (()=>{'use strict';
-const BASE='/research-data/model-comparison/';
+const BASE='research-data/model-comparison/';
 const el=id=>document.getElementById(id);
 const pct=(x,d=1)=>typeof x==='number'?(100*x).toFixed(d)+'%':'—';
 const f4=x=>typeof x==='number'?x.toFixed(3):'—';

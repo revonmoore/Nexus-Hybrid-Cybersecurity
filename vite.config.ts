@@ -4,6 +4,8 @@ import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
 
 export default defineConfig({
+  // GitHub Pages serves from /<repo-name>/; the workflow sets VITE_BASE. On the laptop it stays "/".
+  base: process.env.VITE_BASE ?? "/",
   plugins: [react(), tailwindcss()],
 
   server: {
