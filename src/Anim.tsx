@@ -60,7 +60,7 @@ export function GlobeViz({ className = "" }: { className?: string }) {
 }
 
 /* ---------- per-page signature animations (SVG, loop smoothly) ---------- */
-export type Kind = "radar" | "layers" | "spike" | "shield" | "botnet" | "bars" | "pulse" | "topo" | "terminal" | "orbit" | "globe";
+export type Kind = "radar" | "layers" | "spike" | "shield" | "botnet" | "bars" | "pulse" | "topo" | "terminal" | "orbit" | "globe" | "network" | "bot" | "paper";
 const P = "var(--primary)", R = "#ff4d6d", G = "#3dffa0";
 
 export function SigViz({ kind }: { kind: Kind }) {
@@ -111,6 +111,69 @@ export function SigViz({ kind }: { kind: Kind }) {
       {N.map(([x, y, bad], i) => <g key={i}><circle cx={x} cy={y} r={i === 0 ? 11 : 7} fill="#0b1226" stroke={bad ? R : P} strokeWidth="2" />{bad && m && <circle cx={x} cy={y} r="7" fill="none" stroke={R}><animate attributeName="r" values="7;22" dur="2.2s" begin={`${i * 0.3}s`} repeatCount="indefinite" /><animate attributeName="opacity" values=".7;0" dur="2.2s" begin={`${i * 0.3}s`} repeatCount="indefinite" /></circle>}</g>)}
     </>);
   }
+  if (kind === "network") {
+    const D: [number, number][] = [[36, 34], [204, 34], [36, 126], [204, 126]];
+    return box(<>
+      {D.map(([x, y], i) => (
+        <g key={i}>
+          <line x1={x} y1={y} x2="120" y2="80" stroke={P} strokeOpacity=".35" strokeWidth="1.5" />
+          {m && <circle r="3" fill={i === 2 ? "#ffd24a" : "#fff"}><animateMotion dur={`${2 + i * 0.5}s`} repeatCount="indefinite" path={`M${x},${y} L120,80`} /></circle>}
+          {m && <circle r="3" fill={G}><animateMotion dur={`${2.6 + i * 0.4}s`} begin={`-${i * 0.7}s`} repeatCount="indefinite" path={`M120,80 L${x},${y}`} /></circle>}
+        </g>
+      ))}
+      <g transform="translate(36 34)"><rect x="-14" y="-10" width="28" height="18" rx="3" fill="#0b1226" stroke={P} strokeWidth="1.8" /><rect x="-18" y="10" width="36" height="3" rx="1.5" fill={P} /></g>
+      <g transform="translate(204 34)">{[0, 1, 2].map((i) => <g key={i}><rect x="-14" y={-14 + i * 10} width="28" height="8" rx="2" fill="#0b1226" stroke={P} strokeWidth="1.5" /><circle cx="-8" cy={-10 + i * 10} r="1.6" fill={G}>{m && <animate attributeName="opacity" values="1;.2;1" dur="1.6s" begin={`${i * 0.4}s`} repeatCount="indefinite" />}</circle></g>)}</g>
+      <g transform="translate(36 126)"><rect x="-8" y="-14" width="16" height="28" rx="4" fill="#0b1226" stroke={P} strokeWidth="1.8" /><line x1="-3" y1="10" x2="3" y2="10" stroke={P} strokeWidth="1.5" /></g>
+      <g transform="translate(204 126)"><path d="M-14,6 a8,8 0 0 1 4,-15 a11,11 0 0 1 21,-2 a8,8 0 0 1 3,17 z" fill="#0b1226" stroke={P} strokeWidth="1.8" strokeLinejoin="round" /></g>
+      <g transform="translate(120 80)">
+        <line x1="-16" y1="-12" x2="-20" y2="-24" stroke={P} strokeWidth="2" /><line x1="16" y1="-12" x2="20" y2="-24" stroke={P} strokeWidth="2" />
+        <rect x="-28" y="-12" width="56" height="24" rx="6" fill="#0b1226" stroke={P} strokeWidth="2" />
+        {[-15, -5, 5, 15].map((x, i) => <circle key={x} cx={x} cy="0" r="2.4" fill={i === 3 ? "#ffd24a" : G}>{m && <animate attributeName="opacity" values="1;.25;1" dur="1.4s" begin={`${i * 0.35}s`} repeatCount="indefinite" />}</circle>)}
+        {[10, 18].map((r, i) => <path key={r} d={`M${-r},-30 a${r},${r} 0 0 1 ${2 * r},0`} fill="none" stroke={P} strokeWidth="2" strokeLinecap="round">{m && <animate attributeName="opacity" values="0;1;0" dur="2.2s" begin={`${i * 0.3}s`} repeatCount="indefinite" />}</path>)}
+      </g>
+    </>);
+  }
+  if (kind === "bot") return box(<>
+    <ellipse cx="160" cy="124" rx="26" ry="4" fill="#ffd24a" fillOpacity=".18" />
+    <g>
+      {m && <animateTransform attributeName="transform" type="translate" values="0 0;0 -4;0 0" dur="3.2s" repeatCount="indefinite" />}
+      <circle cx="160" cy="96" r="28" fill="#ffd24a" fillOpacity=".12">{m && <animate attributeName="r" values="24;34;24" dur="2.6s" repeatCount="indefinite" />}</circle>
+      <line x1="100" y1="22" x2="100" y2="32" stroke={P} strokeWidth="2" />
+      <circle cx="100" cy="19" r="4" fill={G}>{m && <animate attributeName="opacity" values="1;.3;1" dur="1.8s" repeatCount="indefinite" />}</circle>
+      <rect x="70" y="44" width="6" height="14" rx="3" fill={P} /><rect x="124" y="44" width="6" height="14" rx="3" fill={P} />
+      <rect x="76" y="32" width="48" height="38" rx="12" fill="#0b1226" stroke={P} strokeWidth="2" />
+      {[90, 110].map((x) => <ellipse key={x} cx={x} cy="49" rx="5" ry="6" fill={G}>{m && <animate attributeName="ry" values="6;6;.6;6;6" keyTimes="0;.9;.94;.97;1" dur="4s" repeatCount="indefinite" />}</ellipse>)}
+      <path d="M91,60 Q100,67 109,60" fill="none" stroke={G} strokeWidth="2" strokeLinecap="round" />
+      <rect x="82" y="74" width="36" height="34" rx="9" fill="#0b1226" stroke={P} strokeWidth="2" />
+      <circle cx="100" cy="91" r="4.5" fill={P}>{m && <animate attributeName="opacity" values="1;.4;1" dur="2s" repeatCount="indefinite" />}</circle>
+      <path d="M82,84 L70,100" stroke={P} strokeWidth="3" strokeLinecap="round" fill="none" />
+      <path d="M118,84 L152,84" stroke={P} strokeWidth="3" strokeLinecap="round" fill="none" />
+      <rect x="88" y="108" width="8" height="12" rx="3" fill={P} /><rect x="104" y="108" width="8" height="12" rx="3" fill={P} />
+      <g transform="translate(160 98)">
+        <path d="M-5,-14 a5,5 0 0 1 10,0" fill="none" stroke="#ffd24a" strokeWidth="2" />
+        <rect x="-8" y="-12" width="16" height="4" rx="1.5" fill="#ffd24a" />
+        <rect x="-8" y="-8" width="16" height="22" rx="3" fill="rgba(255,210,74,.22)" stroke="#ffd24a" strokeWidth="1.8" />
+        <ellipse cx="0" cy="3" rx="3" ry="6" fill="#ffd24a">{m && <animate attributeName="ry" values="6;4.5;6.5;6" dur="1.3s" repeatCount="indefinite" />}</ellipse>
+        <rect x="-9" y="14" width="18" height="3" rx="1.5" fill="#ffd24a" />
+      </g>
+      {m && [0, 1, 2].map((i) => <circle key={i} cx={150 + i * 10} cy="80" r="1.6" fill="#ffd24a"><animate attributeName="cy" values="82;52" dur="2.8s" begin={`${i * 0.9}s`} repeatCount="indefinite" /><animate attributeName="opacity" values="0;1;0" dur="2.8s" begin={`${i * 0.9}s`} repeatCount="indefinite" /></circle>)}
+    </g>
+  </>);
+  if (kind === "paper") return box(<>
+    <path d="M72,14 H154 L172,32 V146 H72 Z" fill="rgba(255,255,255,.05)" stroke={P} strokeOpacity=".75" strokeWidth="1.8" strokeLinejoin="round" />
+    <path d="M154,14 V32 H172" fill="none" stroke={P} strokeOpacity=".75" strokeWidth="1.5" />
+    <rect x="84" y="24" width="54" height="5" rx="2.5" fill={P} />
+    {[[38, 76], [46, 70], [54, 76], [62, 48]].map(([y, w]) => <rect key={y} x="84" y={y} width={w} height="3" rx="1.5" fill="rgba(255,255,255,.3)" />)}
+    <line x1="84" y1="110" x2="160" y2="110" stroke="rgba(255,255,255,.3)" />
+    {[14, 22, 18, 30, 38].map((h, i) => <rect key={i} x={88 + i * 14} y={110 - h} width="9" height={h} rx="2" fill={i === 4 ? "#ffd24a" : P} fillOpacity={i === 4 ? 1 : 0.7}>{m && <animate attributeName="height" values={`2;${h};${h}`} keyTimes="0;.4;1" dur="4.5s" begin={`${i * 0.2}s`} repeatCount="indefinite" />}{m && <animate attributeName="y" values={`108;${110 - h};${110 - h}`} keyTimes="0;.4;1" dur="4.5s" begin={`${i * 0.2}s`} repeatCount="indefinite" />}</rect>)}
+    {[[118, 70], [126, 62], [134, 40]].map(([y, w]) => <rect key={y} x="84" y={y} width={w} height="3" rx="1.5" fill="rgba(255,255,255,.22)" />)}
+    <text x="146" y="139" fontSize="8" fill={G} fontFamily="ui-monospace,monospace">[1]</text>
+    <g>
+      {m && <animateTransform attributeName="transform" type="translate" values="0 0;26 18;-10 28;0 0" dur="7s" repeatCount="indefinite" />}
+      <circle cx="112" cy="66" r="15" fill="rgba(255,210,74,.08)" stroke="#ffd24a" strokeWidth="2.5" />
+      <line x1="123" y1="77" x2="136" y2="90" stroke="#ffd24a" strokeWidth="4" strokeLinecap="round" />
+    </g>
+  </>);
   if (kind === "bars") return box(<>
     {[0.9, 0.75, 0.62, 0.5, 0.36, 0.24].map((v, i) => { const h = v * 110; return <rect key={i} x={26 + i * 33} y={134 - h} width="22" height={h} rx="5" fill={i === 0 ? P : "rgba(255,255,255,.18)"}>{m && <><animate attributeName="height" values={`${h * 0.35};${h};${h}`} keyTimes="0;.4;1" dur="4.5s" begin={`${i * 0.15}s`} repeatCount="indefinite" /><animate attributeName="y" values={`${134 - h * 0.35};${134 - h};${134 - h}`} keyTimes="0;.4;1" dur="4.5s" begin={`${i * 0.15}s`} repeatCount="indefinite" /></>}</rect>; })}
     <line x1="14" y1="136" x2="226" y2="136" stroke="rgba(255,255,255,.25)" />

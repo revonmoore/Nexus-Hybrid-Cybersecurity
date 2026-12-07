@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import "./platform.css";
+import PageHero from "./PageHero";
 import { asset } from "./base";
 import { sim, useSim, refresh, NODES, KINDS, PROTOS, type Pkt, type Alert, type Proto, type Kind } from "./trafficSim";
 
@@ -109,7 +110,7 @@ export function Globe({ sel, onSel }: { sel: number | null; onSel: (n: number | 
         ctx.strokeStyle = col; ctx.globalAlpha = 0.5 - pulse * 0.3; ctx.lineWidth = dpr; ctx.beginPath(); ctx.arc(p.x, p.y, (6 + pulse * 8 + (n.home ? 4 : 0)) * dpr, 0, 7); ctx.stroke(); ctx.globalAlpha = 1;
         ctx.fillStyle = col; ctx.beginPath(); ctx.arc(p.x, p.y, (n.home ? 5 : 3.5) * dpr, 0, 7); ctx.fill();
         if (sel === i || st.current.hover === i) { ctx.strokeStyle = col; ctx.lineWidth = 2 * dpr; ctx.strokeRect(p.x - 9 * dpr, p.y - 9 * dpr, 18 * dpr, 18 * dpr); }
-        ctx.fillStyle = "#fff"; ctx.globalAlpha = 0.8; ctx.font = `${10 * dpr}px JetBrains Mono, monospace`; ctx.fillText(n.name.split(" · ")[0]!, p.x + 9 * dpr, p.y - 8 * dpr); ctx.globalAlpha = 1; });
+        ctx.fillStyle = "#fff"; ctx.globalAlpha = 0.8; ctx.font = `${12.5 * dpr}px JetBrains Mono, monospace`; ctx.fillText(n.name.split(" · ")[0]!, p.x + 9 * dpr, p.y - 8 * dpr); ctx.globalAlpha = 1; });
       raf = requestAnimationFrame(draw);
     };
     raf = requestAnimationFrame(draw);
@@ -178,11 +179,8 @@ export function ConsolePage({ go }: { go: (id: string) => void }) {
   const sc = s.score; const scCol = sc > 66 ? "var(--accent-red)" : sc > 33 ? "var(--accent-orange)" : "#3dffa0";
   return (
     <div className="pf">
-      <header className="pf-head">
-        <div><div className="pf-eyebrow">NEXUS · TRAFFIC INTELLIGENCE PLATFORM</div><h1>Live Operations Console</h1>
-          <p>Every panel below is interactive. Click a packet to inspect it, filter the stream, or block a source.</p></div>
-        <div className="pf-badge"><i className={s.running ? "live" : ""} />{s.running ? "LIVE FEED" : "PAUSED"}</div>
-      </header>
+      <PageHero title="Live Operations Console" sub="Every panel below is interactive. Click a packet to inspect it, filter the stream, or block a source." />
+      <div className="pf-badge" style={{ width: "fit-content", marginBottom: 4 }}><i className={s.running ? "live" : ""} />{s.running ? "LIVE FEED" : "PAUSED"}</div>
       <div className="pf-bar">
         <button className="nm-btn" onClick={() => { s.running = !s.running; refresh(); }}>{s.running ? "❚❚ Pause" : "▶ Resume"}</button>
         <div className="pf-seg">{[1, 2, 4].map((n) => <button key={n} className={s.speed === n ? "on" : ""} onClick={() => { s.speed = n; refresh(); }}>{n}×</button>)}</div>

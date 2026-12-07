@@ -9,6 +9,9 @@ type Meta = { crumb: string; icon: string; stats: [string, string][]; root?: str
 
 const META: Record<string, Meta> = {
   "Network Monitor": { crumb: "Monitoring", root: "Nexus", icon: "", stats: [["Browser", "probes run from your own device"], ["Measured", "status and latency come from real requests"], ["Live", "service status refreshes automatically"]] },
+  "Live Operations Console": { crumb: "Monitoring", root: "Nexus", icon: "", stats: [["5", "attack types you can inject"], ["Simulated", "demo traffic, not your own network"], ["Packet-level", "click any packet to inspect it"]] },
+  "The Last Lantern": { crumb: "Film", root: "Nexus", icon: "", stats: [] },
+  "Research Paper": { crumb: "Research", root: "Nexus", icon: "", stats: [] },
   "About Me": { crumb: "Profile", root: "Nexus", icon: "", stats: [["Kean University", "senior year"], ["IT + Cybersecurity", "major and minor"], ["Hands-on", "labs, builds and projects"]] },
   "Technology Interests": { crumb: "Profile", root: "Nexus", icon: "", stats: [["Networking", "primary interest"], ["Systems admin", "career direction"], ["Cloud", "skill to grow"]] },
   "Cybersecurity Awareness": { crumb: "Profile", root: "Nexus", icon: "", stats: [["Threat detection", "topic being studied"], ["Network security", "how attackers find weaknesses"], ["Defense", "applying habits consistently"]] },
@@ -21,7 +24,7 @@ const META: Record<string, Meta> = {
   "Model Comparison": { crumb: "Research", icon: "M4 20V10M10 20V4M16 20v-8M22 20H2", stats: [["Same", "test flows for every model"], ["70 / 30", "time-ordered split by block"], ["F1", "primary score, with precision and recall"]] },
 };
 
-const KIND: Record<string, Kind> = { "Network Monitor": "topo", "Network Operations": "globe", "About Me": "terminal", "Technology Interests": "orbit", "Cybersecurity Awareness": "shield", "Threat Model": "radar", "Secure Architecture": "layers", "DoS / DDoS Detection": "spike", "XSS Security": "shield", "Botnet Detection": "botnet", "Model Comparison": "bars", "Network Security Dashboard": "pulse" };
+const KIND: Record<string, Kind> = { "Network Monitor": "topo", "Live Operations Console": "network", "The Last Lantern": "bot", "Research Paper": "paper", "Network Operations": "globe", "About Me": "terminal", "Technology Interests": "orbit", "Cybersecurity Awareness": "shield", "Threat Model": "radar", "Secure Architecture": "layers", "DoS / DDoS Detection": "spike", "XSS Security": "shield", "Botnet Detection": "botnet", "Model Comparison": "bars", "Network Security Dashboard": "pulse" };
 
 export default function PageHero({ title, sub }: { title: string; sub: string }) {
   const m = META[title];
@@ -34,7 +37,7 @@ export default function PageHero({ title, sub }: { title: string; sub: string })
         <p>{sub}</p>
       </div>
       <div className="ph-ico" aria-hidden="true"><SigViz kind={KIND[title] ?? "pulse"} /></div>
-      {m && <dl className="ph-stats">{m.stats.map(([n, l]) => <div key={l}><dt><CountUp value={n} /></dt><dd>{l}</dd></div>)}</dl>}
+      {m && m.stats.length > 0 && <dl className="ph-stats">{m.stats.map(([n, l]) => <div key={l}><dt><CountUp value={n} /></dt><dd>{l}</dd></div>)}</dl>}
     </header>
     <Lab title={title} />
     </>
