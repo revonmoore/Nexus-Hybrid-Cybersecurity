@@ -61,9 +61,9 @@ export function AttackLab() {
     let vis = true; const io = new IntersectionObserver(([e]) => { vis = !!e?.isIntersecting; }, { threshold: 0.1 }); io.observe(c);
     type P = { x: number; y: number; vx: number; vy: number; col: string; big: boolean; fromRef?: boolean; cut: boolean };
     let ps: P[] = []; let raf = 0, last = performance.now(), hudT = 0, clock = 0;
-    const att = Array.from({ length: 28 }, () => ({ x: 40 + Math.random() * 120, y: 20 + Math.random() * 260 }));
+    const att = Array.from({ length: 28 }, () => ({ x: 40 + Math.random() * 250, y: 28 + Math.random() * 250 }));
     const refl = Array.from({ length: 8 }, (_, i) => ({ x: 330 + (i % 2) * 70, y: 30 + i * 32 }));
-    const SX = 760, SY = 150;
+    const SX = 660, SY = 150;
     const frame = (now: number) => {
       raf = requestAnimationFrame(frame); const dt = Math.min(0.05, (now - last) / 1000); last = now; clock += dt;
       if (!vis || document.hidden) return;
@@ -79,7 +79,7 @@ export function AttackLab() {
         for (let i = 0; i < rate; i++) {
           const cut = Math.random() < red;
           if (a.src === "reflect") { const r = refl[Math.floor(Math.random() * refl.length)]!; const s = att[Math.floor(Math.random() * 6)]!; ps.push({ x: s.x, y: s.y, vx: (r.x - s.x) * 1.4, vy: (r.y - s.y) * 1.4, col: a.col, big: false, cut: false, fromRef: true }); }
-          else { const s = a.src === "single" ? att[0]! : att[Math.floor(Math.random() * att.length)]!; const dx = SX - s.x - 60, dy = SY - s.y + (Math.random() - 0.5) * 40; const sp = a.id === "slow" ? 50 : 260 + Math.random() * 90; const L = Math.hypot(dx, dy); ps.push({ x: s.x, y: s.y, vx: dx / L * sp, vy: dy / L * sp, col: a.col, big: a.id === "udp" || a.id === "icmp", cut }); }
+          else { const s = a.src === "single" ? att[0]! : att[Math.floor(Math.random() * att.length)]!; const dx = SX - s.x - 60, dy = SY - s.y + (Math.random() - 0.5) * 40; const sp = a.id === "slow" ? 130 : 260 + Math.random() * 90; const L = Math.hypot(dx, dy); ps.push({ x: s.x, y: s.y, vx: dx / L * sp, vy: dy / L * sp, col: a.col, big: a.id === "udp" || a.id === "icmp", cut }); }
         }
       }
       ps.forEach((p) => {
@@ -91,15 +91,25 @@ export function AttackLab() {
       // draw
       ctx.setTransform(sc, 0, 0, sc, 0, 0); ctx.fillStyle = "#050818"; ctx.fillRect(0, 0, W, H);
       ctx.strokeStyle = "rgba(255,255,255,.04)"; ctx.lineWidth = 1; for (let x = 0; x < W; x += 40) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke(); }
-      ctx.font = "700 11px 'JetBrains Mono',monospace"; ctx.textAlign = "left"; ctx.fillStyle = "rgba(255,120,120,.6)"; ctx.fillText(a ? (a.src === "single" ? "ONE SOURCE" : a.src === "reflect" ? "SPOOFED SOURCE + REFLECTORS" : "MANY SOURCES") : "TRAFFIC SOURCES", 12, 16);
+      ctx.font = "700 11px 'JetBrains Mono',monospace"; ctx.textAlign = "left"; ctx.fillStyle = "rgba(255,120,120,.6)"; ctx.fillText(a ? (a.src === "single" ? "ONE SOURCE" : a.src === "reflect" ? "SPOOFED SOURCE + REFLECTORS" : "MANY SOURCES") : "TRAFFIC SOURCES", 12, 16); if (!a) { ctx.textAlign = "center"; ctx.fillStyle = "rgba(233,241,255,.75)"; ctx.font = "600 17px Inter,sans-serif"; ctx.fillText("Pick an attack above to start the simulation", W * 0.42, SY - 4); ctx.fillStyle = "rgba(233,241,255,.5)"; ctx.font = "500 13px Inter,sans-serif"; ctx.fillText("Then switch on defenses and watch the server meters", W * 0.42, SY + 20); ctx.textAlign = "left"; }
       ctx.fillStyle = "rgba(76,201,240,.6)"; ctx.fillText("YOUR SERVER", SX - 40, 16);
       // shield (edge defenses)
       const sh = d.has("scrub") || d.has("filter"); if (sh) { ctx.strokeStyle = "rgba(76,201,240,.7)"; ctx.lineWidth = 3; ctx.setLineDash([10, 8]); ctx.beginPath(); ctx.moveTo(560, 30); ctx.lineTo(560, H - 20); ctx.stroke(); ctx.setLineDash([]); ctx.fillStyle = "rgba(76,201,240,.7)"; ctx.fillText(d.has("scrub") ? "EDGE FILTER" : "INGRESS FILTER", 500, H - 4); }
+      if (a && a.src !== "reflect") { ctx.strokeStyle = "rgba(255,255,255,.06)"; ctx.lineWidth = 1; att.forEach((s, i) => { if (i < (a.src === "single" ? 1 : 28)) { ctx.beginPath(); ctx.moveTo(s.x, s.y); ctx.lineTo(SX - 52, SY); ctx.stroke(); } }); }
       att.forEach((s, i) => { if (a && (a.src !== "single" || i === 0)) { ctx.fillStyle = a.col; ctx.globalAlpha = i < (a.src === "single" ? 1 : 28) ? 0.9 : 0; } else { ctx.fillStyle = "rgba(255,255,255,.2)"; ctx.globalAlpha = i < 4 ? 1 : 0; } ctx.beginPath(); ctx.arc(s.x, s.y, 5, 0, 7); ctx.fill(); }); ctx.globalAlpha = 1;
       if (a?.src === "reflect") refl.forEach((r) => { ctx.strokeStyle = "rgba(255,255,255,.5)"; ctx.lineWidth = 2; ctx.strokeRect(r.x - 9, r.y - 9, 18, 18); });
       ctx.shadowBlur = 8; ps.forEach((p) => { ctx.shadowColor = p.col; ctx.fillStyle = p.col; const sz = p.big ? 7 : 3.5; ctx.fillRect(p.x - sz / 2, p.y - sz / 2, sz, sz); }); ctx.shadowBlur = 0;
       const worst = Math.max(m.bw, m.conn, m.cpu, m.thr); const col = worst >= 100 ? "#ff4d6d" : worst >= 70 ? "#ffb020" : "#3ddc97";
       ctx.save(); ctx.translate(SX, SY); ctx.strokeStyle = col; ctx.shadowColor = col; ctx.shadowBlur = 18 + (worst >= 100 ? Math.sin(clock * 20) * 8 : 0); ctx.lineWidth = 3; ctx.fillStyle = "rgba(8,12,30,.95)"; ctx.beginPath(); for (let i = 0; i < 6; i++) { const t = Math.PI / 3 * i + Math.PI / 6; ctx.lineTo(Math.cos(t) * 52, Math.sin(t) * 52); } ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.shadowBlur = 0; ctx.fillStyle = col; ctx.textAlign = "center"; ctx.font = "800 13px 'JetBrains Mono',monospace"; ctx.fillText(worst >= 100 ? "DOWN" : worst >= 70 ? "DEGRADED" : "ONLINE", 0, 5); ctx.restore();
+      { // real users panel (right of server)
+        const px = 742, pw = 146, py = 52, ph = 196; const served = Math.max(0, Math.min(100, Math.round(100 - Math.max(0, worst - 40) * (100 / 60)))); const sc2 = worst >= 100 ? "#ff4d6d" : worst >= 70 ? "#ffb020" : "#3ddc97";
+        ctx.save(); ctx.fillStyle = "rgba(255,255,255,.03)"; ctx.strokeStyle = "rgba(255,255,255,.1)"; ctx.lineWidth = 1; ctx.beginPath(); ctx.roundRect(px, py, pw, ph, 10); ctx.fill(); ctx.stroke();
+        ctx.textAlign = "center"; ctx.font = "700 11px 'JetBrains Mono',monospace"; ctx.fillStyle = "rgba(233,241,255,.6)"; ctx.fillText("REAL USERS", px + pw / 2, py + 22);
+        for (let i = 0; i < 3; i++) { const ux = px + 28 + i * 45, uy = py + 52; ctx.fillStyle = served > 50 ? "#38e8d0" : "rgba(255,255,255,.25)"; ctx.beginPath(); ctx.arc(ux, uy - 7, 7, 0, 7); ctx.fill(); ctx.beginPath(); ctx.arc(ux, uy + 16, 12, Math.PI, 0); ctx.fill(); }
+        ctx.fillStyle = sc2; ctx.font = "800 30px 'JetBrains Mono',monospace"; ctx.fillText(served + "%", px + pw / 2, py + 116);
+        ctx.font = "600 12px Inter,sans-serif"; ctx.fillStyle = "rgba(233,241,255,.75)"; ctx.fillText("can still get in", px + pw / 2, py + 136);
+        ctx.fillStyle = sc2; ctx.font = "700 12px Inter,sans-serif"; ctx.fillText(worst >= 100 ? "Locked out" : worst >= 70 ? "Slow, timing out" : "Pages load fine", px + pw / 2, py + 168);
+        ctx.restore(); }
       if (performance.now() - hudT > 160) { hudT = performance.now(); setMeters({ ...m }); }
     };
     raf = requestAnimationFrame(frame);

@@ -78,6 +78,8 @@ export default function MonitorHome({ go }: { go: (id: string) => void }) {
   const [now, setNow] = useState(Date.now());
   const [probeN, setProbeN] = useState(0);
   const trafficRef = useRef<Traffic>({ requests: 0, bytes: 0, byType: {}, byProto: {} });
+  const pathRef = useRef<Record<string, { n: number; ms: number; max: number; bytes: number }>>({});
+  const [paths, setPaths] = useState<Record<string, { n: number; ms: number; max: number; bytes: number }>>({});
   const lastKey = useRef<Record<string, boolean>>({});
   const conn = (navigator as unknown as { connection?: NetInfo }).connection;
 
@@ -121,9 +123,12 @@ export default function MonitorHome({ go }: { go: (id: string) => void }) {
         tr.byType[ty].n += 1; tr.byType[ty].bytes += size;
         const pr = e.nextHopProtocol || "unknown";
         tr.byProto[pr] = (tr.byProto[pr] || 0) + 1;
+        if (!e.name.includes("/speedtest/")) { let key = e.name; try { const u = new URL(e.name); key = u.pathname; } catch { /* keep raw name */ }
+          const ps = pathRef.current; const cur = ps[key] ?? { n: 0, ms: 0, max: 0, bytes: 0 }; cur.n += 1; cur.ms += e.duration; cur.max = Math.max(cur.max, e.duration); cur.bytes += size; ps[key] = cur; }
       }
       performance.clearResourceTimings();
       setTraffic({ requests: tr.requests, bytes: tr.bytes, byType: { ...tr.byType }, byProto: { ...tr.byProto } });
+      { const ks = Object.keys(pathRef.current); if (ks.length > 80) for (const k of ks.slice(0, ks.length - 80)) delete pathRef.current[k]; setPaths({ ...pathRef.current }); }
       setBytesSeries((b) => [...b, add / 1024].slice(-45));
     };
     tick();
@@ -195,6 +200,17 @@ export default function MonitorHome({ go }: { go: (id: string) => void }) {
   const jump = (id: string) => document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" });
   const types = Object.entries(traffic.byType).sort((a, b) => b[1].bytes - a[1].bytes);
   const maxB = Math.max(1, ...types.map(([, v]) => v.bytes));
+  const TT_COL = ["#00d8c8", "#9b5de5", "#f5a524", "#ef476f", "#4cc9f0", "#8ac926"]; const totB = Math.max(1, types.reduce((a, [, v]) => a + v.bytes, 0)); const protoTot = Math.max(1, Object.values(traffic.byProto).reduce((a, b) => a + b, 0));
+  // alert rules with their live readings (all from this page's own probes)
+  const lastMs = lat.length ? lat[lat.length - 1]!.ms : null; const lostN = lat.filter((x) => x.ms == null).length;
+  const svcDown = svcs.filter((x) => x.level === "bad").length, svcN = svcs.filter((x) => x.level !== "na").length;
+  const rules: { name: string; limit: string; now: string; level: Level }[] = [
+    { name: "Latency", limit: "above 250 ms", now: lastMs == null ? "no reply" : lastMs.toFixed(0) + " ms", level: lastMs == null ? "bad" : lastMs > 250 ? "warn" : "ok" },
+    { name: "Lost probes", limit: "any lost probe", now: lat.length ? `${lostN} of ${lat.length} lost` : "waiting", level: lostN ? "bad" : "ok" },
+    { name: "Services", limit: "any service down", now: svcN ? `${svcUp} of ${svcN} up` : "checking", level: svcDown ? "bad" : "ok" },
+  ];
+  const allClear = rules.every((r) => r.level === "ok");
+  const slow = Object.entries(paths).map(([k, v]) => ({ k, n: v.n, avg: v.ms / v.n, max: v.max })).sort((a, b) => b.avg - a.avg).slice(0, 5);
 
   return (
     <div className="nm">
@@ -268,14 +284,23 @@ export default function MonitorHome({ go }: { go: (id: string) => void }) {
         </div>
 
         <div className="nm-grid2">
-          <div className="nm-card"><h2>Traffic by type</h2><div className="sub">Real requests recorded by this browser (Resource Timing).</div>
-            <table><thead><tr><th>Type</th><th>Requests</th><th>Data</th><th></th></tr></thead><tbody>
+          <div className="nm-card tt"><h2>Traffic by type</h2><div className="sub">Real requests recorded by this browser (Resource Timing).</div>
+            <div className="tt-kpis">
+              <div><span>Requests</span><b>{traffic.requests.toLocaleString()}</b></div>
+              <div><span>Data received</span><b>{kb(traffic.bytes)}</b></div>
+              <div><span>Average size</span><b>{traffic.requests ? kb(traffic.bytes / traffic.requests) : "—"}</b></div>
+            </div>
+            <div className="tt-stack" aria-label="Share of data by type">{types.map(([k, v], i) => <i key={k} title={`${k}: ${kb(v.bytes)}`} style={{ width: (v.bytes / totB) * 100 + "%", background: TT_COL[i % TT_COL.length] }} />)}</div>
+            <table><thead><tr><th>Type</th><th>Requests</th><th>Data</th><th>Share</th></tr></thead><tbody>
               {types.length === 0 && <tr><td colSpan={4} style={{ color: "var(--mut)" }}>Collecting…</td></tr>}
-              {types.map(([k, v]) => (
-                <tr key={k}><td>{k}</td><td>{v.n}</td><td>{kb(v.bytes)}</td><td style={{ width: "35%" }}><div className="nm-bar2"><i style={{ width: `${(v.bytes / maxB) * 100}%` }} /></div></td></tr>
+              {types.map(([k, v], i) => (
+                <tr key={k}><td><span className="tt-dot" style={{ background: TT_COL[i % TT_COL.length] }} />{k}</td><td>{v.n}</td><td>{kb(v.bytes)}</td><td style={{ width: "34%" }}><div className="nm-bar2"><i style={{ width: `${(v.bytes / maxB) * 100}%` }} /></div></td></tr>
               ))}
             </tbody></table>
-            <div className="nm-note">Protocols seen: {Object.entries(traffic.byProto).map(([p, n]) => `${p || "unknown"} (${n})`).join(", ") || "none yet"}</div>
+            <h3 className="tt-h">Protocols</h3>
+            <div className="tt-chips">{Object.entries(traffic.byProto).sort((a, b) => b[1] - a[1]).map(([p, n]) => <span key={p}><b>{p === "unknown" || !p ? "not reported" : p}</b>{Math.round((n / protoTot) * 100)}% <em>({n})</em></span>)}{!Object.keys(traffic.byProto).length && <span>none yet</span>}</div>
+            <h3 className="tt-h">Slowest endpoints <small>average response time</small></h3>
+            <div className="tt-slow">{slow.map((e) => <div key={e.k}><span title={e.k}>{e.k}</span><em>{e.n}×</em><b>{e.avg.toFixed(0)} ms</b></div>)}{!slow.length && <div><span>Collecting…</span></div>}</div>
           </div>
           <div className="nm-card" id="nm-svc"><h2>Service health</h2><div className="sub">Each service is requested directly and timed.</div>
             <table><thead><tr><th>Service</th><th>Status</th><th>Response</th></tr></thead><tbody>
@@ -290,9 +315,15 @@ export default function MonitorHome({ go }: { go: (id: string) => void }) {
         </div>
 
         <div className="nm-grid2">
-          <div className="nm-card" id="nm-alerts"><h2>Alerts</h2><div className="sub">Raised automatically when a measurement crosses a limit.</div>
-            <div className="nm-feed">
-              {alerts.length === 0 && <div style={{ color: "var(--mut)" }}>No alerts. Limits: latency above 250 ms, any lost probe, any service down.</div>}
+          <div className="nm-card al" id="nm-alerts"><h2>Alerts</h2><div className="sub">Raised automatically when a measurement crosses a limit.</div>
+            <div className={"al-banner " + (allClear ? "ok" : "bad")}><i /><div><b>{allClear ? "All clear" : "Attention needed"}</b><span>{allClear ? `${probeN.toLocaleString()} probes checked, none outside its limit` : "A measurement is outside its limit, see the rules below"}</span></div><em>{alerts.length} raised this session</em></div>
+            <h3 className="tt-h">Alert rules <small>live readings</small></h3>
+            <table><thead><tr><th>Rule</th><th>Limit</th><th>Right now</th><th>Status</th></tr></thead><tbody>
+              {rules.map((r) => <tr key={r.name}><td>{r.name}</td><td style={{ color: "var(--mut)" }}>{r.limit}</td><td>{r.now}</td><td><span className={`pill ${r.level}`}>{r.level === "ok" ? "OK" : r.level === "warn" ? "WARN" : "CRIT"}</span></td></tr>)}
+            </tbody></table>
+            <h3 className="tt-h">Alert history</h3>
+            <div className="nm-feed al-feed">
+              {alerts.length === 0 && <div className="al-empty">No alerts so far. Anything that crosses a limit appears here with its time.</div>}
               {alerts.map((a, i) => (<div key={a.t + a.key + i}><time>{clock(a.t)}</time><span className={`pill ${a.level}`}>{a.level === "ok" ? "OK" : a.level === "warn" ? "WARN" : "CRIT"}</span><span>{a.text}</span></div>))}
             </div>
           </div>

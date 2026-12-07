@@ -38,7 +38,7 @@ export default function Playground() {
     let health = 100, down = false, blocked = 0, reach = 0, breach = 0, mean = 45, vr = 36, thr = 70, dosFlag = false, throttle = false, strikes = 0, beats: Record<number, number> = {}, scanPorts = new Set<number>(), openSeen = new Set<number>(), c2 = false;
     let nextOk = 0, nextDos = 0, nextScan = 0, nextSql = 0, nextXss = 0, nextBot = 0, fwFlash: { y: number; t: number }[] = [], dbFlash = 0, hist: number[] = [], rate = 0, loadW: { t: number; w: number }[] = [];
     let clock = 0, lastHud = 0, tick = 0, last = performance.now();
-    const say = (lv: Line["lv"], msg: string) => { const top = log[0]; if (top && top.base === msg) { log = [{ ...top, id: ++lid, n: (top.n ?? 1) + 1, msg: `${msg} ×${(top.n ?? 1) + 1}` }, ...log.slice(1)]; return; } log = [{ id: ++lid, lv, msg, base: msg, n: 1 }, ...log].slice(0, 9); };
+    const say = (lv: Line["lv"], msg: string) => { const top = log[0]; if (top && top.base === msg) { log = [{ ...top, id: ++lid, n: (top.n ?? 1) + 1, msg: `${msg} ×${(top.n ?? 1) + 1}` }, ...log.slice(1)]; return; } log = [{ id: ++lid, lv, msg, base: msg, n: 1 }, ...log].slice(0, 40); };
     const burst = (x: number, y: number, col: string, n: number) => { for (let i = 0; i < n; i++) { const a = Math.random() * 6.283, s = 40 + Math.random() * 160; sp.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: 1, c: col }); } };
     const ban = (src: number, secs: number) => { banned.set(src, clock + secs * 1000); };
     const spawn = (kind: Kind, src: number, label = "", port = 0) => {

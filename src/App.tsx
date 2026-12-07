@@ -1537,6 +1537,14 @@ function NavBar({ page, setPage, activeTheme, onThemeChange, onProfileChange, pr
 }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [courseworkOpen, setCourseworkOpen] = useState(false);
+  const [profileOpen, setProfileOpen] = useState(false);
+  useEffect(() => {
+    if (!courseworkOpen && !profileOpen) return;
+    const away = (e: MouseEvent) => { if (!(e.target as HTMLElement | null)?.closest(".nexus-coursework-menu")) { setCourseworkOpen(false); setProfileOpen(false); } };
+    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") { setCourseworkOpen(false); setProfileOpen(false); } };
+    document.addEventListener("mousedown", away); document.addEventListener("keydown", esc);
+    return () => { document.removeEventListener("mousedown", away); document.removeEventListener("keydown", esc); };
+  }, [courseworkOpen, profileOpen]);
 
   const mainLinks: { label: string; id: Page }[] = [
     { label: "Home", id: "home" },
@@ -1546,6 +1554,10 @@ function NavBar({ page, setPage, activeTheme, onThemeChange, onProfileChange, pr
     { label: "Technology Interests", id: "tech" },
     { label: "Cybersecurity Awareness", id: "cyber" },
   ];
+
+  const profileIds: Page[] = ["about", "tech", "cyber"];
+  const profileLinks = mainLinks.filter((l) => profileIds.includes(l.id));
+  const topLinks = mainLinks.filter((l) => !profileIds.includes(l.id));
 
   const securityLinks: { label: string; id: Page }[] = [
     { label: "Network Operations", id: "database" },
@@ -1563,10 +1575,15 @@ function NavBar({ page, setPage, activeTheme, onThemeChange, onProfileChange, pr
     { label: "The Last Lantern Film", id: "film" },
   ];
 
+  const dropLinks = moduleLinks.filter((l) => l.id !== "film");
+  const opsLink = securityLinks[0]!;
+  const filmLink = moduleLinks.find((l) => l.id === "film")!;
+
   const handleNav = (id: Page) => {
     setPage(id);
     setMenuOpen(false);
     setCourseworkOpen(false);
+    setProfileOpen(false);
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
@@ -1584,7 +1601,7 @@ function NavBar({ page, setPage, activeTheme, onThemeChange, onProfileChange, pr
           </button>
 
           <div className="desktop-nav nexus-primary-links">
-            {mainLinks.map((l) => (
+            {topLinks.map((l) => (
               <button
                 key={l.id}
                 className={`nav-link${page === l.id ? " active" : ""}`}
@@ -1594,29 +1611,51 @@ function NavBar({ page, setPage, activeTheme, onThemeChange, onProfileChange, pr
               </button>
             ))}
 
+            <button
+              className={`nav-link${page === opsLink.id ? " active" : ""}`}
+              onClick={() => handleNav(opsLink.id)}
+            >
+              {opsLink.label}
+            </button>
+
+            <div className="nexus-coursework-menu">
+              <button
+                className={`nav-link${profileIds.includes(page as Page) ? " active" : ""}`}
+                aria-expanded={profileOpen}
+                aria-haspopup="true"
+                onClick={() => { setProfileOpen(!profileOpen); setCourseworkOpen(false); }}
+              >
+                Profile ▾
+              </button>
+
+              {profileOpen && (
+                <div className="nexus-coursework-dropdown nexus-profile-dropdown">
+                  {profileLinks.map((l) => (
+                    <button
+                      key={l.id}
+                      className={`nav-link${page === l.id ? " active" : ""}`}
+                      onClick={() => handleNav(l.id)}
+                    >
+                      {l.label}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+
             <div className="nexus-coursework-menu">
               <button
                 className="nav-link"
                 aria-expanded={courseworkOpen}
                 aria-haspopup="true"
-                onClick={() => setCourseworkOpen(!courseworkOpen)}
+                onClick={() => { setCourseworkOpen(!courseworkOpen); setProfileOpen(false); }}
               >
                 Security Operations ▾
               </button>
 
               {courseworkOpen && (
                 <div className="nexus-coursework-dropdown">
-                  {securityLinks.map((l) => (
-                    <button
-                      key={l.id}
-                      className="nav-link"
-                      onClick={() => handleNav(l.id)}
-                    >
-                      {l.label}
-                    </button>
-                  ))}
-
-                  {moduleLinks.map((l) => (
+                  {dropLinks.map((l) => (
                     <button
                       key={l.id}
                       className={`nav-link${page === l.id ? " active" : ""}`}
@@ -1629,6 +1668,13 @@ function NavBar({ page, setPage, activeTheme, onThemeChange, onProfileChange, pr
                 </div>
               )}
             </div>
+
+            <button
+              className={`nav-link${page === filmLink.id ? " active" : ""}`}
+              onClick={() => handleNav(filmLink.id)}
+            >
+              {filmLink.label}
+            </button>
           </div>
 
           <div className="nexus-nav-controls">

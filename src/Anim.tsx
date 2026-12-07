@@ -15,9 +15,11 @@ function useVisible<T extends Element>() {
 }
 
 /* ---------- rotating globe with live-looking traffic arcs ---------- */
-const CITIES: [number, number][] = [[40.7, -74], [51.5, -0.1], [50.1, 8.7], [1.35, 103.8], [35.7, 139.7], [-33.9, 151.2], [-23.5, -46.6], [37.8, -122.4], [25.2, 55.3], [19.1, 72.9], [30.0, 31.2], [55.8, 37.6], [19.4, -99.1], [22.3, 114.2], [-26.2, 28.0], [-36.8, 174.8]];
-const CITY_NAMES = ["New York", "London", "Frankfurt", "Singapore", "Tokyo", "Sydney", "São Paulo", "San Francisco", "Dubai", "Mumbai", "Cairo", "Moscow", "Mexico City", "Hong Kong", "Johannesburg", "Auckland"];
-const PAIRS: [number, number][] = [[0, 1], [1, 2], [2, 8], [8, 9], [9, 3], [3, 4], [4, 7], [7, 0], [0, 6], [3, 5], [1, 6], [2, 4], [10, 0], [11, 2], [12, 7], [13, 3], [14, 10], [15, 5]];
+const CITIES: [number, number][] = [[40.7, -74], [51.5, -0.1], [50.1, 8.7], [1.35, 103.8], [35.7, 139.7], [-33.9, 151.2], [-23.5, -46.6], [37.8, -122.4], [25.2, 55.3], [19.1, 72.9], [30.0, 31.2], [55.8, 37.6], [19.4, -99.1], [22.3, 114.2], [-26.2, 28.0], [-36.8, 174.8],
+  [41.0, 29.0], [39.9, 116.4], [37.6, 127.0], [-1.3, 36.8], [4.7, -74.1], [-34.6, -58.4], [41.9, -87.6], [25.8, -80.2], [-12.0, -77.0], [40.4, -3.7], [41.9, 12.5], [28.6, 77.2], [13.8, 100.5], [33.6, -7.6], [-33.9, 18.4], [49.3, -123.1], [44.6, -63.6], [9.0, -79.5], [14.6, -90.5]];
+const CITY_NAMES = ["New York", "London", "Frankfurt", "Singapore", "Tokyo", "Sydney", "São Paulo", "San Francisco", "Dubai", "Mumbai", "Cairo", "Moscow", "Mexico City", "Hong Kong", "Johannesburg", "Auckland",
+  "Istanbul", "Beijing", "Seoul", "Nairobi", "Bogotá", "Buenos Aires", "Chicago", "Miami", "Lima", "Madrid", "Rome", "Delhi", "Bangkok", "Casablanca", "Cape Town", "Vancouver", "Halifax", "Panama City", "Guatemala City"];
+const PAIRS: [number, number][] = [[0, 1], [1, 2], [2, 8], [8, 9], [9, 3], [3, 4], [4, 7], [7, 0], [0, 6], [3, 5], [1, 6], [2, 4], [10, 0], [11, 2], [12, 7], [13, 3], [14, 10], [15, 5], [22, 0], [31, 7], [25, 1], [27, 9], [28, 3], [17, 18], [18, 4], [19, 10], [30, 14], [21, 6], [29, 25]];
 const vec = (la: number, lo: number): [number, number, number] => { const p = la * Math.PI / 180, l = lo * Math.PI / 180; return [Math.cos(p) * Math.sin(l), Math.sin(p), Math.cos(p) * Math.cos(l)]; };
 
 export function GlobeViz({ className = "" }: { className?: string }) {
