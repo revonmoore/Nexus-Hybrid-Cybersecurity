@@ -1611,12 +1611,14 @@ function NavBar({ page, setPage, activeTheme, onThemeChange, onProfileChange, pr
               </button>
             ))}
 
-            <button
-              className={`nav-link${page === opsLink.id ? " active" : ""}`}
-              onClick={() => handleNav(opsLink.id)}
-            >
-              {opsLink.label}
-            </button>
+            {profile?.role === "admin" && (
+              <button
+                className={`nav-link${page === opsLink.id ? " active" : ""}`}
+                onClick={() => handleNav(opsLink.id)}
+              >
+                {opsLink.label}
+              </button>
+            )}
 
             <div className="nexus-coursework-menu">
               <button
@@ -1728,7 +1730,7 @@ function NavBar({ page, setPage, activeTheme, onThemeChange, onProfileChange, pr
           </button>
         ))}
 
-        {securityLinks.map((l) => (
+        {(profile?.role === "admin" ? securityLinks : []).map((l) => (
           <button
             key={l.id}
             className={`nav-link${page === l.id ? " active" : ""}`}
@@ -1753,10 +1755,22 @@ function NavBar({ page, setPage, activeTheme, onThemeChange, onProfileChange, pr
   );
 }
 
+function OpsLocked({ go }: { go: (id: string) => void }) {
+  return (
+    <div style={{ maxWidth: 640, margin: "120px auto", padding: "0 20px" }}>
+      <section className="noc-card" style={{ padding: 28, textAlign: "center" }}>
+        <h2 style={{ marginTop: 0 }}>Network Operations is for administrators</h2>
+        <p style={{ lineHeight: 1.6, opacity: 0.85 }}>This area shows private device and incident data, so it is only available to a signed-in admin account. Sign in from the top right if you are the site admin.</p>
+        <button className="nbtn" onClick={() => go("home")}>Back to home</button>
+      </section>
+    </div>
+  );
+}
+
 /* ══════════════════════════════════════════════════════
    FOOTER
 ══════════════════════════════════════════════════════ */
-function Footer({ go }: { go?: (id: string) => void }) {
+function Footer({ go, ops }: { go?: (id: string) => void; ops?: boolean }) {
   const L = (id: string, t: string) => (
     <button type="button" className="ft-link" onClick={() => { go?.(id); window.scrollTo({ top: 0, behavior: "smooth" }); }}>{t}</button>
   );
@@ -1767,7 +1781,7 @@ function Footer({ go }: { go?: (id: string) => void }) {
           <div className="ft-brand"><b>NEXUS</b> <small>Network Intelligence</small></div>
           <p>Network traffic monitoring, threat detection and incident operations in one place.</p>
         </div>
-        <div className="ft-col"><h4>Platform</h4>{L("platform", "Live Console")}{L("monitor", "Network Monitor")}{L("database", "Network Operations")}</div>
+        <div className="ft-col"><h4>Platform</h4>{L("platform", "Live Console")}{L("monitor", "Network Monitor")}{ops && L("database", "Network Operations")}</div>
         <div className="ft-col"><h4>Security</h4>{L("threat", "Threat Modeling")}{L("architecture", "Secure Architecture")}{L("ddos", "DoS / DDoS Detection")}{L("xss", "XSS Lab")}</div>
         <div className="ft-col"><h4>Research</h4>{L("botnet", "Botnet Detection")}{L("models", "Model Comparison")}{L("cyber", "Security Awareness")}{L("avatar", "Digital Assistant")}</div>
         <div className="ft-col"><h4>Company</h4>{L("about", "About")}{L("tech", "Technology")}{L("home", "Home")}</div>
@@ -3356,15 +3370,15 @@ export default function App() {
         onAdminOpen={() => setAdminOpen(true)}
       />
       <div className="page-content" key={page} style={{ flex: 1 }}>
-        {page === "home"     && <Landing go={go} avatar={<HoodedFigure />} />}
+        {page === "home"     && <Landing go={go} avatar={<HoodedFigure />} ops={authProfile?.role === "admin"} />}
         {page === "home"     && <CompanySections go={go} />}
         {page === "platform" && <ConsolePage go={go} />}
-        {page === "monitor"  && <MonitorHome go={go} />}
+        {page === "monitor"  && <MonitorHome go={go} ops={authProfile?.role === "admin"} />}
         {page === "about"    && <AboutPage />}
         {page === "tech"     && <TechPage go={go} />}
         {page === "cyber"    && <CyberPage go={go} />}
         {page === "network"  && <NetworkDashboardPage />}
-        {page === "database" && <NocCenter />}
+        {page === "database" && (authProfile?.role === "admin" ? <NocCenter /> : <OpsLocked go={go} />)}
         {page === "threat"       && <ThreatModelPage go={go} />}
         {page === "architecture" && <ArchitecturePage go={go} />}
         {page === "botnet"       && <BotnetPage go={go} />}
@@ -3376,7 +3390,7 @@ export default function App() {
         {page === "avatar"       && <DigitalPersonPage ask={(q: string) => askAssistant(q, page)} />}
       </div>
       <PageLab page={page === "database" ? "" : page} />
-      <Footer go={go} />
+      <Footer go={go} ops={authProfile?.role === "admin"} />
       <NexusAI page={page} setPage={setPage} activeTheme={siteTheme} onThemeChange={handleThemeChange} />
       <NexusSecurity activeTheme={siteTheme} />
       <SiteControlHost setPage={setPage} onThemeChange={handleThemeChange} />

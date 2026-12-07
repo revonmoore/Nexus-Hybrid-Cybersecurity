@@ -65,7 +65,7 @@ export function Spark({ data, color, unit, max }: { data: (number | null)[]; col
   );
 }
 
-export default function MonitorHome({ go }: { go: (id: string) => void }) {
+export default function MonitorHome({ go, ops = false }: { go: (id: string) => void; ops?: boolean }) {
   const [online, setOnline] = useState<boolean>(navigator.onLine);
   const [lat, setLat] = useState<Sample[]>([]);
   const [bytesSeries, setBytesSeries] = useState<number[]>([]);
@@ -340,7 +340,7 @@ export default function MonitorHome({ go }: { go: (id: string) => void }) {
               <button className="nm-btn ghost" onClick={() => go("botnet")}>Botnet detection</button>
               <button className="nm-btn ghost" onClick={() => go("ddos")}>DoS / DDoS detection</button>
               <button className="nm-btn ghost" onClick={() => go("platform")}>Live Console</button>
-              <button className="nm-btn ghost" onClick={() => go("database")}>Device operations</button>
+              {ops && <button className="nm-btn ghost" onClick={() => go("database")}>Device operations</button>}
             </div>
           </div>
         </div>

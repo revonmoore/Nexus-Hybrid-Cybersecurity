@@ -94,7 +94,7 @@ function Ico({ d }: { d: string }) {
   return <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={d} /></svg>;
 }
 
-export default function Landing({ go, avatar }: { go: Go; avatar?: ReactNode }) {
+export default function Landing({ go, avatar, ops = false }: { go: Go; avatar?: ReactNode; ops?: boolean }) {
   const models = useModelData();
   const open = (id: string) => { go(id); window.scrollTo({ top: 0 }); };
   return (
@@ -105,7 +105,7 @@ export default function Landing({ go, avatar }: { go: Go; avatar?: ReactNode }) 
           <h1>See every packet.<br /><span>Stop every threat.</span></h1>
           <p>Nexus watches your network traffic, detects attacks with models measured on real data, and turns alerts into tracked incidents, all in one platform.</p>
           <div className="ld-cta">
-            <button className="ld-btn primary" onClick={() => open("database")}>Open the Operations Center</button>
+            {ops && <button className="ld-btn primary" onClick={() => open("database")}>Open the Operations Center</button>}
             <button className="ld-btn" onClick={() => open("monitor")}>View Network Monitor</button>
           </div>
           <dl className="ld-stats">{statsFor(models).map(([n, l]) => <div key={l}><dt><CountUp value={n} /></dt><dd>{l}</dd></div>)}</dl>
@@ -120,7 +120,7 @@ export default function Landing({ go, avatar }: { go: Go; avatar?: ReactNode }) 
       <section className="ld-sec">
         <div className="ld-head"><span>Platform</span><h2>Everything a network team needs, in one place</h2><p>Monitor, detect, investigate and respond without switching tools.</p></div>
         <div className="ld-grid">
-          {FEATURES.map((f) => (
+          {FEATURES.filter((f) => ops || f.id !== "database").map((f) => (
             <button key={f.id} className="ld-card" onClick={() => open(f.id)}>
               <span className="ld-ico"><Ico d={f.icon} /></span>
               <h3>{f.t}</h3><p>{f.d}</p><em>Open <b>→</b></em>
@@ -137,7 +137,7 @@ export default function Landing({ go, avatar }: { go: Go; avatar?: ReactNode }) 
             <li><b>Detect</b><span>Rules and models flag new listeners, suspicious ports, unreachable devices and attack signatures.</span></li>
             <li><b>Respond</b><span>Each event gets a level from 1 to 5, opens a ticket with an SLA, and runs through a job queue with a visible error queue.</span></li>
           </ol>
-          <button className="ld-btn primary" onClick={() => open("database")}>See the Operations Center</button>
+          {ops && <button className="ld-btn primary" onClick={() => open("database")}>See the Operations Center</button>}
         </div>
         <div className="ld-mock" aria-label="Layout preview of the Operations Center">
           <div className="ld-mock-bar"><i /><i /><i /><span>Interface preview (layout only, not live data)</span></div>
