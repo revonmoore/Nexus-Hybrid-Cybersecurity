@@ -3,13 +3,13 @@ import { parseSiteCommands } from "./siteCommands";
 import "./music.css";
 
 /* Floating music player. Search by artist, band or song (the server asks YouTube), or paste a YouTube link.
-   Playback uses YouTube's privacy-enhanced embedded player (youtube-nocookie.com) inside a sandboxed frame.
+   Playback uses YouTube's embedded player (youtube.com) inside a sandboxed frame.
    No YouTube script is loaded into this page; the player is steered with postMessage. */
 
 type Track = { id: string; title: string; channel: string; thumb?: string };
 type Source = { kind: "queue" } | { kind: "playlist"; list: string };
 
-const EMBED = "https://www.youtube-nocookie.com";
+const EMBED = "https://www.youtube.com"; // the regular embed uses the visitor's own YouTube sign-in, which avoids the "confirm you're not a bot" wall
 const STORE = "nexus-music-v1";
 
 /** Letters, numbers and a few punctuation marks used in names; mirrors the server's cleaning. */
@@ -327,6 +327,9 @@ export default function MusicPlayer() {
               <div className="nx-music-now">
                 <strong>{source.kind === "playlist" ? "YouTube playlist" : cur?.title ?? "Playing"}</strong>
                 <span>{source.kind === "playlist" ? "From the link you pasted" : cur?.channel}</span>
+                {source.kind !== "playlist" && cur?.id && (
+                  <a className="nx-music-link" href={`https://www.youtube.com/watch?v=${cur.id}`} target="_blank" rel="noopener noreferrer">Video not loading? Open it on YouTube</a>
+                )}
               </div>
             )}
             <div className="nx-music-ctl">
