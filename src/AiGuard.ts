@@ -7,6 +7,7 @@
 // Pure functions, no DOM access.
 
 import policy from "./aiPolicy.json";
+import { speechFix } from "./AiVoice";
 
 export type GuardOut = { text: string; suggestions?: string[] };
 
@@ -98,6 +99,8 @@ const SLANG: Array<[RegExp, string]> = [
   [/\bcant\b/g, "can not"], [/\bwont\b/g, "will not"], [/\bisnt\b/g, "is not"], [/\bim\b/g, "i am"], [/\bwi fi\b|\bwi-fi\b/g, "wifi"],
   [/\bwebsite\b/g, "website"], [/\bpassowrd\b|\bpasword\b|\bpassord\b/g, "password"], [/\bsecruity\b|\bsecurty\b|\bsecuirty\b/g, "security"],
   [/\bnetwrok\b|\bnetowrk\b|\bnework\b/g, "network"], [/\bcomptuer\b|\bcompter\b|\bcomputr\b/g, "computer"],
+  [/\bsequel\b/g, "sql"], [/\b(cooper|coober|kuber|cuber) ?(netties|nettys|netes|nettie)\b/g, "kubernetes"], [/\bfire wall\b/g, "firewall"], [/\bpass word\b/g, "password"],
+  [/\boh wasp\b/g, "owasp"], [/\bwire shark\b/g, "wireshark"], [/\blinnux\b|\blenux\b|\blinix\b/g, "linux"], [/\bether net\b/g, "ethernet"],
   [/\binfo on\b|\binformation on\b|\binformation about\b|\binfo about\b/g, "about"],
 ];
 
@@ -107,7 +110,7 @@ const LEAD =
   /^(?:can you|could you|would you|will you|can u|could u|i was wondering|i am wondering|i wonder|i want to know|i need to know|i would like to know|i d like to know|do you know|you know|i am curious|i was curious|i am trying to understand|i do not understand|i dont understand|i don t understand|i am confused about|help me understand|i need help with|i need help understanding|give me|show me|let me know|let me see|i want you to)\s+/;
 
 export function normalizeQuery(raw: string, vocab: Set<string>): string {
-  let q = " " + norm(raw) + " ";
+  let q = " " + speechFix(raw) + " ";   // joins spelled-out letters ("d n s") and fixes common mishearings
   for (const [re, to] of SLANG) q = q.replace(re, to);
   q = q.replace(/\s+/g, " ").trim();
   q = q.replace(FILLER, "").trim();

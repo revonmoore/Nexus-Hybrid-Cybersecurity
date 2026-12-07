@@ -6,7 +6,7 @@ import { parseSiteCommands, describeAction } from "./siteCommands";
 import { sendSiteAction } from "./SiteControlHost";
 import { toolReply, closestReply, compareReply, quizGrade } from "./AiBrain";
 import { Streamed, FRESH } from "./AiRich";
-import { voiceIntent } from "./AiVoice";
+import { voiceIntent, voiceIntentBest, learnPhrase, pageByLabel, looksLikeGoTo, MAIN_CHOICES } from "./AiVoice";
 import { guideReply, pageTips, WELCOME_CHIPS } from "./AiGuide";
 import { screenQuestion, inScope, offTopicReply, normalizeQuery, buildVocab, norm as normQ } from "./AiGuard";
 import { ALL_KNOW, knowledgeReply, KNOW_WORDS } from "./AiKnowledge2";
@@ -1332,6 +1332,7 @@ export async function askAssistant(raw: string, page: Page): Promise<string> {
 interface SRInstance {
   continuous: boolean;
   interimResults: boolean;
+  maxAlternatives: number;
   lang: string;
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   onresult: ((e: any) => void) | null;
@@ -1400,6 +1401,7 @@ export default function NexusAI({ page, setPage, onThemeChange }: NexusAIProps) 
   const recognitionRef = useRef<SRInstance | null>(null);
   const voiceOutRef = useRef(false);
   const voiceTurnRef = useRef(false);
+  const pendingLearnRef = useRef<{ said: string; t: number } | null>(null);
   const pageRef = useRef(page);
   pageRef.current = page;
   const speakRef = useRef<(text: string) => void>(() => {});
@@ -1631,6 +1633,18 @@ export default function NexusAI({ page, setPage, onThemeChange }: NexusAIProps) 
     }
     const pre = doneText ? doneText + "\n\n" : "";
     const say = (text: string, extra?: Partial<ChatMsg>) => { setTyping(false); addMsg({ id: uid(), role: "ai", text: pre + text, time: ts(), ...extra }); };
+    if (!ctl.actions.length) {
+      const vi = voiceIntent(restQ, pageRef.current);
+      if (vi && vi.kind === "nav") {
+        setTimeout(() => { say(vi.say, { navButton: { label: "OPEN " + vi.label.toUpperCase(), page: vi.page } }); if (vi.say.indexOf("already on") < 0) setTimeout(() => { setPage(vi.page); window.scrollTo({ top: 0, behavior: "smooth" }); }, 700); }, 350);
+        return;
+      }
+      if (vi && vi.kind === "ask") {
+        pendingLearnRef.current = { said: restQ, t: Date.now() };
+        setTimeout(() => say(vi.say, { suggestions: vi.options.map((o) => "Take me to " + o.label) }), 350);
+        return;
+      }
+    }
     const graded = quizGrade(restQ);
     if (graded) { setTimeout(() => say(graded.text, { suggestions: graded.suggestions }), 350); return; }
     const proceed = () => {
@@ -1678,7 +1692,15 @@ export default function NexusAI({ page, setPage, onThemeChange }: NexusAIProps) 
     }
   };
 
-  const handleSuggestion = (s: string) => { if (/^take me to /i.test(s)) { voiceTurnRef.current = false; handleVoiceRef.current(s); } else processInput(s); };
+  const handleSuggestion = (s: string) => {
+    if (/^take me to /i.test(s)) {
+      voiceTurnRef.current = false;
+      // If this choice answers "which page did you mean?", remember how the person said it so next time it just works
+      const pend = pendingLearnRef.current;
+      if (pend && Date.now() - pend.t < 120000) { const hit = pageByLabel(s.replace(/^take me to /i, "")); if (hit) learnPhrase(pend.said, hit.page); pendingLearnRef.current = null; }
+      handleVoiceRef.current(s);
+    } else processInput(s);
+  };
 
   const handleNav = (p: Page) => {
     setPage(p);
@@ -1765,9 +1787,19 @@ export default function NexusAI({ page, setPage, onThemeChange }: NexusAIProps) 
 
   // Voice commands: work out what the person wants from ordinary speech, then act (redirect, chat controls)
   // or hand the sentence to the normal assistant as a question.
-  const handleVoice = (said: string) => {
-    const v = voiceIntent(said, pageRef.current);
-    if (!v) { processInputRef.current(said); return; }
+  const handleVoice = (said: string, alts: string[] = []) => {
+    // Site commands (music, theme, colours, products) are handled by the normal path
+    const isSiteCmd = parseSiteCommands(said).actions.length > 0;
+    const v = isSiteCmd ? null : voiceIntentBest([said, ...alts], pageRef.current);
+    if (!v) {
+      if (!isSiteCmd && looksLikeGoTo(said)) {
+        addMsg({ id: uid(), role: "user", text: said, time: ts() });
+        pendingLearnRef.current = { said, t: Date.now() };
+        addMsg({ id: uid(), role: "ai", text: "I heard you ask to go somewhere, but I did not catch which page. Where would you like to go?", time: ts(), suggestions: MAIN_CHOICES.map((o) => "Take me to " + o.label).concat(["Profile menu", "Security Operations menu"]) });
+        return;
+      }
+      processInputRef.current(said); return;
+    }
     addMsg({ id: uid(), role: "user", text: said, time: ts() });
     if (v.kind === "cmd") {
       if (v.cmd === "stop") { window.speechSynthesis?.cancel(); setSpeaking(false); voiceTurnRef.current = false; addMsg({ id: uid(), role: "ai", text: v.say, time: ts() }); return; }
@@ -1780,7 +1812,7 @@ export default function NexusAI({ page, setPage, onThemeChange }: NexusAIProps) 
       if (v.cmd === "close") { voiceTurnRef.current = false; setTimeout(() => setOpen(false), 700); }
       return;
     }
-    if (v.kind === "ask") { addMsg({ id: uid(), role: "ai", text: v.say, time: ts(), suggestions: v.options.map((o) => "Take me to " + o.label) }); return; }
+    if (v.kind === "ask") { pendingLearnRef.current = { said, t: Date.now() }; addMsg({ id: uid(), role: "ai", text: v.say, time: ts(), suggestions: v.options.map((o) => "Take me to " + o.label) }); return; }
     addMsg({ id: uid(), role: "ai", text: v.say, time: ts(), navButton: { label: "OPEN " + v.label.toUpperCase(), page: v.page } });
     setTimeout(() => { setPage(v.page); window.scrollTo({ top: 0, behavior: "smooth" }); }, 900);
   };
@@ -1794,18 +1826,42 @@ export default function NexusAI({ page, setPage, onThemeChange }: NexusAIProps) 
     const SR = ("SpeechRecognition" in window ? (window as any).SpeechRecognition : (window as any).webkitSpeechRecognition) as (new () => SRInstance) | undefined;
     if (!SR) { setMicError("Voice recognition is not supported in this browser."); return; }
     const recognition = new SR();
-    recognition.continuous = false;
+    // Keep listening through short pauses ("um...") and only finish after a moment of quiet,
+    // then look at every alternative reading of the sentence, not just the first.
+    recognition.continuous = true;
     recognition.interimResults = true;
-    recognition.lang = "en-US";
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    recognition.onresult = (e: any) => {
-      const res = e.results?.[e.results.length - 1];
-      const transcript: string = (res?.[0]?.transcript ?? "").trim();
-      if (!transcript) return;
-      if (!res.isFinal) { setInput(transcript); return; }   // live captions while talking
+    recognition.maxAlternatives = 5;
+    recognition.lang = /^en/i.test(navigator.language || "") ? navigator.language : "en-US";
+    let silenceTimer: ReturnType<typeof setTimeout> | null = null;
+    let handled = false;
+    let finals: string[][] = [];
+    let interim = "";
+    const finish = () => {
+      if (handled) return;
+      if (silenceTimer) { clearTimeout(silenceTimer); silenceTimer = null; }
+      const primary = [...finals.map((f) => f[0] ?? ""), interim].join(" ").replace(/\s+/g, " ").trim();
+      if (!primary) return;
+      handled = true;
+      try { recognition.stop(); } catch { /* ignore */ }
+      const lastAlts = finals.length ? finals[finals.length - 1]!.slice(1) : [];
+      const head = finals.slice(0, -1).map((f) => f[0] ?? "").join(" ");
+      const alts = lastAlts.map((a) => [head, a].join(" ").trim()).filter(Boolean);
       setInput("");
       voiceTurnRef.current = true;
-      handleVoiceRef.current(transcript);
+      handleVoiceRef.current(primary, alts);
+    };
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    recognition.onresult = (e: any) => {
+      finals = []; interim = "";
+      for (let i = 0; i < e.results.length; i++) {
+        const r = e.results[i];
+        if (r.isFinal) finals.push(Array.from({ length: r.length }, (_, k) => String(r[k]?.transcript ?? "").trim()).filter(Boolean));
+        else interim = String(r[0]?.transcript ?? "").trim();
+      }
+      const live = [...finals.map((f) => f[0] ?? ""), interim].join(" ").trim();
+      if (live) setInput(live);                          // live captions while talking
+      if (silenceTimer) clearTimeout(silenceTimer);
+      silenceTimer = setTimeout(finish, 1400);
     };
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     recognition.onerror = (e: any) => {
@@ -1813,11 +1869,15 @@ export default function NexusAI({ page, setPage, onThemeChange }: NexusAIProps) 
       const err: string = e?.error ?? "";
       if (err === "not-allowed" || err === "service-not-allowed") {
         setMicError("Microphone permission denied. Text chat remains fully available.");
-      } else if (err !== "no-speech" && err !== "aborted") {
+      } else if (err === "no-speech") {
+        setMicError("I did not hear anything. Check that the right microphone is selected, then try again.");
+      } else if (err === "audio-capture") {
+        setMicError("No microphone was found. Text chat still works.");
+      } else if (err !== "aborted") {
         setMicError("Voice recognition unavailable. Text chat still works.");
       }
     };
-    recognition.onend = () => setListening(false);
+    recognition.onend = () => { finish(); setListening(false); };
     recognitionRef.current = recognition;
     try {
       recognition.start();

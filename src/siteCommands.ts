@@ -4,7 +4,8 @@
 
 export type PageId =
   | "home" | "about" | "tech" | "cyber" | "network" | "database"
-  | "threat" | "architecture" | "botnet" | "ddos" | "xss" | "avatar" | "models";
+  | "threat" | "architecture" | "botnet" | "ddos" | "xss" | "avatar" | "models"
+  | "platform" | "monitor" | "paper" | "film";
 
 export type SiteAction =
   | { type: "background-color"; color: string; label: string }
@@ -30,13 +31,17 @@ const PAGES: { id: PageId; label: string; words: string[] }[] = [
   { id: "tech", label: "Technology Interests", words: ["technology interests", "tech interests", "technology page", "tech page"] },
   { id: "cyber", label: "Cybersecurity Awareness", words: ["cybersecurity learning", "cybersecurity awareness", "cybersecurity section", "cybersecurity page", "learning section", "cyber awareness"] },
   { id: "network", label: "Network Security Dashboard", words: ["network security dashboard", "security dashboard", "network dashboard", "security monitoring", "dashboard"] },
-  { id: "database", label: "Network Operations", words: ["network operations", "operations center", "operations"] },
+  { id: "database", label: "Network Operations", words: ["network operations", "operations center", "operations centre"] },
   { id: "threat", label: "Threat Modeling", words: ["threat modeling", "threat model"] },
   { id: "architecture", label: "Secure Architecture", words: ["secure architecture", "architecture"] },
   { id: "botnet", label: "Botnet Detection", words: ["botnet detection", "botnet"] },
   { id: "ddos", label: "DoS/DDoS Detection", words: ["ddos detection", "dos detection", "ddos page", "dos ddos", "ddos module", "availability"] },
   { id: "models", label: "Model Comparison", words: ["model comparison", "compare models", "models page", "machine learning models"] },
   { id: "xss", label: "XSS Security Lab", words: ["xss lab", "xss security lab", "xss page", "cross site scripting lab"] },
+  { id: "platform", label: "Live Console", words: ["live console", "live operations console", "operations console", "console"] },
+  { id: "monitor", label: "Network Monitor", words: ["network monitor"] },
+  { id: "paper", label: "Research Paper", words: ["research paper"] },
+  { id: "film", label: "The Last Lantern Film", words: ["the last lantern", "last lantern"] },
   { id: "avatar", label: "Digital Assistant", words: ["digital person", "digital assistant", "digital human", "avatar", "virtual assistant"] },
 ];
 
@@ -82,6 +87,10 @@ function pageFrom(clause: string): { id: PageId; label: string } | null {
 function parseClause(c: string): SiteAction | null {
   // reset
   if (/\b(restore|reset|revert|undo)\b.*\b(appearance|original|default|website|site|look|everything|settings)\b/.test(c) || /\bback to (normal|default|original)\b/.test(c)) return { type: "reset" };
+
+  // The Last Lantern film (and "the AI movie") is a page, not the demo video player
+  if (/\b(last lantern|lantern|ai movie|ai film|ai video|short film|animated film|the film|the movie)\b/.test(c) && /\b(open|go to|take me|show|watch|play|see|view|bring|visit|navigate|head|launch|start|pull up)\b/.test(c) && !/\b(stop|pause|close|hide|end)\b/.test(c))
+    return { type: "navigate", page: "film", label: "The Last Lantern Film" };
 
   // background colour / image
   if (/\b(background|backdrop)\b/.test(c)) {
