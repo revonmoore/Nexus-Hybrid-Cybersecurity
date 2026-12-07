@@ -7,6 +7,9 @@ import { sendSiteAction } from "./SiteControlHost";
 import { toolReply, closestReply, compareReply, quizGrade } from "./AiBrain";
 import { Streamed, FRESH } from "./AiRich";
 import { voiceIntent } from "./AiVoice";
+import { guideReply, pageTips, WELCOME_CHIPS } from "./AiGuide";
+import { screenQuestion, inScope, offTopicReply, normalizeQuery, buildVocab, norm as normQ } from "./AiGuard";
+import { ALL_KNOW, knowledgeReply, KNOW_WORDS } from "./AiKnowledge2";
 export type Page = "home" | "about" | "tech" | "cyber" | "network" | "database" | "threat" | "architecture" | "botnet" | "ddos" | "xss" | "avatar" | "models" | "monitor" | "platform" | "paper" | "film";
 
 interface NexusAIProps {
@@ -57,14 +60,14 @@ function uid(): string {
 const TOPIC_IDS = ["aurora", "cyber", "void", "inferno", "neon", "crimson", "cosmic", "neoncity","wing","galactic","arrakis","grimdark","armor","gotham"] as const;
 
 const PAGE_DESCS: Record<Page, string> = {
-  home: "You're on the Home page. This page introduces Revon Moore — a senior at Kean University studying Information Technology with a minor in Cybersecurity. It provides a general overview of Revon's IT background and academic focus.",
+  home: "You're on the Home page: \"See every packet. Stop every threat.\" It shows what NEXUS does, a playground where you can launch an attack and watch the firewall respond, how an incident goes from a traffic spike to a closed ticket, who built it (Revon Moore, a senior at Kean University studying IT with a Cybersecurity minor), and the security controls behind every request.",
   about: "You're on the About Me page. This page covers Revon's approach to learning technology, hands-on IT experience, and personal interests including gaming, watching anime, reading comics and books, and building computers.",
   tech: "You're on the Technology Interests page. This page describes the areas of technology Revon finds most interesting: networking, systems administration, cloud technologies, infrastructure, and cybersecurity. It also reflects Revon's interest in continuing to learn and grow in the IT field.",
   cyber: "You're on the Cybersecurity Awareness page. This page shares Revon's current understanding of cybersecurity — what it means, why it matters, and the specific cybersecurity topics they are interested in learning more about.",
   platform: "You're on the Live Operations Console: a simulated traffic feed with a rotating globe, live charts, a packet stream you can filter and inspect, and a threat queue where you can block, rate-limit or dismiss incidents. Detectors run on the stream, so results differ every session.",
   monitor: "You're on the Network Monitor: live latency, jitter, packet loss, a link quality score, a connection test, service health checks and automatic alerts, all measured from your browser.",
   network: "You're on the Live Console, which replaced the old Security Dashboard: a live demo traffic feed, globe, packet inspector and threat queue.",
-  database: "You're on the Database Center page. This page provides a direct interface to the real MySQL database backend. It displays live records from all permitted tables including security events, network events, system activity, and more, respecting all row-level security policies.",
+  database: "You're on Network Operations, the administrator command center. It has Overview, Traffic, Security and Admin tabs that read the real database, plus a blocklist, tickets and an event queue. Only signed-in administrators can open it.",
   threat: "You're on the Threat Modeling module — a STRIDE threat model of this website's architecture, with threats, risk ratings and mitigations.",
   architecture: "You're on the Secure Architecture module — the layers of this website (browser, server, application, database) and the security controls at each layer.",
   botnet: "You're on the Botnet Detection module — Isolation Forest and One-Class SVM trained on benign CIC-IDS2017 traffic and tested on botnet traffic, with results and a replay of real test flows.",
@@ -80,6 +83,7 @@ const PAGE_DESCS: Record<Page, string> = {
 const TIME_SENSITIVE_RE = /\b(latest|current version|most recent|right now|today.s|this week|this month|newest|just released|just announced|current release|current patch|live (cve|exploit|threat|news)|active exploit|recent (breach|attack|vuln))\b/i;
 
 interface Topic {
+  chip?: string;
   kw: string[];
   text: string;
   key: string;
@@ -877,6 +881,7 @@ const TOPICS: Topic[] = [
     kw: ["redundancy", "what is redundancy", "network redundancy"],
     text: "Redundancy means having backup components or systems that take over if the primary fails. Examples: RAID arrays, redundant power supplies, dual network paths, and hot-standby servers. Redundancy is a cornerstone of high availability.",
   },
+  ...ALL_KNOW.map(e => ({ key: e.key, kw: e.kw.map(w => w.toLowerCase()).filter(w => w.length >= 5), text: e.text, chip: e.key.charAt(0).toUpperCase() + e.key.slice(1) })),
 ];
 
 // ── Sensitive data pattern ─────────────────────────────────────────────────────
@@ -896,7 +901,29 @@ function detectLevel(q: string): "simple" | "technical" | "example" | null {
 // Future architecture hookpoint: this function can be replaced with an
 // async call to a backend AI service when one is connected.
 
+const VOCAB = buildVocab(KNOW_WORDS);
+
+/** Safety screen, then the built-in notes; if nothing matches, try again with everyday phrasing cleaned up, and keep to the allowed subjects. */
 function getReply(raw: string, page: Page, lastTopicKey: string | null): Reply {
+  const sc = screenQuestion(raw);
+  if (sc) return { text: sc.text, suggestions: sc.suggestions, topicKey: "guard" };
+  const r = getReplyCore(raw, page, lastTopicKey);
+  if (!isFallbackReply(r)) return r;
+  const n = normalizeQuery(raw, VOCAB);
+  if (n && n !== normQ(raw)) {
+    const sc2 = screenQuestion(n);
+    if (sc2) return { text: sc2.text, suggestions: sc2.suggestions, topicKey: "guard" };
+    const r2 = getReplyCore(n, page, lastTopicKey);
+    if (!isFallbackReply(r2)) return r2;
+  }
+  if (normQ(raw).split(" ").length >= 3 && !inScope(raw, KNOW_WORDS) && !inScope(n, KNOW_WORDS)) {
+    const o = offTopicReply();
+    return { text: o.text, suggestions: o.suggestions, topicKey: "guard" };
+  }
+  return r;
+}
+
+function getReplyCore(raw: string, page: Page, lastTopicKey: string | null): Reply {
   const q = raw.toLowerCase().replace(/[^\w\s]/g, " ").replace(/\s+/g, " ").trim();
 
   // Privacy check
@@ -911,10 +938,10 @@ function getReply(raw: string, page: Page, lastTopicKey: string | null): Reply {
 
   // Greetings
   if (q === "hi" || q === "hey" || q === "hello" || has(q, "hello ", "hey there", "hi there")) {
-    return { text: "Hello! I can answer IT and cybersecurity questions or show you around the site. What would you like to start with?", suggestions: ["What can you do?", "Explore the website", "What is cybersecurity?", "What is a SIEM?"] };
+    return { text: "Hello! I can answer IT and cybersecurity questions or show you around the site. What would you like to start with?", suggestions: ["Where should I start?", "Explore the website", "What can you do?", "What is cybersecurity?"] };
   }
   if (has(q, "thank you", "thanks", "thank u")) {
-    return { text: "You're welcome. Let me know if you'd like to explore anything else." };
+    return { text: "You're welcome. Want me to suggest what to look at next?", suggestions: ["Where should I start?", "What can I do on this page?"] };
   }
   if (has(q, "goodbye", "good bye", "see you", "bye ") || q === "bye") {
     return { text: "Goodbye. Thanks for visiting." };
@@ -928,7 +955,7 @@ function getReply(raw: string, page: Page, lastTopicKey: string | null): Reply {
     return { text: "I'm Nexus AI, the assistant built into this site. I answer IT, networking and cybersecurity questions and can take you to any page.", suggestions: ["What can you do?", "Explore the website"] };
   }
   if (has(q, "what can you do", "what can you talk", "what do you know", "what can i ask", "what should i ask", "help me", "what topics", "what do you cover", "what else can you") || q === "help") {
-    return { text: "I can explain IT and cybersecurity topics (networking, cloud, databases, hardware, threats and defenses), show how this site works, and open any page for you. Ask in plain words, or say \"simply\", \"deeper\" or \"example\" after an answer to change the level. A few ideas:", suggestions: ["Explore the website", "What is cybersecurity?", "Explain the OSI model", "What is a SIEM?", "What is Docker?"] };
+    return { text: "I can explain IT and cybersecurity topics (networking, cloud, databases, hardware, threats and defenses), show how this site works, and open any page for you. Ask in plain words, or say \"simply\", \"deeper\" or \"example\" after an answer to change the level. A few ideas:", suggestions: ["Where should I start?", "Explore the website", "What can I do on this page?", "Quiz me", "What is cybersecurity?"] };
   }
   if (lastTopicKey && has(q, "tell me more", "more about", "what else", "anything else", "go on", "continue", "elaborate", "more info", "more detail")) {
     const topic = TOPICS.find(t => t.key === lastTopicKey);
@@ -940,6 +967,10 @@ function getReply(raw: string, page: Page, lastTopicKey: string | null): Reply {
   if (q === "no" || q === "nope" || q === "no thanks") {
     return { text: "No problem. I am here whenever you have a question." };
   }
+
+  // Site guide: menus, page descriptions, questions back and suggestions
+  const guide = guideReply(raw, page);
+  if (guide) return { text: guide.text, navButton: guide.navButton, suggestions: guide.suggestions, topicKey: "guide" };
 
   // Clear chat
   if (has(q, "clear chat", "clear conversation", "start over", "reset chat", "delete chat", "erase chat")) {
@@ -966,7 +997,7 @@ function getReply(raw: string, page: Page, lastTopicKey: string | null): Reply {
   const wordCount = q.split(/\s+/).length;
   // A question that names a topic directly is not a follow-up, even if it starts with 'how' or 'why'.
   const directTopicMatch = TOPICS.some(t => t.kw.some(k => k.length > 3 && q.includes(k)));
-  if (lastTopicKey && !directTopicMatch && ((followUpRE.test(q) && wordCount <= 7) || (pronounRE.test(q) && wordCount <= 8))) {
+  if (lastTopicKey && !directTopicMatch && !knowledgeReply(raw) && ((followUpRE.test(q) && wordCount <= 7 && (wordCount <= 4 || pronounRE.test(q))) || (pronounRE.test(q) && wordCount <= 8))) {
     const topic = TOPICS.find(t => t.key === lastTopicKey);
     if (topic) {
       return {
@@ -979,7 +1010,8 @@ function getReply(raw: string, page: Page, lastTopicKey: string | null): Reply {
 
   // Page-aware
   if (has(q, "what page am i on", "which page am i on", "current page", "what page is this", "what is this page", "explain this page", "tell me about this page", "describe this page", "what section is this", "what is this section", "where am i")) {
-    return { text: PAGE_DESCS[page] };
+    const tips = pageTips(page);
+    return { text: PAGE_DESCS[page] + "\n\n" + tips.text.replace(/^On [^:]+: /, "Try this: "), suggestions: tips.suggestions };
   }
 
   // NEXUS Security integration queries
@@ -1048,8 +1080,8 @@ function getReply(raw: string, page: Page, lastTopicKey: string | null): Reply {
   // ── Help topic: Website Help ──────────────────────────────────────────────
   if (q === "website help" || has(q, "website help", "site help", "navigate the site", "how do i navigate", "how to navigate")) {
     return {
-      text: "This website is organised into five main sections:\n\n• Home — landing page with a brief introduction and quick links.\n• About — background information on Revon Moore.\n• Tech — a showcase of technology interests and tools.\n• Cyber — cybersecurity awareness resources.\n• Live Console and Network Monitor — the live operations view and the real connection measurements.\n\nUse the navigation bar at the top to move between sections, or ask me to take you anywhere. NEXUS AI is available on every page — just click the chat icon in the corner.",
-      suggestions: ["About Revon", "Technology Interests", "Cybersecurity Awareness", "Live Console"],
+      text: "The top bar is organised like this:\n\n• Home, Live Console and Network Monitor: the main pages\n• Network Operations: the administrator command center (administrators only)\n• Profile ▾: About Me, Technology Interests, Cybersecurity Awareness\n• Security Operations ▾: Threat Modeling, Secure Architecture, Botnet Detection, DoS/DDoS Detection, Model Comparison, XSS Security Lab, Digital Assistant, Research Paper\n• The Last Lantern Film\n\nAsk me to take you anywhere, or tell me what you are interested in and I will suggest a path. NEXUS AI is on every page.",
+      suggestions: ["Where should I start?", "Profile menu", "Security Operations menu", "What can I do on this page?"],
     };
   }
 
@@ -1064,7 +1096,7 @@ function getReply(raw: string, page: Page, lastTopicKey: string | null): Reply {
   // ── Help topic: NEXUS AI Help ─────────────────────────────────────────────
   if (q === "nexus ai help" || has(q, "what can nexus do", "nexus ai help", "how does nexus work", "nexus capabilities", "nexus features")) {
     return {
-      text: "NEXUS AI is the virtual assistant built into this website. Here is what it can do:\n\n• Answer IT, networking, and cybersecurity questions\n• Explain concepts at different levels (simple, detailed, or with examples)\n• Help you navigate between website sections\n• Explain the Live Console and the Network Monitor\n• Run real tools: subnet calculator (try 'split 10.0.0.0/24 into 4 subnets'), SHA-256 hashes, Base64, port lookup, download-time maths, and a live connection test\n• Quiz you with random security questions ('quiz me')\n• Find the closest answer even when you phrase a question differently\n• Report the current NEXUS Security status\n• Walk you through the Help Centre (you are here)\n• Accept and submit support requests to the site administrator\n\nNEXUS AI does not have live web access and cannot retrieve real-time data. It also cannot access your account or personal information.",
+      text: "NEXUS AI is the virtual assistant built into this website. Here is what it can do:\n\n• Answer IT, networking, and cybersecurity questions\n• Explain concepts at different levels (simple, detailed, or with examples)\n• Take you to any page, explain what is on it, and ask what you are interested in so I can suggest where to go next\n• Explain the Live Console and the Network Monitor\n• Run real tools: subnet calculator (try 'split 10.0.0.0/24 into 4 subnets'), SHA-256 hashes, Base64, port lookup, download-time maths, and a live connection test\n• Quiz you with random security questions ('quiz me')\n• Find the closest answer even when you phrase a question differently\n• Report the current NEXUS Security status\n• Walk you through the Help Centre (you are here)\n• Accept and submit support requests to the site administrator\n\nNEXUS AI does not have live web access and cannot retrieve real-time data. It also cannot access your account or personal information.",
       suggestions: ["What is cybersecurity?", "Explain the OSI model", "Security Help", "Website Help"],
     };
   }
@@ -1227,6 +1259,10 @@ function getReply(raw: string, page: Page, lastTopicKey: string | null): Reply {
     return { text: "Outside of school, Revon enjoys gaming, watching TV shows and anime, reading comics and books, building computers, and learning about different subjects." };
   }
 
+  // Wider knowledge: computer science, networking, security concepts, hardware, cloud, IT operations, everyday safety
+  const kn = knowledgeReply(raw);
+  if (kn) return { text: kn.text, topicKey: kn.key, suggestions: kn.next ?? ["Go deeper", "Explain simply", "Give me an example"] };
+
   // Topic knowledge base
   for (const topic of TOPICS) {
     if (topic.kw.some(k =>
@@ -1253,11 +1289,11 @@ function getReply(raw: string, page: Page, lastTopicKey: string | null): Reply {
   const words = q.split(" ").filter(w => w.length > 3);
   const near = TOPICS.filter(t => words.some(w => t.kw.some(k => k.includes(w) || (k.length > 3 && w.includes(k))))).slice(0, 3);
   if (near.length) {
-    return { text: "I am not sure I caught that exactly. Did you mean one of these?", suggestions: near.map(t => "What is " + t.key.replace(/[-_]/g, " ") + "?") };
+    return { text: "I am not sure I caught that exactly. Did you mean one of these?", suggestions: near.map(t => t.chip ?? "What is " + t.key.replace(/[-_]/g, " ") + "?") };
   }
   return {
     text: "I am not sure about that one. I am strongest on IT, networking, cybersecurity, cloud, databases, hardware and this website. Try rephrasing, or pick one below.",
-    suggestions: ["What can you do?", "What is cybersecurity?", "Explain the OSI model", "Explore the website"],
+    suggestions: ["Where should I start?", "What can you do?", "What is cybersecurity?", "Explore the website"],
   };
 }
 
@@ -1330,12 +1366,6 @@ const THEME_LABELS: Record<string, string> = {
   inferno: "INFERNO", neon: "NEON", crimson: "CRIMSON", cosmic: "COSMIC",
   neoncity: "NEON CITY", wing: "WING SQUAD", galactic: "GALACTIC", arrakis: "ARRAKIS", grimdark: "GRIMDARK", armor: "ARMORED", gotham: "DARK KNIGHT",
 };
-
-const QUICK_ACTIONS = [
-  "Explore Website", "About Revon", "Technology Interests",
-  "Live Console", "Network Monitor",
-  "Quiz me", "Test my connection", "Subnet 192.168.1.0/24", "Help",
-];
 
 type SupportStep = null | "category" | "subject" | "description";
 
@@ -1452,9 +1482,9 @@ export default function NexusAI({ page, setPage, onThemeChange }: NexusAIProps) 
       const welcome: ChatMsg = {
         id: uid(),
         role: "ai",
-        text: "Welcome. I'm NEXUS AI, the virtual assistant for this website. I can help you explore the site, run network tools like a subnet calculator and a live connection test, quiz you, and answer questions about IT, networking, cybersecurity, cloud computing, and more. What would you like to know?",
+        text: "Welcome. I'm NEXUS AI, the virtual assistant for this website. I can show you around, run network tools like a subnet calculator and a live connection test, quiz you, and answer questions about IT, networking, cybersecurity, cloud computing, and more.\n\nTo point you in the right direction: what brings you here today?",
         time: ts(),
-        suggestions: QUICK_ACTIONS,
+        suggestions: WELCOME_CHIPS,
       };
       FRESH.add(welcome.id);
       setMessages(prev => [...prev, welcome]);
@@ -1583,6 +1613,13 @@ export default function NexusAI({ page, setPage, onThemeChange }: NexusAIProps) 
       return;
     }
 
+    // Safety screen first, so a request to attack the site or reveal how it is protected never reaches a page action
+    const blocked = screenQuestion(trimmed);
+    if (blocked) {
+      setTimeout(() => { setTyping(false); addMsg({ id: uid(), role: "ai", text: blocked.text, time: ts(), suggestions: blocked.suggestions }); }, delay);
+      return;
+    }
+
     // 1) Website-control commands (typed or spoken) 2) built-in security notes 3) optional AI service
     const ctl = parseSiteCommands(trimmed);
     const done = ctl.actions.map(x => { sendSiteAction(x); return describeAction(x); });
@@ -1597,7 +1634,7 @@ export default function NexusAI({ page, setPage, onThemeChange }: NexusAIProps) 
     const graded = quizGrade(restQ);
     if (graded) { setTimeout(() => say(graded.text, { suggestions: graded.suggestions }), 350); return; }
     const proceed = () => {
-    const cmp = compareReply(restQ, TOPICS);
+    const cmp = knowledgeReply(restQ) ? null : compareReply(restQ, TOPICS);
     if (cmp) { if (cmp.topicKey) lastTopicKeyRef.current = cmp.topicKey; setTimeout(() => say(cmp.text, { suggestions: cmp.suggestions }), delay); return; }
     const reply = getReply(restQ, page, lastTopicKeyRef.current);
     if (!isFallbackReply(reply)) {
