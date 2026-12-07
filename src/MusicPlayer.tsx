@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { parseSiteCommands } from "./siteCommands";
 import "./music.css";
 
 /* Floating music player. Search by artist, band or song (the server asks YouTube), or paste a YouTube link.
@@ -48,6 +49,9 @@ export default function MusicPlayer() {
   const [nonce, setNonce] = useState(0);
   const frameRef = useRef<HTMLIFrameElement | null>(null);
   const searchSeq = useRef(0);
+  const [listening, setListening] = useState(false);
+  const recRef = useRef<any>(null);
+  const canListen = typeof window !== "undefined" && ("SpeechRecognition" in window || "webkitSpeechRecognition" in window);
 
   // Remember the last search for this browser session (never auto-plays)
   useEffect(() => {
@@ -143,6 +147,34 @@ export default function MusicPlayer() {
   };
   const close = () => { setOpen(false); setStarted(false); setPlaying(false); };
 
+  // Voice: say an artist, a song or a kind of music ("jazz", "songs by Queen"), or "pause", "next", "previous"
+  const handleSpoken = (said: string) => {
+    const t = said.toLowerCase().trim().replace(/[.,!?]/g, "");
+    if (/^(pause|stop|stop music|pause music|be quiet)$/.test(t)) { if (started) { send("pauseVideo"); setPlaying(false); } return; }
+    if (/^(resume|continue|keep playing|play|unpause)$/.test(t)) { if (started) { send("playVideo"); setPlaying(true); } return; }
+    if (/^(next|next song|skip|skip this|next track)$/.test(t)) { step(1); return; }
+    if (/^(previous|previous song|go back|last song|back)$/.test(t)) { step(-1); return; }
+    const act = parseSiteCommands(said).actions.find((a) => a.type === "music-search") as { query: string } | undefined;
+    const q = cleanQuery(act ? act.query : t.replace(/^(please\s+)?(play|find|search for|put on|i want to hear|listen to)\s+/, "").replace(/^(some|any)\s+/, ""));
+    if (q.length < 2) { setMsg({ text: "I did not catch that. Try saying an artist, a song, or a kind of music." }); return; }
+    setQuery(q); setCompact(false); void runSearch(q, true);
+  };
+  const listen = () => {
+    if (listening) { try { recRef.current?.stop(); } catch { /* ignore */ } return; }
+    const SR = (("SpeechRecognition" in window ? (window as any).SpeechRecognition : (window as any).webkitSpeechRecognition)) as (new () => any) | undefined;
+    if (!SR) { setMsg({ text: "Voice input is not supported in this browser. Chrome and Edge support it." }); return; }
+    try {
+      const r = new SR(); recRef.current = r;
+      r.lang = "en-US"; r.interimResults = false; r.maxAlternatives = 1; r.continuous = false;
+      r.onstart = () => { setListening(true); setMsg({ text: "Listening... say an artist, a song or a kind of music.", ok: true }); };
+      r.onresult = (e: any) => { const said = String(e.results?.[0]?.[0]?.transcript ?? "").trim(); if (said) { setMsg({ text: `Heard: "${said.slice(0, 80)}"`, ok: true }); handleSpoken(said); } };
+      r.onerror = (e: any) => setMsg({ text: e?.error === "not-allowed" || e?.error === "service-not-allowed" ? "The microphone is blocked. Allow it for this site in your browser, then try again." : e?.error === "no-speech" ? "I did not hear anything. Try again." : "Voice input hit a problem. You can type instead." });
+      r.onend = () => setListening(false);
+      r.start();
+    } catch { setListening(false); setMsg({ text: "Could not start the microphone. You can type instead." }); }
+  };
+  useEffect(() => () => { try { recRef.current?.abort(); } catch { /* ignore */ } }, []);
+
   const cur = queue[idx];
   const src = (() => {
     if (!started) return "";
@@ -188,6 +220,7 @@ export default function MusicPlayer() {
               <>
                 <form className="nx-music-form" onSubmit={submit}>
                   <input value={query} onChange={(e) => setQuery(e.target.value.slice(0, 200))} placeholder="Artist, band, song, or a YouTube link" aria-label="Search for music or paste a YouTube link" maxLength={200} autoComplete="off" />
+                  {canListen && <button type="button" className={`nx-music-mic${listening ? " live" : ""}`} onClick={listen} aria-label={listening ? "Stop listening" : "Speak to search for music"} aria-pressed={listening} title="Speak">{listening ? "●" : "🎤"}</button>}
                   <button type="submit" disabled={busy}>{busy ? "..." : "Search"}</button>
                 </form>
                 {msg && <p className={`nx-music-msg${msg.ok ? " ok" : ""}`} role="status">{msg.text}</p>}

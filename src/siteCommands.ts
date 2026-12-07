@@ -90,7 +90,7 @@ const MUSIC_NOT = /\b(video|film|movie|game|games|demo|attack|defend|console|mon
 function parseMusicSearch(c: string): string | null {
   const yt = /\b(youtube|you tube)\b/.test(c);
   if (MUSIC_NOT.test(c) && !yt) return null;
-  const tidy = (s: string) => s.replace(/\b(please|now|for me|on youtube|from youtube|in youtube|on you tube)\b/g, " ").replace(/\s+/g, " ").trim();
+  const tidy = (s: string) => s.replace(/^(some|any|a|the|more)\b\s*/, "").replace(/\b(please|now|for me|on youtube|from youtube|in youtube|on you tube)\b/g, " ").replace(/\s+/g, " ").trim();
   let m = c.match(/\b(?:play|put on|find|search(?: for)?|look up|listen to|queue|i want to hear|i wanna hear|let me hear)\s+(?:me\s+)?(?:some\s+|any\s+|a\s+|the\s+)?(?:songs?|music|tracks?|tunes?|albums?|playlist|hits|something|anything)?\s*(?:by|from|of)\s+(.{2,60})$/);
   if (m) { const q = tidy(m[1]); return q.length >= 2 ? q : null; }
   m = c.match(/\b(?:search|find|look up)\s+(?:youtube|you tube)\s+(?:for\s+)?(.{2,60})$/) || c.match(/^(?:youtube|you tube)\s+(.{2,60})$/);
