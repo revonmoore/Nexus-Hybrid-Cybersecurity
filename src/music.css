@@ -59,3 +59,7 @@
 .nx-music-own-list button.cur{background:rgba(46,230,166,.12);border-color:rgba(46,230,166,.45)}
 .nx-music-own-list b{font-size:14.5px;font-weight:600}
 .nx-music-own-list small{font-size:13px;color:#9db6d8}
+.nx-music-list button.bad{opacity:.55}
+.nx-music-list button.bad small{color:#ffd58a}
+.nx-music-auto{display:flex;gap:8px;align-items:center;font-size:14px;color:#cfe3ff;cursor:pointer}
+.nx-music-auto input{width:18px;height:18px;accent-color:#2ee6a6}

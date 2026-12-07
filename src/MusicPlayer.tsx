@@ -52,11 +52,14 @@ export default function MusicPlayer() {
   const searchSeq = useRef(0);
   const [listening, setListening] = useState(false);
   // Nexus Soundtrack (original instrumental pieces composed in code)
+  const [blocked, setBlocked] = useState<string[]>([]);           // songs YouTube refused to play here; marked in the list, never skipped for you
+  const [autoNext, setAutoNext] = useState(false);                // off by default: the person chooses the next song
+  const queueRef = useRef<Track[]>([]); const idxRef = useRef(0); const autoNextRef = useRef(false); const stepRef = useRef<(d: 1 | -1) => void>(() => {});
   const [ownKey, setOwnKey] = useState<string | null>(null);
   const [ownPlaying, setOwnPlaying] = useState(false);
   const ownRef = useRef<Player | null>(null);
   const ownKeyRef = useRef<string | null>(null);
-  ownKeyRef.current = ownKey;
+  ownKeyRef.current = ownKey; queueRef.current = queue; idxRef.current = idx; autoNextRef.current = autoNext;
   const recRef = useRef<any>(null);
   const wantRef = useRef(false);
   const restartsRef = useRef<number[]>([]);
@@ -118,7 +121,7 @@ export default function MusicPlayer() {
       const results: Track[] = (Array.isArray(d.results) ? d.results : []).filter((t: Track) => t && /^[\w-]{11}$/.test(t.id)).slice(0, 12);
       if (!results.length) { setMsg({ text: `Nothing playable found for "${q}". Try another spelling or a song title.` }); return; }
       setQueue(results);
-      setMsg({ text: `${results.length} results for "${q}".`, ok: true });
+      setMsg({ text: `${results.length} results for "${q}". Pick one to play.`, ok: true });
       if (autoplay) play(results, 0);
     } catch {
       if (seq === searchSeq.current) setMsg({ text: "Could not reach the search service. You can search on YouTube and paste a link.", href: "https://www.youtube.com/results?search_query=" + encodeURIComponent(q), hrefText: `Search "${q}" on YouTube` });
@@ -144,7 +147,7 @@ export default function MusicPlayer() {
       setOpen(true); setCompact(false); setQuery(cleanQuery(q));
       const link = parseYouTube(q);
       if (link?.video) play([{ id: link.video, title: "YouTube video", channel: "From a link you pasted" }], 0);
-      else void runSearch(q, true);
+      else void runSearch(q, false);          // show the results and let the person choose
     };
     window.addEventListener("nexus-music-search", onSearch);
     return () => window.removeEventListener("nexus-music-search", onSearch);
@@ -164,20 +167,25 @@ export default function MusicPlayer() {
       if (e.origin !== EMBED || e.source !== frameRef.current?.contentWindow || typeof e.data !== "string") return;
       let d: any; try { d = JSON.parse(e.data); } catch { return; }
       if (d?.event === "onError") {
-        // YouTube refused this video here (removed, private, or the owner blocked embedding): say so and move on
+        // YouTube refused this song here (removed, private, or the owner blocked playback on other sites). Mark it and let the person pick another.
+        const id = queueRef.current[idxRef.current]?.id;
+        if (id) setBlocked((b) => (b.includes(id) ? b : [...b, id]));
         setPlaying(false);
-        setMsg({ text: "YouTube will not play that one on other websites (removed, private, or embedding is turned off by its owner)." + (queue.length > 1 ? " Skipping to the next song." : " Try another song.") });
-        if (queue.length > 1) setTimeout(() => step(1), 900);
+        setMsg({ text: "YouTube will not play that song on other websites (its owner has blocked it). It is marked in the list. Pick another one." });
         return;
       }
       const info = d?.info; if (!info) return;
-      if (typeof info.playerState === "number") setPlaying(info.playerState === 1 || info.playerState === 3);
-      const vid = info.videoData?.video_id;
-      if (typeof vid === "string") setIdx((cur) => { const at = queue.findIndex((t) => t.id === vid); return at >= 0 && at !== cur ? at : cur; });
+      if (typeof info.playerState === "number") {
+        setPlaying(info.playerState === 1 || info.playerState === 3);
+        if (info.playerState === 0) {
+          if (autoNextRef.current) stepRef.current(1);
+          else setMsg({ text: "The song finished. Pick the next one from the list.", ok: true });
+        }
+      }
     };
     window.addEventListener("message", onMsg);
     return () => window.removeEventListener("message", onMsg);
-  }, [queue]);
+  }, []);
 
   const send = (func: string, args: unknown[] = []) => {
     try { frameRef.current?.contentWindow?.postMessage(JSON.stringify({ event: "command", func, args }), EMBED); } catch { /* ignore */ }
@@ -192,9 +200,11 @@ export default function MusicPlayer() {
   const step = (dir: 1 | -1) => {
     if (ownKey) { const at = TRACKS.findIndex((t) => t.key === ownKey); playOwn(TRACKS[(at + dir + TRACKS.length) % TRACKS.length]!.key); return; }
     if (source.kind === "playlist") { send(dir === 1 ? "nextVideo" : "previousVideo"); return; }
-    const to = idx + dir; if (to < 0 || to >= queue.length) return;
-    setIdx(to); setPlaying(true); setNonce((n) => n + 1);
+    let to = idx + dir; while (to >= 0 && to < queue.length && blocked.includes(queue[to]!.id)) to += dir;   // blocked songs are passed over when you press next/previous
+    if (to < 0 || to >= queue.length) { setMsg({ text: dir === 1 ? "That was the last playable song in the list. Pick another from the list, or search again." : "That is the first song in the list.", ok: true }); return; }
+    setIdx(to); setStarted(true); setPlaying(true); setNonce((n) => n + 1);
   };
+  stepRef.current = step;
   const close = () => { stopOwn(); wantRef.current = false; try { recRef.current?.abort(); } catch { /* ignore */ } setListening(false); setOpen(false); setStarted(false); setPlaying(false); };
 
   // Voice: say an artist, a song or a kind of music ("jazz", "songs by Queen"), or "pause", "next", "previous"
@@ -207,7 +217,7 @@ export default function MusicPlayer() {
     const act = parseSiteCommands(said).actions.find((a) => a.type === "music-search") as { query: string } | undefined;
     const q = cleanQuery(act ? act.query : t.replace(/^(please\s+)?(play|find|search for|put on|i want to hear|listen to)\s+/, "").replace(/^(some|any)\s+/, ""));
     if (q.length < 2) { setMsg({ text: "I did not catch that. Try saying an artist, a song, or a kind of music." }); return; }
-    setQuery(q); setCompact(false); void runSearch(q, true);
+    setQuery(q); setCompact(false); void runSearch(q, false);
   };
   const listen = () => {
     if (listening) { wantRef.current = false; setListening(false); try { recRef.current?.stop(); } catch { /* ignore */ } setMsg({ text: "Microphone off.", ok: true }); return; }
@@ -263,8 +273,7 @@ export default function MusicPlayer() {
     const base = "autoplay=1&rel=0&modestbranding=1&playsinline=1&enablejsapi=1&origin=" + encodeURIComponent(window.location.origin);
     if (source.kind === "playlist") return `${EMBED}/embed/videoseries?list=${encodeURIComponent(source.list)}&${base}`;
     if (!cur) return "";
-    const rest = queue.slice(idx + 1, idx + 12).map((t) => t.id).join(",");
-    return `${EMBED}/embed/${cur.id}?${rest ? "playlist=" + rest + "&" : ""}${base}`;
+    return `${EMBED}/embed/${cur.id}?${base}`;          // one song at a time: the next song is always your choice
   })();
 
   return (
@@ -324,13 +333,16 @@ export default function MusicPlayer() {
                   <ul className="nx-music-list">
                     {queue.map((t, i) => (
                       <li key={t.id + i}>
-                        <button className={started && source.kind === "queue" && i === idx ? "cur" : ""} onClick={() => play(queue, i)} aria-label={`Play ${t.title} by ${t.channel}`}>
+                        <button className={(started && source.kind === "queue" && i === idx ? "cur" : "") + (blocked.includes(t.id) ? " bad" : "")} onClick={() => play(queue, i)} aria-label={`Play ${t.title} by ${t.channel}${blocked.includes(t.id) ? " (blocked by its owner)" : ""}`}>
                           {t.thumb && <img src={t.thumb} alt="" loading="lazy" referrerPolicy="no-referrer" />}
-                          <div><b>{t.title}</b><small>{t.channel}</small></div>
+                          <div><b>{t.title}</b><small>{blocked.includes(t.id) ? "Blocked by its owner - cannot play here" : t.channel}</small></div>
                         </button>
                       </li>
                     ))}
                   </ul>
+                )}
+                {queue.length > 1 && (
+                  <label className="nx-music-auto"><input type="checkbox" checked={autoNext} onChange={(e) => setAutoNext(e.target.checked)} /> Play the next song automatically</label>
                 )}
                 <p className="nx-music-note">Plays through YouTube's privacy-enhanced player. Results are songs YouTube allows to be embedded.</p>
               </>

@@ -5,6 +5,7 @@
 const express = require('express');
 
 const API = 'https://www.googleapis.com/youtube/v3/search';
+const VIDEOS_API = 'https://www.googleapis.com/youtube/v3/videos';   // used to check each result can really be played inside another website (costs 1 unit)
 const TTL_MS = 15 * 60 * 1000;
 const MAX_CACHE = 200;
 
@@ -24,6 +25,7 @@ module.exports = function musicRoutes({ rateLimit }) {
   const cache = new Map();
   let day = new Date().toISOString().slice(0, 10);
   let used = 0;
+  const REGION = String(process.env.MUSIC_REGION || 'US').toUpperCase().slice(0, 2);   // songs blocked in this country are hidden
   const DAILY = Math.max(1, Number(process.env.MUSIC_DAILY_LIMIT || 90));   // each search costs 100 of YouTube's 10,000 free daily units
 
   router.get('/search',
@@ -45,7 +47,7 @@ module.exports = function musicRoutes({ rateLimit }) {
       try {
         const params = new URLSearchParams({
           part: 'snippet', type: 'video', videoEmbeddable: 'true', videoSyndicated: 'true', videoCategoryId: '10',
-          maxResults: '12', safeSearch: 'moderate', q, key,
+          maxResults: '25', safeSearch: 'moderate', q, key,
         });
         const r = await fetch(`${API}?${params}`, { signal: AbortSignal.timeout(7000) });
         if (!r.ok) {
@@ -54,10 +56,32 @@ module.exports = function musicRoutes({ rateLimit }) {
           return res.status(quota ? 429 : 502).json({ code: quota ? 'limit' : 'upstream', error: quota ? "YouTube's search limit has been reached for today. You can still paste a link." : 'YouTube search is unavailable right now.' });
         }
         const data = await r.json();
-        const results = (Array.isArray(data.items) ? data.items : [])
+        let results = (Array.isArray(data.items) ? data.items : [])
           .map((it) => ({ id: it?.id?.videoId, title: decode(it?.snippet?.title).slice(0, 120), channel: decode(it?.snippet?.channelTitle).slice(0, 80) }))
           .filter((x) => typeof x.id === 'string' && /^[\w-]{11}$/.test(x.id))
           .map((x) => ({ ...x, thumb: `https://i.ytimg.com/vi/${x.id}/mqdefault.jpg` }));
+        // Keep only songs YouTube will actually play inside another website: embedding allowed, public, not age-restricted, not blocked here.
+        // If this check cannot run, the unfiltered list is used (the player still handles a blocked song gracefully).
+        try {
+          if (results.length) {
+            const vp = new URLSearchParams({ part: 'status,contentDetails', id: results.map((x) => x.id).join(','), maxResults: '50', key });
+            const vr = await fetch(`${VIDEOS_API}?${vp}`, { signal: AbortSignal.timeout(7000) });
+            if (vr.ok) {
+              const vd = await vr.json();
+              const ok = new Set();
+              for (const v of Array.isArray(vd.items) ? vd.items : []) {
+                const st = v.status || {}, cd = v.contentDetails || {}, rr = cd.regionRestriction || {};
+                if (st.embeddable !== true || st.privacyStatus !== 'public') continue;
+                if (cd.contentRating && cd.contentRating.ytRating === 'ytAgeRestricted') continue;
+                if (Array.isArray(rr.blocked) && rr.blocked.includes(REGION)) continue;
+                if (Array.isArray(rr.allowed) && !rr.allowed.includes(REGION)) continue;
+                ok.add(v.id);
+              }
+              results = results.filter((x) => ok.has(x.id));
+            }
+          }
+        } catch { /* keep the unfiltered list */ }
+        results = results.slice(0, 15);
         if (cache.size >= MAX_CACHE) cache.delete(cache.keys().next().value);
         cache.set(q.toLowerCase(), { t: Date.now(), results });
         res.set('Cache-Control', 'private, max-age=300');
