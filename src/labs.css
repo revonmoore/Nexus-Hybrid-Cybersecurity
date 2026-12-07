@@ -167,9 +167,9 @@
 @media(max-width:700px){.ts-ctl{grid-template-columns:repeat(3,1fr)}}
 
 /* Bit Fighter */
-.bf-stage{width:min(100%,540px);margin-inline:auto}
+.bf-stage{width:min(100%,1060px);margin-inline:auto}
 .bb:has(.bf-stage){display:block;width:100%}
-.bf-stage canvas{width:100%;height:auto;aspect-ratio:640/800;display:block;touch-action:none}
+.bf-stage canvas{width:100%;height:auto;aspect-ratio:960/720;display:block;touch-action:none}
 .bf-diff{display:flex;gap:8px;justify-content:center;margin:6px 0}
 .bf-diff .bb-mini{text-transform:capitalize}
 .bf-diff .bb-mini.on{background:rgba(56,232,208,.22);border-color:#38e8d0}
