@@ -214,6 +214,66 @@ function menuReply(q: string): GuideOut | null {
   return null;
 }
 
+// ---------- a short line for every page, and the founder ----------
+
+const BLURB: Record<string, string> = {
+  home: "what Nexus does, a live attack playground, how an incident is handled, and who built the site",
+  platform: "a simulated live traffic feed with a globe, charts, a packet stream and a threat queue you can act on",
+  monitor: "real latency, jitter and packet-loss measurements from your own browser, plus machine-learning threat detection",
+  database: "the administrator command center with a blocklist, tickets and an event queue (administrators only)",
+  about: "Revon's story, hands-on IT experience and interests outside school",
+  tech: "the areas of IT Revon enjoys most and where he wants his career to go",
+  cyber: "a plain-English look at what cybersecurity means and what Revon is learning next",
+  threat: "a STRIDE threat model of this website, with each threat matched to a control in the code",
+  architecture: "the layers of the site (browser, hosting, API, database) and the security control at each one",
+  botnet: "research on 176,038 real network flows: models trained on normal traffic and tested on botnet traffic, plus an infection demo",
+  ddos: "how denial-of-service traffic differs from normal traffic, with an Attack lab and a Defend the server game",
+  models: "the same models on the same data, with sortable tables and ROC and precision-recall curves",
+  xss: "a safe demo of cross-site scripting and the layers that stop it",
+  avatar: "a digital assistant: upload a photo, create a digital person, then talk to it or give it commands",
+  paper: "links to the written research report",
+  film: "The Last Lantern, a short animated film made with AI",
+};
+
+function tourReply(q: string): GuideOut | null {
+  const verb = /\b(describe|explain|tell me|tell us|what|walk me through|give me|list|summari[sz]e|talk about|overview|go through|go over|show me)\b/.test(q);
+  const all = /\btour\b/.test(q) || /\b(every|each|all|all of the|all the)\b.{0,14}\b(page|pages|section|sections|tab|tabs|menu items)\b/.test(q)
+    || has(q, "give me a tour", "tour of the website", "tour of the site", "tour of this website", "tour of nexus", "walk me through the site", "walk me through the website", "walk me through this site", "walk me through this website", "explain the website", "explain the site", "explain this website", "explain this site", "describe the website", "describe the site", "describe this website", "describe this site", "what is this website about", "what is this site about", "what is the website about", "what is the site about", "what does this website do", "what does this site do", "what is nexus about", "what is nexus hybrid", "what is nexus hybrid about", "overview of the website", "overview of the site", "overview of this website");
+  if (!(verb && all)) return null;
+  const line = (id: Page) => { const s = sec(id)!; return `• ${s.label}: ${BLURB[id] ?? s.headline}`; };
+  const grp = (g: Group) => SECTIONS.filter((x) => x.group === g).map((x) => line(x.id));
+  return {
+    text:
+      "NEXUS is a network security and monitoring website built by Revon Moore. Here is what each page is about.\n\n" +
+      "Top bar\n" + grp("Top bar").join("\n") + "\n\n" +
+      "Profile menu\n" + grp("Profile").join("\n") + "\n\n" +
+      "Security Operations menu\n" + grp("Security Operations").join("\n") + "\n\n" +
+      "Say or type a page name, like \"tell me about Botnet Detection\", to hear more, or \"take me to\" a page to open it. You can also ask who built the site.",
+    suggestions: ["Who is the founder?", "Where should I start?", "Profile menu", "Security Operations menu"],
+  };
+}
+
+const NAME_RE = /\b(re ?von|ray ?von|ra ?von|revan|revin|reevon|ray von)( moore| more)?\b/;
+function founderReply(q: string): GuideOut | null {
+  const who = /\b(who|tell me|about|describe|introduce|meet|learn about|information on|info on)\b/.test(q);
+  const role = /\b(founder|creator|owner|author|developer|builder|designer|maker)\b/.test(q);
+  const ask = (who && role)
+    || /\bwho (is|are|was)\b.{0,14}\b(behind|the student|the person)\b/.test(q)
+    || /\bwho (built|made|created|designed|developed|wrote|runs|owns|founded|started|programmed|coded)\b.{0,20}\b(this|nexus|(the )?(site|website|platform|project))\b/.test(q)
+    || (NAME_RE.test(q) && who)
+    || q === "revon moore" || q === "rayvon moore" || q === "founder" || q === "the founder";
+  if (!ask) return null;
+  return {
+    text:
+      "NEXUS was built by its founder, Revon Moore. The home page says \"Built by Revon Moore.\"\n\n" +
+      "Revon is a senior at Kean University, majoring in Information Technology with a minor in Cybersecurity (class of December 2026), with four years of hands-on IT experience: technical support, computer setup, system configuration, and working across hardware and software.\n\n" +
+      "Revon describes NEXUS as the network he wanted to be able to see: real traffic, honest results, and a clear path from an alert to a fix. His motto is \"A more secure tomorrow starts with a more informed today.\"\n\n" +
+      "Would you like to read more about him, or see the technology he is interested in?",
+    navButton: { label: "OPEN ABOUT ME", page: "about" },
+    suggestions: ["Take me to About Me", "Technology Interests", "Where should I start?"],
+  };
+}
+
 // ---------- one page ----------
 
 function sectionAnswer(s: Sec): GuideOut {
@@ -236,11 +296,13 @@ function matchSection(q: string): Sec | null {
   // "what is on / tell me about / describe / what can I do on <page>"
   const intent = /\b(what s on|what is on|whats on|what can i do|what do i do|what happens on|tell me about the|describe the|walk me through|show me what)\b/.test(q);
   const pageWord = /\b(page|section|module|tab)\b/.test(q);
-  if (!intent && !pageWord) return null;
+  // "what is the Live Console", "what does the Network Monitor do", "explain the XSS lab": a named page, asked about with "the"
+  const broad = /\b(what is|what s|whats|what does|how does|explain|describe|tell me about|talk about|what do you do on)\b/.test(q) && /\bthe\b/.test(q);
+  if (!intent && !pageWord && !broad) return null;
   let best: { s: Sec; len: number } | null = null;
   for (const s of SECTIONS) {
     for (const w of [norm(s.label), ...s.keys.map(norm)]) {
-      if (w.length > 3 && new RegExp(`\\b${w}\\b`).test(q) && (pageWord || w === norm(s.label)) && (!best || w.length > best.len)) best = { s, len: w.length };
+      if (w.length > 3 && new RegExp(`\\b${w}\\b`).test(q) && (pageWord || w === norm(s.label) || (broad && w.includes(" "))) && (!best || w.length > best.len)) best = { s, len: w.length };
     }
   }
   return best ? best.s : null;
@@ -384,6 +446,8 @@ export function guideReply(raw: string, page: Page): GuideOut | null {
   }
 
   return (
+    founderReply(q) ||
+    tourReply(q) ||
     personaReply(q) ||
     accessReply(q) ||
     menuReply(q) ||
