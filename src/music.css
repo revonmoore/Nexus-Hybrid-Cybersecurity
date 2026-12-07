@@ -42,3 +42,20 @@
 .nx-music-form .nx-music-mic{width:40px;padding:0;background:rgba(20,60,120,.45);border:1px solid rgba(80,160,255,.4);font-size:16px}
 .nx-music-form .nx-music-mic.live{background:#c63b3b;border-color:#ff8a8a;animation:nxMusicPulse 1.4s ease-in-out infinite}
 .nx-music-link{color:#6cc4ff;text-decoration:underline;font-weight:600}
+.nx-music-own{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;padding:14px;text-align:center;background:radial-gradient(circle at 50% 30%,rgba(40,110,200,.35),rgba(2,5,13,.95) 70%)}
+.nx-music-own strong{font-size:19px;line-height:1.25}
+.nx-music-own span{font-size:14px;color:#9db6d8}
+.nx-eq{display:flex;gap:5px;align-items:flex-end;height:44px;margin-bottom:6px}
+.nx-eq i{display:block;width:7px;height:10px;border-radius:3px;background:#2ee6a6}
+.nx-eq.on i{animation:nxEq 1s ease-in-out infinite}
+.nx-eq.on i:nth-child(2){animation-delay:.15s}.nx-eq.on i:nth-child(3){animation-delay:.3s}.nx-eq.on i:nth-child(4){animation-delay:.45s}.nx-eq.on i:nth-child(5){animation-delay:.6s}
+@keyframes nxEq{0%,100%{height:10px}50%{height:42px}}
+@media(prefers-reduced-motion:reduce){.nx-eq.on i{animation:none;height:26px}}
+.nx-music-own-list{display:flex;flex-direction:column;gap:6px}
+.nx-music-h{margin:0;font-size:14px;font-weight:700;color:#cfe3ff}
+.nx-music-h small{font-weight:400;color:#7f97ba;margin-left:6px}
+.nx-music-own-list button{display:flex;flex-direction:column;align-items:flex-start;gap:1px;text-align:left;background:transparent;border:1px solid rgba(80,160,255,.22);border-radius:10px;padding:7px 10px;color:inherit;cursor:pointer}
+.nx-music-own-list button:hover{background:rgba(80,160,255,.12)}
+.nx-music-own-list button.cur{background:rgba(46,230,166,.12);border-color:rgba(46,230,166,.45)}
+.nx-music-own-list b{font-size:14.5px;font-weight:600}
+.nx-music-own-list small{font-size:13px;color:#9db6d8}

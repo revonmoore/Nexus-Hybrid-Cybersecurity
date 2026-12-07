@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { parseSiteCommands } from "./siteCommands";
+import { TRACKS, createPlayer, type Player } from "./Soundtrack";
 import "./music.css";
 
 /* Floating music player. Search by artist, band or song (the server asks YouTube), or paste a YouTube link.
@@ -50,6 +51,12 @@ export default function MusicPlayer() {
   const frameRef = useRef<HTMLIFrameElement | null>(null);
   const searchSeq = useRef(0);
   const [listening, setListening] = useState(false);
+  // Nexus Soundtrack (original instrumental pieces composed in code)
+  const [ownKey, setOwnKey] = useState<string | null>(null);
+  const [ownPlaying, setOwnPlaying] = useState(false);
+  const ownRef = useRef<Player | null>(null);
+  const ownKeyRef = useRef<string | null>(null);
+  ownKeyRef.current = ownKey;
   const recRef = useRef<any>(null);
   const wantRef = useRef(false);
   const restartsRef = useRef<number[]>([]);
@@ -68,9 +75,24 @@ export default function MusicPlayer() {
   }, []);
   useEffect(() => { try { sessionStorage.setItem(STORE, JSON.stringify({ queue, query })); } catch { /* ignore */ } }, [queue, query]);
 
-  const play = useCallback((list: Track[], at: number) => {
-    setQueue(list); setIdx(at); setSource({ kind: "queue" }); setStarted(true); setPlaying(true); setNonce((n) => n + 1);
+  const stopOwn = useCallback(() => { ownRef.current?.stop(); setOwnKey(null); setOwnPlaying(false); }, []);
+  const playOwn = useCallback((key?: string) => {
+    const track = TRACKS.find((t) => t.key === key) ?? TRACKS[0]!;
+    if (!ownRef.current) ownRef.current = createPlayer(() => {
+      // next piece when one finishes
+      const at = TRACKS.findIndex((t) => t.key === ownKeyRef.current);
+      const nx = TRACKS[(at + 1) % TRACKS.length]!;
+      ownRef.current?.play(nx.key); setOwnKey(nx.key); setOwnPlaying(true);
+    });
+    setStarted(false); setPlaying(false);          // the YouTube player and the soundtrack never play together
+    ownRef.current.play(track.key); setOwnKey(track.key); setOwnPlaying(true);
+    setMsg(null);
   }, []);
+
+  const play = useCallback((list: Track[], at: number) => {
+    stopOwn();
+    setQueue(list); setIdx(at); setSource({ kind: "queue" }); setStarted(true); setPlaying(true); setNonce((n) => n + 1);
+  }, [stopOwn]);
 
   const runSearch = useCallback(async (raw: string, autoplay: boolean) => {
     const q = cleanQuery(raw);
@@ -108,7 +130,7 @@ export default function MusicPlayer() {
     const link = parseYouTube(query);
     if (link) {
       setMsg(null);
-      if (link.list && !link.video) { setQueue([]); setSource({ kind: "playlist", list: link.list }); setStarted(true); setPlaying(true); setNonce((n) => n + 1); return; }
+      if (link.list && !link.video) { stopOwn(); setQueue([]); setSource({ kind: "playlist", list: link.list }); setStarted(true); setPlaying(true); setNonce((n) => n + 1); return; }
       if (link.video) { play([{ id: link.video, title: "YouTube video", channel: "From a link you pasted" }], 0); return; }
     }
     void runSearch(query, false);
@@ -164,13 +186,16 @@ export default function MusicPlayer() {
     try { frameRef.current?.contentWindow?.postMessage(JSON.stringify({ event: "listening", id: 1, channel: "widget" }), EMBED); } catch { /* ignore */ }
   };
 
-  const toggle = () => { if (!started) return; if (playing) { send("pauseVideo"); setPlaying(false); } else { send("playVideo"); setPlaying(true); } };
+  const toggle = () => {
+    if (ownKey) { if (ownPlaying) { ownRef.current?.pause(); setOwnPlaying(false); } else { ownRef.current?.resume(); setOwnPlaying(true); } return; }
+    if (!started) return; if (playing) { send("pauseVideo"); setPlaying(false); } else { send("playVideo"); setPlaying(true); } };
   const step = (dir: 1 | -1) => {
+    if (ownKey) { const at = TRACKS.findIndex((t) => t.key === ownKey); playOwn(TRACKS[(at + dir + TRACKS.length) % TRACKS.length]!.key); return; }
     if (source.kind === "playlist") { send(dir === 1 ? "nextVideo" : "previousVideo"); return; }
     const to = idx + dir; if (to < 0 || to >= queue.length) return;
     setIdx(to); setPlaying(true); setNonce((n) => n + 1);
   };
-  const close = () => { wantRef.current = false; try { recRef.current?.abort(); } catch { /* ignore */ } setListening(false); setOpen(false); setStarted(false); setPlaying(false); };
+  const close = () => { stopOwn(); wantRef.current = false; try { recRef.current?.abort(); } catch { /* ignore */ } setListening(false); setOpen(false); setStarted(false); setPlaying(false); };
 
   // Voice: say an artist, a song or a kind of music ("jazz", "songs by Queen"), or "pause", "next", "previous"
   const handleSpoken = (said: string) => {
@@ -222,8 +247,14 @@ export default function MusicPlayer() {
     } catch { wantRef.current = false; setListening(false); setMsg({ text: "Could not start the microphone. You can type instead." }); }
   };
   const handleSpokenRef = useRef(handleSpoken); handleSpokenRef.current = handleSpoken;
-  useEffect(() => { playingRef.current = started && playing; (window as any).__nexusMusicPlaying = started && playing; }, [started, playing]);
-  useEffect(() => () => { wantRef.current = false; (window as any).__nexusMusicPlaying = false; }, []);
+  useEffect(() => { playingRef.current = (started && playing) || ownPlaying; (window as any).__nexusMusicPlaying = (started && playing) || ownPlaying; }, [started, playing, ownPlaying]);
+  useEffect(() => () => { wantRef.current = false; (window as any).__nexusMusicPlaying = false; ownRef.current?.stop(); }, []);
+  // "play the Nexus soundtrack" / "play Night Watch" from the chat or a voice command
+  useEffect(() => {
+    const onOwn = (e: Event) => { const key = (e as CustomEvent).detail?.key; setOpen(true); setCompact(false); playOwn(typeof key === "string" ? key : undefined); };
+    window.addEventListener("nexus-music-own", onOwn);
+    return () => window.removeEventListener("nexus-music-own", onOwn);
+  }, [playOwn]);
   useEffect(() => () => { try { recRef.current?.abort(); } catch { /* ignore */ } }, []);
 
   const cur = queue[idx];
@@ -248,7 +279,13 @@ export default function MusicPlayer() {
           </div>
           <div className="nx-music-body">
             <div className="nx-music-video">
-              {src ? (
+              {ownKey ? (
+                <div className="nx-music-own" aria-live="polite">
+                  <div className={`nx-eq${ownPlaying ? " on" : ""}`} aria-hidden="true"><i /><i /><i /><i /><i /></div>
+                  <strong>{TRACKS.find((t) => t.key === ownKey)?.title}</strong>
+                  <span>{TRACKS.find((t) => t.key === ownKey)?.mood}</span>
+                </div>
+              ) : src ? (
                 <iframe key={nonce} ref={frameRef} src={src} onLoad={onFrameLoad} title="YouTube music player"
                   allow="autoplay; encrypted-media; picture-in-picture" referrerPolicy="strict-origin-when-cross-origin"
                   sandbox="allow-scripts allow-same-origin allow-presentation allow-popups allow-popups-to-escape-sandbox" />
@@ -256,19 +293,27 @@ export default function MusicPlayer() {
                 <div className="nx-music-empty">Search for an artist, band or song, or paste a YouTube link, then pick a result to play.</div>
               )}
             </div>
-            {started && (
+            {started && !ownKey && (
               <div className="nx-music-now">
                 <strong>{source.kind === "playlist" ? "YouTube playlist" : cur?.title ?? "Playing"}</strong>
                 <span>{source.kind === "playlist" ? "From the link you pasted" : cur?.channel}</span>
               </div>
             )}
             <div className="nx-music-ctl">
-              <button onClick={() => step(-1)} disabled={!started || (source.kind === "queue" && idx <= 0)} aria-label="Previous song">⏮</button>
-              <button onClick={toggle} disabled={!started} aria-label={playing ? "Pause" : "Play"}>{playing ? "⏸" : "▶"}</button>
-              <button onClick={() => step(1)} disabled={!started || (source.kind === "queue" && idx >= queue.length - 1)} aria-label="Next song">⏭</button>
+              <button onClick={() => step(-1)} disabled={!ownKey && (!started || (source.kind === "queue" && idx <= 0))} aria-label="Previous">⏮</button>
+              <button onClick={toggle} disabled={!ownKey && !started} aria-label={(ownKey ? ownPlaying : playing) ? "Pause" : "Play"}>{(ownKey ? ownPlaying : playing) ? "⏸" : "▶"}</button>
+              <button onClick={() => step(1)} disabled={!ownKey && (!started || (source.kind === "queue" && idx >= queue.length - 1))} aria-label="Next song">⏭</button>
             </div>
             {!compact && (
               <>
+                <div className="nx-music-own-list" role="group" aria-label="Nexus Soundtrack">
+                  <p className="nx-music-h">Nexus Soundtrack <small>original, no lyrics</small></p>
+                  {TRACKS.map((t) => (
+                    <button key={t.key} className={ownKey === t.key ? "cur" : ""} onClick={() => playOwn(t.key)} aria-label={`Play ${t.title}`}>
+                      <b>{t.title}</b><small>{t.mood}</small>
+                    </button>
+                  ))}
+                </div>
                 <form className="nx-music-form" onSubmit={submit}>
                   <input value={query} onChange={(e) => setQuery(e.target.value.slice(0, 200))} placeholder="Artist, band, song, or a YouTube link" aria-label="Search for music or paste a YouTube link" maxLength={200} autoComplete="off" />
                   {canListen && <button type="button" className={`nx-music-mic${listening ? " live" : ""}`} onClick={listen} aria-label={listening ? "Stop listening" : "Speak to search for music"} aria-pressed={listening} title="Speak">{listening ? "●" : "🎤"}</button>}

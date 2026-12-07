@@ -165,6 +165,10 @@ export default function SiteControlHost({ setPage, onThemeChange }: {
           else m.start(m.styleIdx);
           break;
         }
+        case "music-own":
+          musicRef.current.stop();
+          window.dispatchEvent(new CustomEvent("nexus-music-own", { detail: { key: a.key } }));
+          break;
         case "music-player":
           window.dispatchEvent(new CustomEvent("nexus-music-open", { detail: { op: a.op } }));
           break;
