@@ -1,0 +1,214 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+import "./music.css";
+
+/* Floating music player. Search by artist, band or song (the server asks YouTube), or paste a YouTube link.
+   Playback uses YouTube's privacy-enhanced embedded player (youtube-nocookie.com) inside a sandboxed frame.
+   No YouTube script is loaded into this page; the player is steered with postMessage. */
+
+type Track = { id: string; title: string; channel: string; thumb?: string };
+type Source = { kind: "queue" } | { kind: "playlist"; list: string };
+
+const EMBED = "https://www.youtube-nocookie.com";
+const STORE = "nexus-music-v1";
+
+/** Letters, numbers and a few punctuation marks used in names; mirrors the server's cleaning. */
+const cleanQuery = (s: string) => s.normalize("NFKC").replace(/[^\p{L}\p{N} .,'!&+:\-]/gu, " ").replace(/\s+/g, " ").trim().slice(0, 80);
+
+/** Understands the usual YouTube link shapes. Returns null for anything else. */
+export function parseYouTube(input: string): { video?: string; list?: string } | null {
+  const t = input.trim();
+  if (!/^(https?:\/\/)?([\w-]+\.)?(youtube\.com|youtu\.be|youtube-nocookie\.com)\//i.test(t)) return null;
+  let u: URL;
+  try { u = new URL(/^https?:/i.test(t) ? t : "https://" + t); } catch { return null; }
+  const host = u.hostname.replace(/^www\./, "");
+  const idOk = (s: string | null | undefined) => (s && /^[\w-]{11}$/.test(s) ? s : undefined);
+  const listOk = (s: string | null | undefined) => (s && /^[\w-]{10,64}$/.test(s) ? s : undefined);
+  let video: string | undefined;
+  if (host === "youtu.be") video = idOk(u.pathname.slice(1).split("/")[0]);
+  else {
+    video = idOk(u.searchParams.get("v"));
+    const m = /^\/(shorts|embed|live)\/([\w-]{11})/.exec(u.pathname);
+    if (!video && m) video = m[2];
+  }
+  const list = listOk(u.searchParams.get("list"));
+  return video || list ? { video, list } : null;
+}
+
+export default function MusicPlayer() {
+  const [open, setOpen] = useState(false);
+  const [compact, setCompact] = useState(false);
+  const [query, setQuery] = useState("");
+  const [queue, setQueue] = useState<Track[]>([]);
+  const [idx, setIdx] = useState(0);
+  const [source, setSource] = useState<Source>({ kind: "queue" });
+  const [started, setStarted] = useState(false);
+  const [playing, setPlaying] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<{ text: string; ok?: boolean } | null>(null);
+  const [nonce, setNonce] = useState(0);
+  const frameRef = useRef<HTMLIFrameElement | null>(null);
+  const searchSeq = useRef(0);
+
+  // Remember the last search for this browser session (never auto-plays)
+  useEffect(() => {
+    try {
+      const raw = sessionStorage.getItem(STORE); if (!raw) return;
+      const s = JSON.parse(raw);
+      if (Array.isArray(s.queue)) setQueue(s.queue.filter((t: Track) => t && /^[\w-]{11}$/.test(t.id)).slice(0, 12));
+      if (typeof s.query === "string") setQuery(s.query.slice(0, 80));
+    } catch { /* ignore */ }
+  }, []);
+  useEffect(() => { try { sessionStorage.setItem(STORE, JSON.stringify({ queue, query })); } catch { /* ignore */ } }, [queue, query]);
+
+  const play = useCallback((list: Track[], at: number) => {
+    setQueue(list); setIdx(at); setSource({ kind: "queue" }); setStarted(true); setPlaying(true); setNonce((n) => n + 1);
+  }, []);
+
+  const runSearch = useCallback(async (raw: string, autoplay: boolean) => {
+    const q = cleanQuery(raw);
+    if (q.length < 2) { setMsg({ text: "Type an artist, band or song name (at least two letters)." }); return; }
+    const seq = ++searchSeq.current;
+    setBusy(true); setMsg({ text: `Searching YouTube for "${q}"...`, ok: true });
+    try {
+      const r = await fetch("/api/music/search?q=" + encodeURIComponent(q), { credentials: "include" });
+      const d = await r.json().catch(() => ({}));
+      if (seq !== searchSeq.current) return;
+      if (!r.ok) {
+        setMsg({ text: d.code === "not-configured"
+          ? "Search is not set up on this server yet (it needs a YouTube API key). You can still paste a YouTube link above."
+          : (d.error || "Search is unavailable right now. You can still paste a YouTube link.") });
+        return;
+      }
+      const results: Track[] = (Array.isArray(d.results) ? d.results : []).filter((t: Track) => t && /^[\w-]{11}$/.test(t.id)).slice(0, 12);
+      if (!results.length) { setMsg({ text: `Nothing playable found for "${q}". Try another spelling or a song title.` }); return; }
+      setQueue(results);
+      setMsg({ text: `${results.length} results for "${q}".`, ok: true });
+      if (autoplay) play(results, 0);
+    } catch {
+      if (seq === searchSeq.current) setMsg({ text: "Could not reach the search service. You can still paste a YouTube link." });
+    } finally { if (seq === searchSeq.current) setBusy(false); }
+  }, [play]);
+
+  const submit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const link = parseYouTube(query);
+    if (link) {
+      setMsg(null);
+      if (link.list && !link.video) { setQueue([]); setSource({ kind: "playlist", list: link.list }); setStarted(true); setPlaying(true); setNonce((n) => n + 1); return; }
+      if (link.video) { play([{ id: link.video, title: "YouTube video", channel: "From a link you pasted" }], 0); return; }
+    }
+    void runSearch(query, false);
+  };
+
+  // The chat and voice commands ("play songs by ...") open the player and search for you
+  useEffect(() => {
+    const onSearch = (e: Event) => {
+      const q = String((e as CustomEvent).detail?.q ?? "").slice(0, 120);
+      if (!q) return;
+      setOpen(true); setCompact(false); setQuery(cleanQuery(q));
+      const link = parseYouTube(q);
+      if (link?.video) play([{ id: link.video, title: "YouTube video", channel: "From a link you pasted" }], 0);
+      else void runSearch(q, true);
+    };
+    window.addEventListener("nexus-music-search", onSearch);
+    return () => window.removeEventListener("nexus-music-search", onSearch);
+  }, [play, runSearch]);
+
+  // Hear what the embedded player reports (which video, playing or paused) so the buttons and title stay in step
+  useEffect(() => {
+    const onMsg = (e: MessageEvent) => {
+      if (e.origin !== EMBED || e.source !== frameRef.current?.contentWindow || typeof e.data !== "string") return;
+      let d: any; try { d = JSON.parse(e.data); } catch { return; }
+      const info = d?.info; if (!info) return;
+      if (typeof info.playerState === "number") setPlaying(info.playerState === 1 || info.playerState === 3);
+      const vid = info.videoData?.video_id;
+      if (typeof vid === "string") setIdx((cur) => { const at = queue.findIndex((t) => t.id === vid); return at >= 0 && at !== cur ? at : cur; });
+    };
+    window.addEventListener("message", onMsg);
+    return () => window.removeEventListener("message", onMsg);
+  }, [queue]);
+
+  const send = (func: string, args: unknown[] = []) => {
+    try { frameRef.current?.contentWindow?.postMessage(JSON.stringify({ event: "command", func, args }), EMBED); } catch { /* ignore */ }
+  };
+  const onFrameLoad = () => {
+    try { frameRef.current?.contentWindow?.postMessage(JSON.stringify({ event: "listening", id: 1, channel: "widget" }), EMBED); } catch { /* ignore */ }
+  };
+
+  const toggle = () => { if (!started) return; if (playing) { send("pauseVideo"); setPlaying(false); } else { send("playVideo"); setPlaying(true); } };
+  const step = (dir: 1 | -1) => {
+    if (source.kind === "playlist") { send(dir === 1 ? "nextVideo" : "previousVideo"); return; }
+    const to = idx + dir; if (to < 0 || to >= queue.length) return;
+    setIdx(to); setPlaying(true); setNonce((n) => n + 1);
+  };
+  const close = () => { setOpen(false); setStarted(false); setPlaying(false); };
+
+  const cur = queue[idx];
+  const src = (() => {
+    if (!started) return "";
+    const base = "autoplay=1&rel=0&modestbranding=1&playsinline=1&enablejsapi=1&origin=" + encodeURIComponent(window.location.origin);
+    if (source.kind === "playlist") return `${EMBED}/embed/videoseries?list=${encodeURIComponent(source.list)}&${base}`;
+    if (!cur) return "";
+    const rest = queue.slice(idx + 1, idx + 12).map((t) => t.id).join(",");
+    return `${EMBED}/embed/${cur.id}?${rest ? "playlist=" + rest + "&" : ""}${base}`;
+  })();
+
+  return (
+    <>
+      <button className={`nx-music-fab${started && playing ? " on" : ""}`} onClick={() => setOpen((o) => !o)} aria-label={open ? "Hide music player" : "Open music player"} aria-expanded={open}>♪</button>
+      {open && (
+        <section className="nx-music" role="region" aria-label="Music player">
+          <div className="nx-music-head">
+            <b>♪ Music</b>
+            <button onClick={() => setCompact((c) => !c)} aria-label={compact ? "Show search and results" : "Hide search and results"} title={compact ? "Show search" : "Hide search"}>{compact ? "▴" : "▾"}</button>
+            <button onClick={close} aria-label="Close player and stop music" title="Close and stop">✕</button>
+          </div>
+          <div className="nx-music-body">
+            <div className="nx-music-video">
+              {src ? (
+                <iframe key={nonce} ref={frameRef} src={src} onLoad={onFrameLoad} title="YouTube music player"
+                  allow="autoplay; encrypted-media; picture-in-picture" referrerPolicy="strict-origin-when-cross-origin"
+                  sandbox="allow-scripts allow-same-origin allow-presentation allow-popups allow-popups-to-escape-sandbox" />
+              ) : (
+                <div className="nx-music-empty">Search for an artist, band or song, or paste a YouTube link, then pick a result to play.</div>
+              )}
+            </div>
+            {started && (
+              <div className="nx-music-now">
+                <strong>{source.kind === "playlist" ? "YouTube playlist" : cur?.title ?? "Playing"}</strong>
+                <span>{source.kind === "playlist" ? "From the link you pasted" : cur?.channel}</span>
+              </div>
+            )}
+            <div className="nx-music-ctl">
+              <button onClick={() => step(-1)} disabled={!started || (source.kind === "queue" && idx <= 0)} aria-label="Previous song">⏮</button>
+              <button onClick={toggle} disabled={!started} aria-label={playing ? "Pause" : "Play"}>{playing ? "⏸" : "▶"}</button>
+              <button onClick={() => step(1)} disabled={!started || (source.kind === "queue" && idx >= queue.length - 1)} aria-label="Next song">⏭</button>
+            </div>
+            {!compact && (
+              <>
+                <form className="nx-music-form" onSubmit={submit}>
+                  <input value={query} onChange={(e) => setQuery(e.target.value.slice(0, 200))} placeholder="Artist, band, song, or a YouTube link" aria-label="Search for music or paste a YouTube link" maxLength={200} autoComplete="off" />
+                  <button type="submit" disabled={busy}>{busy ? "..." : "Search"}</button>
+                </form>
+                {msg && <p className={`nx-music-msg${msg.ok ? " ok" : ""}`} role="status">{msg.text}</p>}
+                {queue.length > 0 && (
+                  <ul className="nx-music-list">
+                    {queue.map((t, i) => (
+                      <li key={t.id + i}>
+                        <button className={started && source.kind === "queue" && i === idx ? "cur" : ""} onClick={() => play(queue, i)} aria-label={`Play ${t.title} by ${t.channel}`}>
+                          {t.thumb && <img src={t.thumb} alt="" loading="lazy" referrerPolicy="no-referrer" />}
+                          <div><b>{t.title}</b><small>{t.channel}</small></div>
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                <p className="nx-music-note">Plays through YouTube's privacy-enhanced player. Results are songs YouTube allows to be embedded.</p>
+              </>
+            )}
+          </div>
+        </section>
+      )}
+    </>
+  );
+}

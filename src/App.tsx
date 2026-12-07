@@ -14,6 +14,7 @@ import PageLab from "./PageLabs";
 import NocCenter from "./Noc";
 import { PACK_THEMES, PACK_IDS } from "./themePacks";
 import NexusAI from "./NexusAI";
+import MusicPlayer from "./MusicPlayer";
 import { askAssistant } from "./NexusAI";
 import SiteControlHost from "./SiteControlHost";
 import DigitalPersonPage from "./DigitalPerson";
@@ -3392,6 +3393,7 @@ export default function App() {
       <PageLab page={page === "database" ? "" : page} />
       <Footer go={go} ops={authProfile?.role === "admin"} />
       <NexusAI page={page} setPage={setPage} activeTheme={siteTheme} onThemeChange={handleThemeChange} />
+      <MusicPlayer />
       <NexusSecurity activeTheme={siteTheme} />
       <SiteControlHost setPage={setPage} onThemeChange={handleThemeChange} />
       {adminOpen && authProfile?.role === "admin" && (

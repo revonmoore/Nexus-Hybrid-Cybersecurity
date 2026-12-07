@@ -13,6 +13,7 @@ export type SiteAction =
   | { type: "text-size"; direction: "up" | "down" }
   | { type: "theme"; id: string; label: string }
   | { type: "music"; op: "play" | "pause" | "change" }
+  | { type: "music-search"; query: string }
   | { type: "video"; op: "play" | "stop" }
   | { type: "products"; query: string; maxPrice: number | null }
   | { type: "navigate"; page: PageId; label: string }
@@ -84,6 +85,21 @@ function pageFrom(clause: string): { id: PageId; label: string } | null {
   return best;
 }
 
+const MUSIC_GENERIC = /^(some |any |a |the |my |more )?(music|songs?|tracks?|tunes?|audio|sound|sounds|something|anything|it|that|this|again|next|previous|background music|relaxing music|chill music|something relaxing)$/;
+const MUSIC_NOT = /\b(video|film|movie|game|games|demo|attack|defend|console|monitor|lab|page|theme|background|tone|ambient|synth|generator|dashboard|lantern)\b/;
+function parseMusicSearch(c: string): string | null {
+  const yt = /\b(youtube|you tube)\b/.test(c);
+  if (MUSIC_NOT.test(c) && !yt) return null;
+  const tidy = (s: string) => s.replace(/\b(please|now|for me|on youtube|from youtube|in youtube|on you tube)\b/g, " ").replace(/\s+/g, " ").trim();
+  let m = c.match(/\b(?:play|put on|find|search(?: for)?|look up|listen to|queue|i want to hear|i wanna hear|let me hear)\s+(?:me\s+)?(?:some\s+|any\s+|a\s+|the\s+)?(?:songs?|music|tracks?|tunes?|albums?|playlist|hits|something|anything)?\s*(?:by|from|of)\s+(.{2,60})$/);
+  if (m) { const q = tidy(m[1]); return q.length >= 2 ? q : null; }
+  m = c.match(/\b(?:search|find|look up)\s+(?:youtube|you tube)\s+(?:for\s+)?(.{2,60})$/) || c.match(/^(?:youtube|you tube)\s+(.{2,60})$/);
+  if (m) { const q = tidy(m[1]); return q.length >= 2 ? q : null; }
+  m = c.match(/^(?:please\s+)?(?:play|put on|listen to)\s+(.{2,60})$/);
+  if (m) { const q = tidy(m[1]); if (q.length >= 2 && !MUSIC_GENERIC.test(q)) return q; }
+  return null;
+}
+
 function parseClause(c: string): SiteAction | null {
   // reset
   if (/\b(restore|reset|revert|undo)\b.*\b(appearance|original|default|website|site|look|everything|settings)\b/.test(c) || /\bback to (normal|default|original)\b/.test(c)) return { type: "reset" };
@@ -107,6 +123,10 @@ function parseClause(c: string): SiteAction | null {
   if (/\bdark mode\b/.test(c)) return { type: "theme", id: "void", label: "dark mode" };
   const t = c.match(/\b(?:switch|change|set|use|apply)\b.*\b(aurora|cyber|void|inferno|neon|crimson|cosmic|neon city|neoncity|cyberpunk|wing|star ?fox|galactic|star wars|arrakis|dune|grimdark|warhammer|armored|iron man|gotham|batman|dark knight)\b.*\btheme\b|\b(aurora|cyber|void|inferno|neon|crimson|cosmic|neon city|neoncity|cyberpunk|wing|star ?fox|galactic|star wars|arrakis|dune|grimdark|warhammer|armored|iron man|gotham|batman|dark knight) theme\b/);
   if (t) { const id = THEMES[(t[1] || t[2]).replace("starfox","star fox")]; return { type: "theme", id, label: id + " theme" }; }
+
+  // play an artist, band or song from YouTube in the music player
+  const ms = parseMusicSearch(c);
+  if (ms) return { type: "music-search", query: ms };
 
   // music
   if (/\b(music|song|soundtrack|audio)\b/.test(c)) {
@@ -162,6 +182,7 @@ export function describeAction(a: SiteAction): string {
     case "background-image": return `background set to a ${a.label}`;
     case "text-size": return a.direction === "up" ? "text made larger" : "text made smaller";
     case "theme": return `switched to ${a.label}`;
+    case "music-search": return `searching YouTube for "${a.query}"`;
     case "music": return a.op === "play" ? "music started" : a.op === "pause" ? "music paused" : "music changed";
     case "video": return a.op === "play" ? "video opened" : "video closed";
     case "products": {
