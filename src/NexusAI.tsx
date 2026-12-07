@@ -6,7 +6,7 @@ import { parseSiteCommands, describeAction } from "./siteCommands";
 import { sendSiteAction } from "./SiteControlHost";
 import { toolReply, closestReply, compareReply, quizGrade } from "./AiBrain";
 import { Streamed, FRESH } from "./AiRich";
-import { voiceIntent, voiceIntentBest, learnPhrase, pageByLabel, looksLikeGoTo, MAIN_CHOICES } from "./AiVoice";
+import { voiceControl, voiceIntent, voiceIntentBest, learnPhrase, pageByLabel, looksLikeGoTo, MAIN_CHOICES } from "./AiVoice";
 import { guideReply, pageTips, WELCOME_CHIPS } from "./AiGuide";
 import { screenQuestion, inScope, offTopicReply, normalizeQuery, buildVocab, norm as normQ } from "./AiGuard";
 import { ALL_KNOW, knowledgeReply, KNOW_WORDS } from "./AiKnowledge2";
@@ -1795,7 +1795,7 @@ export default function NexusAI({ page, setPage, onThemeChange }: NexusAIProps) 
   const handleVoice = (said: string, alts: string[] = []) => {
     const lt = said.toLowerCase().replace(/[.,!?]/g, "").trim();
     // "stop listening" / "turn off the mic": switch the microphone off (it cannot be switched on by voice, because it is not listening then)
-    if (/^(stop listening|mic off|microphone off|turn off (the )?(mic|microphone)|stop (the )?mic|stop (the )?microphone)$/.test(lt)) {
+    if (voiceControl(lt) === "mic-off") {
       addMsg({ id: uid(), role: "user", text: said, time: ts() });
       stopListening();
       addMsg({ id: uid(), role: "ai", text: "Microphone off. Tap the mic button to turn it back on.", time: ts() });
@@ -1847,10 +1847,11 @@ export default function NexusAI({ page, setPage, onThemeChange }: NexusAIProps) 
   // Interrupting my spoken reply: "stop", "pause", "resume", "turn off the mic"
   const bargeIn = (t: string): boolean => {
     const syn = window.speechSynthesis; if (!syn) return false;
-    if (/^(stop|stop it|stop talking|stop speaking|be quiet|quiet|shut up|enough|that is enough|thats enough|cancel)$/.test(t)) { syn.cancel(); setSpeaking(false); voiceTurnRef.current = false; return true; }
-    if (/^(pause|pause it|pause speaking|hold on|wait)$/.test(t)) { syn.pause(); return true; }
-    if (syn.paused && /^(resume|continue|go on|keep going|unpause|keep talking)$/.test(t)) { syn.resume(); return true; }
-    if (/^(stop listening|mic off|microphone off|turn off (the )?(mic|microphone)|stop (the )?mic|stop (the )?microphone)$/.test(t)) {
+    const vc = voiceControl(t);
+    if (vc === "stop-speech" || t === "cancel") { syn.cancel(); setSpeaking(false); voiceTurnRef.current = false; return true; }
+    if (vc === "pause-speech") { syn.pause(); return true; }
+    if (vc === "resume-speech" && syn.paused) { syn.resume(); return true; }
+    if (vc === "mic-off") {
       syn.cancel(); setSpeaking(false); voiceTurnRef.current = false; stopListening();
       addMsg({ id: uid(), role: "ai", text: "Microphone off. Tap the mic button to turn it back on.", time: ts() });
       return true;
@@ -1905,7 +1906,7 @@ export default function NexusAI({ page, setPage, onThemeChange }: NexusAIProps) 
         skipCount = e.results.length;
         const last = e.results[e.results.length - 1];
         const t = String(last?.[0]?.transcript ?? "").toLowerCase().replace(/[.,!?']/g, "").replace(/\s+/g, " ").trim();
-        if (t && t.split(" ").length <= 5) bargeInRef.current(t);
+        if (t && t.split(" ").length <= 8) bargeInRef.current(t);
         return;
       }
       finals = []; interim = "";

@@ -206,3 +206,20 @@ export function looksLikeGoTo(raw: string): boolean {
   const tt = speechFix(raw);
   return /^(take me to|go to|open|show me|bring me to|bring up|navigate to|pull up|send me to|head to|i want to go to|i wanna go to|let me see|let's go to|lets go to|switch to|i want to see|i want to watch|watch)\b/.test(tt) && tt.split(" ").length <= 8 && !/\b(what|how|why|explain|difference|mean|means)\b/.test(tt);
 }
+
+/** Spoken controls for the assistant's own voice and microphone. Tolerant of polite filler ("please", "hey nexus", "can you ...").
+ *  Returns what the person wants, or null when the sentence is something else (an ordinary question or command). */
+export type VoiceControl = "mic-off" | "stop-speech" | "pause-speech" | "resume-speech";
+export function voiceControl(raw: string): VoiceControl | null {
+  let t = raw.toLowerCase().replace(/[.,!?'"]/g, " ").replace(/\s+/g, " ").trim();
+  t = t.replace(/^((hey|ok|okay|hi|yo) )?(nexus|nexus ai)? ?/, "")
+    .replace(/^(please |can you |could you |would you |will you |i want you to |i need you to |go ahead and |just )+/, "")
+    .replace(/( please| now| right now| for me| thanks| thank you| nexus| ok| okay)+$/g, "").trim();
+  if (!t || t.split(" ").length > 6) return null;
+  const MIC = "(?:the |my |this |your )?(?:mic|mike|microphone|listening|voice input|voice recognition|speech recognition)";
+  if (new RegExp(`^(?:stop|turn off|switch off|shut off|shut down|disable|kill|end|cut|close|mute|deactivate)(?: ${MIC.slice(0)})$`).test(t) || new RegExp(`^(?:${MIC}) (?:off|stop)$`).test(t) || /^(stop listening( to me)?|no more listening|dont listen|do not listen|mic off|microphone off)$/.test(t)) return "mic-off";
+  if (/^(stop|quit|cease|end|cut off|cut|shut up|be quiet|quiet|silence|enough|hush|that is enough|thats enough|stop it|stop that|stop speaking|stop talking|stop reading|stop reading it|stop the voice|stop the speech|stop the audio|stop the reply|stop the response|stop the answer|stop talking to me|stop speaking to me|mute yourself|be silent|stop reading aloud|stop reading out loud)$/.test(t)) return "stop-speech";
+  if (/^(pause|pause it|pause that|pause speaking|pause talking|pause reading|pause the voice|pause the speech|hold on|hold up|wait|wait a second|wait a moment|one moment|just a moment)$/.test(t)) return "pause-speech";
+  if (/^(resume|continue|go on|keep going|unpause|keep talking|keep reading|carry on|continue speaking|continue talking|resume speaking|resume talking|resume reading)$/.test(t)) return "resume-speech";
+  return null;
+}
