@@ -47,7 +47,7 @@ module.exports = function musicRoutes({ rateLimit }) {
       try {
         const params = new URLSearchParams({
           part: 'snippet', type: 'video', videoEmbeddable: 'true', videoSyndicated: 'true', videoCategoryId: '10',
-          maxResults: '25', safeSearch: 'moderate', q, key,
+          maxResults: '50', safeSearch: 'moderate', q, key,
         });
         const r = await fetch(`${API}?${params}`, { signal: AbortSignal.timeout(7000) });
         if (!r.ok) {
@@ -81,7 +81,7 @@ module.exports = function musicRoutes({ rateLimit }) {
             }
           }
         } catch { /* keep the unfiltered list */ }
-        results = results.slice(0, 15);
+        results = results.slice(0, 30);
         if (cache.size >= MAX_CACHE) cache.delete(cache.keys().next().value);
         cache.set(q.toLowerCase(), { t: Date.now(), results });
         res.set('Cache-Control', 'private, max-age=300');

@@ -67,7 +67,7 @@ export default function MusicPlayer() {
     try {
       const raw = sessionStorage.getItem(STORE); if (!raw) return;
       const s = JSON.parse(raw);
-      if (Array.isArray(s.queue)) setQueue(s.queue.filter((t: Track) => t && /^[\w-]{11}$/.test(t.id)).slice(0, 12));
+      if (Array.isArray(s.queue)) setQueue(s.queue.filter((t: Track) => t && /^[\w-]{11}$/.test(t.id)).slice(0, 30));
       if (typeof s.query === "string") setQuery(s.query.slice(0, 80));
     } catch { /* ignore */ }
   }, []);
@@ -98,7 +98,7 @@ export default function MusicPlayer() {
         setMsg({ text, href, hrefText: `Search "${q}" on YouTube` });
         return;
       }
-      const results: Track[] = (Array.isArray(d.results) ? d.results : []).filter((t: Track) => t && /^[\w-]{11}$/.test(t.id)).slice(0, 12);
+      const results: Track[] = (Array.isArray(d.results) ? d.results : []).filter((t: Track) => t && /^[\w-]{11}$/.test(t.id)).slice(0, 30);
       if (!results.length) { setMsg({ text: `Nothing playable found for "${q}". Try another spelling or a song title.` }); return; }
       setQueue(results);
       setTimeout(() => listRef.current?.scrollIntoView({ block: "nearest", behavior: "smooth" }), 80);
