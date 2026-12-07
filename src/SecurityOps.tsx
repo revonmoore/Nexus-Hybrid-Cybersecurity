@@ -127,7 +127,7 @@ function CheckTable({ checks, ids }: { checks: Check[]; ids: string[] }) {
   return (
     <table><thead><tr><th>Control</th><th>Result</th><th>Evidence</th></tr></thead><tbody>
       {ids.filter((id) => byId(checks, id).status !== "na").map((id) => { const c = byId(checks, id); return (
-        <tr key={id}><td>{c.label}</td><td><StatusPill s={c.status} /></td><td style={{ color: "var(--mut)", fontSize: 12 }}>{c.detail}</td></tr>
+        <tr key={id}><td>{c.label}</td><td><StatusPill s={c.status} /></td><td style={{ color: "var(--mut)", fontSize: 16 }}>{c.detail}</td></tr>
       ); })}
     </tbody></table>
   );
@@ -173,7 +173,7 @@ export function XssPage({ go }: { go?: (id: string) => void }) {
           <div className="nm-row" style={{ marginTop: 10 }}><button className="nm-btn" onClick={analyze}>Analyze</button></div>
           {res && (
             <table style={{ marginTop: 12 }}><tbody>
-              <tr><td>Validator verdict</td><td><span className={`pill ${res.safe ? "ok" : "bad"}`}>{res.safe ? "ALLOWED" : "BLOCKED"}</span> {!res.safe && <span style={{ color: "var(--mut)", fontSize: 12 }}>logged to Security Status Center</span>}</td></tr>
+              <tr><td>Validator verdict</td><td><span className={`pill ${res.safe ? "ok" : "bad"}`}>{res.safe ? "ALLOWED" : "BLOCKED"}</span> {!res.safe && <span style={{ color: "var(--mut)", fontSize: 16 }}>logged to Security Status Center</span>}</td></tr>
               <tr><td>Patterns matched</td><td>{res.rules.length ? res.rules.join(", ") : "none"}</td></tr>
               <tr><td>Escaped output (what is stored/rendered)</td><td className="nm-mono">{res.enc}</td></tr>
               <tr><td>Displayed on the page as plain text</td><td className="nm-mono">{res.raw}</td></tr>
@@ -283,7 +283,7 @@ export function DdosPage({ go }: { go?: (id: string) => void }) {
             <select className="nm-sel" aria-label="Request rate" value={rate} onChange={(e) => setRate(Number(e.target.value))} disabled={running}>
               <option value={5}>Normal browsing (about 5 per second)</option><option value={25}>Heavy burst (about 25 per second)</option><option value={100}>Flood (about 100 per second)</option>
             </select>
-            <label style={{ fontSize: 13 }}><input type="checkbox" checked={mitigate} onChange={(e) => setMitigate(e.target.checked)} /> Throttle (20 requests per second)</label>
+            <label style={{ fontSize: 17.1 }}><input type="checkbox" checked={mitigate} onChange={(e) => setMitigate(e.target.checked)} /> Throttle (20 requests per second)</label>
             <button className="nm-btn" disabled={running} onClick={start}>{running ? "Running…" : "Start"}</button>
           </div>
           <div style={{ marginTop: 12 }}><Spark data={series} color="#ffb020" unit="req/s" max={30} /></div>
@@ -300,7 +300,7 @@ export function DdosPage({ go }: { go?: (id: string) => void }) {
           <div className="sub">CICIDS2017 flows. Detectors were trained only on normal (Monday) traffic.</div>
           {research ? research.map((d) => (
             <div key={d.title} style={{ marginBottom: 14 }}>
-              <b style={{ fontSize: 13 }}>{d.title}</b>
+              <b style={{ fontSize: 17.1 }}>{d.title}</b>
               <table><thead><tr><th>Detector</th><th>Precision</th><th>Recall</th><th>F1</th><th>False alarms</th></tr></thead><tbody>
                 {d.dets.map((x) => <tr key={x.model}><td>{x.model}</td><td>{x.p.toFixed(3)}</td><td>{x.r.toFixed(3)}</td><td>{x.f1.toFixed(3)}</td><td>{(x.fpr * 100).toFixed(1)}%</td></tr>)}
               </tbody></table>
@@ -359,8 +359,8 @@ export function ThreatModelPage({ go }: { go?: (id: string) => void }) {
         <table><thead><tr><th>Threat</th><th>Asset</th><th>Control in the code</th><th>Likelihood</th><th>Impact</th><th>Risk</th><th>Live test</th></tr></thead><tbody>
           {rows.map((r) => (
             <tr key={r.cat}>
-              <td><b>{r.cat}</b><div style={{ fontSize: 12, color: "var(--mut)" }}>{r.threat}</div></td>
-              <td>{r.asset}</td><td style={{ fontSize: 12 }}>{r.control}</td>
+              <td><b>{r.cat}</b><div style={{ fontSize: 16, color: "var(--mut)" }}>{r.threat}</div></td>
+              <td>{r.asset}</td><td style={{ fontSize: 16 }}>{r.control}</td>
               <td><select className="nm-sel" aria-label={`Likelihood for ${r.cat}`} value={r.likelihood} onChange={(e) => setSev({ ...sev, [r.cat]: Number(e.target.value) })}>{[1, 2, 3, 4, 5].map((n) => <option key={n}>{n}</option>)}</select></td>
               <td>{r.I}</td>
               <td><span className={`pill ${r.score >= 16 ? "bad" : r.score >= 9 ? "warn" : "ok"}`}>{r.score}</span></td>
@@ -396,7 +396,7 @@ export function ArchitecturePage({ go }: { go?: (id: string) => void }) {
           {layers.map((l, i) => (
             <div key={l.name}>
               <h3>{i + 1}. {l.name} <StatusPill s={lvl(l.ids)} /></h3>
-              <div style={{ fontSize: 12, color: "var(--mut)" }}>{l.role}</div>
+              <div style={{ fontSize: 16, color: "var(--mut)" }}>{l.role}</div>
               <ul>{l.items.map((x) => <li key={x}>{x}</li>)}</ul>
             </div>
           ))}

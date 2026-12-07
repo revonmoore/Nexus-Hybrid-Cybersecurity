@@ -12,7 +12,7 @@ function inline(s: string, k: string): ReactNode[] {
     const t = m[0];
     out.push(t.startsWith("**")
       ? <strong key={k + i++} style={{ color: "#fff", fontWeight: 700 }}>{t.slice(2, -2)}</strong>
-      : <code key={k + i++} style={{ background: "rgba(0,210,200,.12)", color: "#7ff3ea", padding: "0 4px", borderRadius: 3, fontFamily: "var(--font-mono,'Courier New',monospace)", fontSize: 12 }}>{t.slice(1, -1)}</code>);
+      : <code key={k + i++} style={{ background: "rgba(0,210,200,.12)", color: "#7ff3ea", padding: "0 4px", borderRadius: 3, fontFamily: "var(--font-mono,'Courier New',monospace)", fontSize: 16 }}>{t.slice(1, -1)}</code>);
     last = m.index + t.length;
   }
   if (last < s.length) out.push(s.slice(last));
@@ -27,7 +27,7 @@ export function Rich({ text }: { text: string }) {
       {parts.map((p, pi) => {
         if (pi % 2 === 1) {
           return (
-            <pre key={pi} style={{ margin: "6px 0", padding: "8px 10px", background: "rgba(0,0,0,.45)", border: "1px solid rgba(0,210,200,.22)", borderRadius: 4, fontFamily: "var(--font-mono,'Courier New',monospace)", fontSize: 11.5, lineHeight: 1.55, color: "#9ff7ef", overflowX: "auto", whiteSpace: "pre" }}>
+            <pre key={pi} style={{ margin: "6px 0", padding: "8px 10px", background: "rgba(0,0,0,.45)", border: "1px solid rgba(0,210,200,.22)", borderRadius: 4, fontFamily: "var(--font-mono,'Courier New',monospace)", fontSize: 16, lineHeight: 1.55, color: "#9ff7ef", overflowX: "auto", whiteSpace: "pre" }}>
               {p.replace(/^\n/, "").replace(/\n$/, "")}
             </pre>
           );

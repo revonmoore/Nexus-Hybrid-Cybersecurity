@@ -1,7 +1,8 @@
-import TicketManagement from './TicketManagement';
 import UnifiedThreatStatus from "./UnifiedThreatStatus";
 import React, { useEffect, useState } from 'react';
 import { api } from '../services/database';
+import MetricsCenter from './MetricsCenter';
+import { AuthorityBanner, UsersTab, RolesTab, SystemTab, useMe } from './AdminCenter';
 
 type Device = {
   device_id: number;
@@ -35,22 +36,41 @@ type Metric = {
   source: string;
 };
 
+const F = ({ l, children }: { l: string; children: React.ReactNode }) => (
+  <label className="ad-f"><span>{l}</span>{children}</label>
+);
+
+const TAB_INFO: Record<string, [string, string, string]> = {
+  overview: ['Overview', '◉', 'Health of devices, alerts and tickets at a glance.'],
+  users: ['Users', '☻', 'Control who can sign in and what each account is allowed to do.'],
+  roles: ['Roles', '⚿', 'What each role can and cannot do on this site.'],
+  devices: ['Devices', '▤', 'Register network devices and review the managed device list.'],
+  topology: ['Topology', '⌬', 'Link devices together and review how they connect.'],
+  incidents: ['Incidents', '⚠', 'Search, export and record security incidents.'],
+  metrics: ['Metrics', '≋', 'Latency, CPU and bandwidth history for each device.'],
+  policies: ['Policies', '⛨', 'Write firewall and scan rules for review before anyone applies them.'],
+  audit: ['Audit', '☰', 'A record of who changed what and when.'],
+  system: ['System', '⛭', 'Service health, stored records and background job status.'],
+};
+
 const panel: React.CSSProperties = {
-  background: 'rgba(4,9,28,.88)',
-  border: '1px solid var(--primary)',
-  borderRadius: 10,
-  padding: 20,
+  background: 'rgba(8,14,34,.78)',
+  border: '1px solid rgba(255,255,255,.1)',
+  borderTop: '2px solid var(--primary)',
+  borderRadius: 14,
+  padding: '22px 24px',
   backdropFilter: 'blur(18px)',
-  marginBottom: 18,
+  marginBottom: 20,
 };
 
 const field: React.CSSProperties = {
-  background: '#0c1531',
-  border: '1px solid #42577a',
-  borderRadius: 5,
-  padding: '9px 11px',
+  background: '#0a1228',
+  border: '1px solid rgba(255,255,255,.2)',
+  borderRadius: 8,
+  padding: '10px 12px',
   color: '#f0f6ff',
-  minWidth: 120,
+  minWidth: 150,
+  fontSize: 'inherit',
 };
 
 const button: React.CSSProperties = {
@@ -58,10 +78,15 @@ const button: React.CSSProperties = {
   cursor: 'pointer',
   color: 'var(--primary)',
   borderColor: 'var(--primary)',
+  fontWeight: 700,
+  padding: '10px 18px',
 };
 
 export default function NetworkOperations() {
   const [tab, setTab] = useState('overview');
+  const me = useMe();
+  const isAdmin = me?.role === 'SuperAdmin';
+  const [rmId, setRmId] = useState<number | null>(null);
   const [overview, setOverview] = useState<any>(null);
   const [devices, setDevices] = useState<Device[]>([]);
   const [incidents, setIncidents] = useState<Incident[]>([]);
@@ -389,53 +414,36 @@ export default function NetworkOperations() {
   return (
     <section
       style={{
-        maxWidth: 1250,
+        maxWidth: '100%',
         margin: '0 auto',
-        padding: '45px 22px',
+        padding: '4px 0 30px',
         color: '#e5edfc',
         fontFamily: 'var(--font-body)',
       }}
     >
-      <h1 style={{ fontSize: 32, color: 'var(--primary)' }}>
-        NEXUS - NETWORK OPERATIONS
-      </h1>
+      <header className="ad-top">
+        <h1>Administration</h1>
+        <p>
+          Manage devices, incidents and security policies, and read the audit trail. Each record is labeled demo, manual or live, and an unknown status does not mean a device is online. Tickets are handled in the Tickets tab.
+        </p>
+      </header>
 
-      <p style={{ opacity: 0.75 }}>
-        Hybrid management center· Demo, manual, and live telemetry
-        sources are labeled. Unknown status does not mean online.
-      </p>
+      <AuthorityBanner me={me} />
 
-      <div
-        style={{
-          display: 'flex',
-          flexWrap: 'wrap',
-          gap: 9,
-          margin: '20px 0',
-        }}
-      >
-        {[
-          'overview',
-          'devices',
-          'topology',
-          'incidents',
-          'metrics',
-          'policies',
-          'tickets',
-          'audit',
-        ].map(x => (
+      <nav className="ad-tabs" aria-label="Administration sections">
+        {Object.keys(TAB_INFO).map(x => (
           <button
             key={x}
-            style={{
-              ...button,
-              background:
-                tab === x ? '#163756' : '#0c1531',
-            }}
+            className={'ad-tab' + (tab === x ? ' on' : '')}
+            aria-current={tab === x ? 'page' : undefined}
             onClick={() => setTab(x)}
           >
-            {x.toUpperCase()}
+            <i>{TAB_INFO[x]![1]}</i>
+            {TAB_INFO[x]![0]}
           </button>
         ))}
-      </div>
+      </nav>
+      <p className="ad-desc">{TAB_INFO[tab]?.[2]}</p>
 
       {error && (
         <div
@@ -457,83 +465,61 @@ export default function NetworkOperations() {
       )}
 
       {tab === 'overview' && (
-        <div style={panel}>
-          <UnifiedThreatStatus />
-          <h2>Network health</h2>
+        <div style={{ display: 'grid', gap: 20 }}>
+          <div style={panel}>
+            <UnifiedThreatStatus />
+          </div>
 
-          <div
-            style={{
-              display: 'flex',
-              flexWrap: 'wrap',
-              gap: 22,
-            }}
-          >
-            {Object.entries(overview?.counts || {}).map(
-              ([k, v]) => (
-                <div key={k} style={{ minWidth: 135 }}>
-                  <div
-                    style={{
-                      fontSize: 35,
-                      color: 'var(--primary)',
-                    }}
-                  >
-                    {String(v)}
-                  </div>
-                  <div>{k}</div>
+          <section className="ad-card">
+            <div className="ad-card-head">
+              <div>
+                <h2>Network health</h2>
+                <p>Device data is read from MySQL. Automatic device discovery is not enabled by default.</p>
+              </div>
+              <button className="ad-btn" onClick={load}>Refresh now</button>
+            </div>
+            <div className="ad-kpis">
+              {Object.entries(overview?.counts || {}).map(([k, v]) => (
+                <div key={k}>
+                  <span>{k.replace(/([A-Z])/g, ' $1')}</span>
+                  <b className={/online/i.test(k) && Number(v) > 0 ? 'ad-good' : ''}>{String(v)}</b>
                 </div>
-              )
-            )}
-          </div>
+              ))}
+            </div>
+          </section>
 
-          <p>
-            Device data is from MySQL. No automatic device
-            discovery is enabled by default.
-          </p>
-
-          <button style={button} onClick={load}>
-            Refresh now
-          </button>
-
-          <div
-            style={{
-              marginTop: 16,
-              padding: 12,
-              background: '#101b35',
-              borderLeft: '4px solid #eab64b',
-            }}
-          >
-            <strong>Security warning feed</strong>
-
-            <p>
-              Reported incidents, not independently verified
-              attacks. Demo and manual events are not live
-              detection.
-            </p>
-
+          <section className="ad-card">
+            <div className="ad-card-head">
+              <div>
+                <h2>Security warning feed</h2>
+                <p>Reported incidents, not independently verified attacks. Demo and manual events are not live detection.</p>
+              </div>
+              <button className="ad-btn" onClick={() => setTab('incidents')}>Open incident explorer</button>
+            </div>
             {recentAlerts.length ? (
-              recentAlerts.map(i => (
-                <p
-                  key={i.incident_id}
-                  style={{ margin: '6px 0' }}
-                >
-                  {i.severity_level} · {i.signature_rule} ·{' '}
-                  {i.source_ip || 'Unknown IP'} ·{' '}
-                  <b>{i.source || 'unknown'}</b>
-                </p>
-              ))
+              <table>
+                <thead><tr>{['Severity', 'Rule', 'Source IP', 'Origin'].map(x => <th key={x}>{x}</th>)}</tr></thead>
+                <tbody>
+                  {recentAlerts.map(i => (
+                    <tr key={i.incident_id}>
+                      <td><span className={'ad-pill ' + (i.severity_level === 'Critical' ? 'ad-offline' : 'ad-warning')}>{i.severity_level}</span></td>
+                      <td>{i.signature_rule}</td>
+                      <td className="ad-num">{i.source_ip || 'Unknown'}</td>
+                      <td><span className="ad-pill">{i.source || 'unknown'}</span></td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
             ) : (
-              <p>No critical or warning incidents reported.</p>
+              <p className="ad-empty">No critical or warning incidents reported.</p>
             )}
-
-            <button
-              style={button}
-              onClick={() => setTab('incidents')}
-            >
-              Open incident explorer
-            </button>
-          </div>
+          </section>
         </div>
       )}
+
+      {tab === 'users' && <UsersTab me={me} />}
+      {tab === 'roles' && <RolesTab me={me} />}
+      {tab === 'system' && <SystemTab me={me} />}
 
       {tab === 'devices' && (
         <>
@@ -551,7 +537,7 @@ export default function NetworkOperations() {
                 action('/devices', form);
               }}
             >
-              <input
+              <F l="Hostname"><input
                 style={field}
                 required
                 placeholder="Hostname"
@@ -562,9 +548,9 @@ export default function NetworkOperations() {
                     hostname: e.target.value,
                   })
                 }
-              />
+              /></F>
 
-              <input
+              <F l="IP address"><input
                 style={field}
                 required
                 placeholder="IPv4 / IPv6"
@@ -575,9 +561,9 @@ export default function NetworkOperations() {
                     ip_address: e.target.value,
                   })
                 }
-              />
+              /></F>
 
-              <select
+              <F l="Type"><select
                 style={field}
                 value={form.hardware_type}
                 onChange={e =>
@@ -598,9 +584,9 @@ export default function NetworkOperations() {
                 ].map(x => (
                   <option key={x}>{x}</option>
                 ))}
-              </select>
+              </select></F>
 
-              <input
+              <F l="Vendor"><input
                 style={field}
                 placeholder="Vendor"
                 value={form.vendor}
@@ -610,9 +596,9 @@ export default function NetworkOperations() {
                     vendor: e.target.value,
                   })
                 }
-              />
+              /></F>
 
-              <input
+              <F l="Location"><input
                 style={field}
                 placeholder="Location"
                 value={form.location}
@@ -622,7 +608,7 @@ export default function NetworkOperations() {
                     location: e.target.value,
                   })
                 }
-              />
+              /></F>
 
               <button style={button}>Save device</button>
             </form>
@@ -636,7 +622,7 @@ export default function NetworkOperations() {
           <div style={panel}>
             <h2>Managed devices ({devices.length})</h2>
 
-            <div style={{ overflowX: 'auto' }}>
+            <div style={{ overflow: 'auto', maxHeight: 600 }}>
               <table width="100%">
                 <thead>
                   <tr>
@@ -648,6 +634,7 @@ export default function NetworkOperations() {
                       'Location',
                       'Status',
                       'Source',
+                      ...(isAdmin ? ['Actions'] : []),
                     ].map(x => (
                       <th key={x} align="left">
                         {x}
@@ -670,15 +657,26 @@ export default function NetworkOperations() {
                       ].map((v, i) => (
                         <td
                           key={i}
-                          style={{
-                            padding: '9px 4px',
-                            borderBottom:
-                              '1px solid #24334e',
-                          }}
                         >
-                          {v}
+                          {i === 5 ? <span className={'ad-pill ad-' + String(v ?? 'unknown').toLowerCase()}>{v ?? 'Unknown'}</span> : (v ?? '—')}
                         </td>
                       ))}
+                      {isAdmin && (
+                        <td className="ad-nowrap">
+                          {rmId === d.device_id ? (
+                            <>
+                              <button className="ad-btn ad-danger" onClick={async () => {
+                                setError(''); setMessage('');
+                                try { await api('/devices/' + d.device_id, { method: 'DELETE' }); setMessage(d.hostname + ' removed.'); setRmId(null); await load(); }
+                                catch (e) { setError((e as Error).message); }
+                              }}>Confirm remove</button>{' '}
+                              <button className="ad-btn" onClick={() => setRmId(null)}>Cancel</button>
+                            </>
+                          ) : (
+                            <button className="ad-btn" onClick={() => setRmId(d.device_id)}>Remove</button>
+                          )}
+                        </td>
+                      )}
                     </tr>
                   ))}
                 </tbody>
@@ -806,7 +804,7 @@ export default function NetworkOperations() {
               marginTop: 12,
             }}
           >
-            <select name="source_device_id" style={field}>
+            <F l="From device"><select name="source_device_id" style={field}>
               {devices.map(d => (
                 <option
                   key={d.device_id}
@@ -815,9 +813,9 @@ export default function NetworkOperations() {
                   {d.hostname}
                 </option>
               ))}
-            </select>
+            </select></F>
 
-            <select name="target_device_id" style={field}>
+            <F l="To device"><select name="target_device_id" style={field}>
               {devices.map(d => (
                 <option
                   key={d.device_id}
@@ -826,7 +824,7 @@ export default function NetworkOperations() {
                   {d.hostname}
                 </option>
               ))}
-            </select>
+            </select></F>
 
             <button style={button}>Link devices</button>
           </form>
@@ -932,7 +930,7 @@ export default function NetworkOperations() {
               action('/incidents', incident);
             }}
           >
-            <select
+            <F l="Severity"><select
               style={field}
               value={incident.severity_level}
               onChange={e =>
@@ -945,9 +943,9 @@ export default function NetworkOperations() {
               {['Info', 'Warning', 'Critical'].map(x => (
                 <option key={x}>{x}</option>
               ))}
-            </select>
+            </select></F>
 
-            <input
+            <F l="Signature or rule"><input
               style={field}
               required
               placeholder="Signature / rule"
@@ -958,9 +956,9 @@ export default function NetworkOperations() {
                   signature_rule: e.target.value,
                 })
               }
-            />
+            /></F>
 
-            <input
+            <F l="Source IP"><input
               style={field}
               placeholder="Source IP"
               value={incident.source_ip}
@@ -970,9 +968,9 @@ export default function NetworkOperations() {
                   source_ip: e.target.value,
                 })
               }
-            />
+            /></F>
 
-            <input
+            <F l="Event code"><input
               style={field}
               placeholder="Event code"
               value={incident.event_code}
@@ -982,9 +980,9 @@ export default function NetworkOperations() {
                   event_code: e.target.value,
                 })
               }
-            />
+            /></F>
 
-            <input
+            <F l="Target port"><input
               style={field}
               placeholder="Target port"
               value={incident.target_port}
@@ -994,178 +992,14 @@ export default function NetworkOperations() {
                   target_port: e.target.value,
                 })
               }
-            />
+            /></F>
 
             <button style={button}>Save incident</button>
           </form>
         </div>
       )}
 
-      {tab === 'metrics' && (
-        <div style={panel}>
-          <h2>Historical telemetry · Network graph</h2>
-
-          <select
-            style={field}
-            value={selected}
-            onChange={e => setSelected(e.target.value)}
-          >
-            <option value="">Select a device</option>
-
-            {devices.map(d => (
-              <option
-                key={d.device_id}
-                value={d.device_id}
-              >
-                {d.hostname}
-              </option>
-            ))}
-          </select>
-
-          <p>
-            Graphs use MySQL measurements. Demo readings remain
-            labeled DEMO; no simulated values are represented
-            as live.
-          </p>
-
-          {metricError && (
-            <p role="alert" style={{ color: '#ffaaaa' }}>
-              Metrics API error: {metricError}
-            </p>
-          )}
-
-          {chartMetrics.length > 0 && (
-            <div
-              style={{
-                background: '#060d20',
-                border: '1px solid #42577a',
-                borderRadius: 8,
-                padding: 12,
-                margin: '14px 0',
-              }}
-            >
-              <strong>Latency history (milliseconds)</strong>
-
-              <svg
-                viewBox="0 0 900 270"
-                role="img"
-                aria-label="Latency graph from stored measurements"
-                style={{
-                  display: 'block',
-                  width: '100%',
-                  height: 'auto',
-                  marginTop: 10,
-                }}
-              >
-                <line
-                  x1="50"
-                  y1="230"
-                  x2="850"
-                  y2="230"
-                  stroke="#7085a9"
-                />
-
-                <line
-                  x1="50"
-                  y1="40"
-                  x2="50"
-                  y2="230"
-                  stroke="#7085a9"
-                />
-
-                <text
-                  x="8"
-                  y="44"
-                  fill="#c6d7f4"
-                  fontSize="14"
-                >
-                  {maxLatency.toFixed(1)}
-                </text>
-
-                <text
-                  x="18"
-                  y="230"
-                  fill="#c6d7f4"
-                  fontSize="14"
-                >
-                  0
-                </text>
-
-                <path
-                  d={latencyPath}
-                  fill="none"
-                  stroke="#00e5dd"
-                  strokeWidth="3"
-                  strokeLinejoin="round"
-                />
-
-                {latencyPoints.map((p, i) => (
-                  <circle
-                    key={i}
-                    cx={p.x}
-                    cy={p.y}
-                    r="5"
-                    fill={
-                      chartMetrics[i].source === 'demo'
-                        ? '#eab64b'
-                        : '#00e5dd'
-                    }
-                  >
-                    <title>
-                      {String(chartMetrics[i].measured_at)}
-                      {' · '}
-                      {chartMetrics[i].latency_ms} ms
-                      {' · '}
-                      {chartMetrics[i].source}
-                    </title>
-                  </circle>
-                ))}
-              </svg>
-
-              <p>
-                Latest: {latest?.latency_ms} ms · Source:{' '}
-                <b>
-                  {String(
-                    latest?.source || 'unknown'
-                  ).toUpperCase()}
-                </b>
-                {' · '}
-                {String(latest?.measured_at || '')}
-              </p>
-
-              <small>
-                Yellow points = demo. A latency spike alone
-                does not establish a cyberattack.
-              </small>
-            </div>
-          )}
-
-          {metrics.map(m => (
-            <div
-              key={m.metric_id}
-              style={{
-                padding: 8,
-                borderBottom: '1px solid #233',
-              }}
-            >
-              {String(m.measured_at)} ·{' '}
-              {String(
-                m.source || 'unknown'
-              ).toUpperCase()}
-              {' · '}
-              Latency {m.latency_ms ?? '—'} ms
-              {' · '}
-              CPU {m.cpu_percent ?? '—'}%
-              {' · '}
-              In {m.bandwidth_in_bps ?? '—'} bps
-            </div>
-          ))}
-
-          {!metrics.length && !metricError && (
-            <p>No measurements collected for this device.</p>
-          )}
-        </div>
-      )}
+      {tab === 'metrics' && <MetricsCenter devices={devices} />}
 
       {tab === 'policies' && (
         <div style={panel}>
@@ -1187,7 +1021,7 @@ export default function NetworkOperations() {
               flexWrap: 'wrap',
             }}
           >
-            <input
+            <F l="Policy name"><input
               style={field}
               required
               placeholder="Policy name"
@@ -1198,9 +1032,9 @@ export default function NetworkOperations() {
                   policy_name: e.target.value,
                 })
               }
-            />
+            /></F>
 
-            <select
+            <F l="Type"><select
               style={field}
               value={policy.policy_type}
               onChange={e =>
@@ -1218,9 +1052,9 @@ export default function NetworkOperations() {
               ].map(x => (
                 <option key={x}>{x}</option>
               ))}
-            </select>
+            </select></F>
 
-            <input
+            <F l="Target"><input
               style={field}
               required
               placeholder="IP / CIDR / schedule / rule"
@@ -1231,21 +1065,52 @@ export default function NetworkOperations() {
                   target: e.target.value,
                 })
               }
-            />
+            /></F>
 
             <button style={button}>Save draft</button>
           </form>
 
-          {policies.map(p => (
-            <p key={p.policy_id}>
-              {p.policy_name} · {p.policy_type} ·{' '}
-              {p.target} · {p.application_status}
-            </p>
-          ))}
+          <h3>Saved drafts ({policies.length})</h3>
+          {policies.length === 0 ? (
+            <p className="ad-empty">No policy drafts yet. Add one above.</p>
+          ) : (
+            <div style={{ overflowX: 'auto' }}>
+              <table width="100%">
+                <thead>
+                  <tr>
+                    {['Policy', 'Type', 'Target', 'Status', 'Enabled'].map(x => (
+                      <th key={x} align="left">{x}</th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {policies.map(p => (
+                    <tr key={p.policy_id}>
+                      <td>{p.policy_name}</td>
+                      <td>{p.policy_type}</td>
+                      <td>{p.target}</td>
+                      <td><span className="ad-pill ad-draft">{p.application_status}</span></td>
+                      <td>
+                        {isAdmin ? (
+                          <button className={'ad-switch' + (p.enabled ? ' on' : '')} role="switch" aria-checked={!!p.enabled} aria-label={'Enable ' + p.policy_name}
+                            onClick={async () => {
+                              setError(''); setMessage('');
+                              try { await api('/policies/' + p.policy_id, { method: 'PATCH', body: JSON.stringify({ enabled: !p.enabled }) }); setPolicies((await api('/policies')).rows); setMessage(p.policy_name + (p.enabled ? ' switched off.' : ' switched on.') + ' Stored only; nothing is pushed to equipment.'); }
+                              catch (e) { setError((e as Error).message); }
+                            }}><i /></button>
+                        ) : (
+                          <span className={'ad-pill ' + (p.enabled ? 'ad-online' : '')}>{p.enabled ? 'On' : 'Off'}</span>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
         </div>
       )}
 
-      {tab === 'tickets' && <TicketManagement />}
 
       {tab === 'audit' && (
         <div style={panel}>
@@ -1255,13 +1120,30 @@ export default function NetworkOperations() {
             Restricted to Auditor and SuperAdmin roles.
           </p>
 
-          {audit.map(a => (
-            <p key={a.log_id}>
-              {String(a.created_at)} · {a.action_taken}
-              {' · '}
-              {a.details}
-            </p>
-          ))}
+          {audit.length === 0 ? (
+            <p className="ad-empty">No audit entries to show. Sign in as an Auditor or SuperAdmin to read the trail.</p>
+          ) : (
+            <div style={{ overflow: 'auto', maxHeight: 620 }}>
+              <table width="100%">
+                <thead>
+                  <tr>
+                    {['When', 'Action', 'Details'].map(x => (
+                      <th key={x} align="left">{x}</th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {audit.map(a => (
+                    <tr key={a.log_id}>
+                      <td className="ad-nowrap">{String(a.created_at).replace('T', ' ').replace(/\.\d+Z$/, ' UTC')}</td>
+                      <td>{a.action_taken}</td>
+                      <td>{a.details}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
         </div>
       )}
     </section>

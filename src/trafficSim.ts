@@ -12,9 +12,20 @@ export const NODES = [
   { name: "London", lat: 51.5, lon: -0.1 }, { name: "Frankfurt", lat: 50.1, lon: 8.7 },
   { name: "Lagos", lat: 6.5, lon: 3.4 }, { name: "Mumbai", lat: 19.0, lon: 72.8 },
   { name: "Singapore", lat: 1.35, lon: 103.8 }, { name: "Tokyo", lat: 35.7, lon: 139.7 }, { name: "Sydney", lat: -33.9, lon: 151.2 },
+  { name: "Mexico City", lat: 19.4, lon: -99.1 }, { name: "Moscow", lat: 55.8, lon: 37.6 }, { name: "Cairo", lat: 30.0, lon: 31.2 }, { name: "Dubai", lat: 25.2, lon: 55.3 },
+  { name: "Johannesburg", lat: -26.2, lon: 28.0 }, { name: "Hong Kong", lat: 22.3, lon: 114.2 }, { name: "Auckland", lat: -36.8, lon: 174.8 },
+  { name: "Istanbul", lat: 41.0, lon: 29.0 }, { name: "Beijing", lat: 39.9, lon: 116.4 }, { name: "Seoul", lat: 37.6, lon: 127.0 }, { name: "Nairobi", lat: -1.3, lon: 36.8 },
+  { name: "Bogotá", lat: 4.7, lon: -74.1 }, { name: "Buenos Aires", lat: -34.6, lon: -58.4 },
+  { name: "Chicago", lat: 41.9, lon: -87.6 }, { name: "Miami", lat: 25.8, lon: -80.2 }, { name: "Lima", lat: -12.0, lon: -77.0 }, { name: "Santiago", lat: -33.4, lon: -70.7 },
+  { name: "Madrid", lat: 40.4, lon: -3.7 }, { name: "Rome", lat: 41.9, lon: 12.5 }, { name: "Delhi", lat: 28.6, lon: 77.2 }, { name: "Bangkok", lat: 13.8, lon: 100.5 },
+  { name: "Casablanca", lat: 33.6, lon: -7.6 }, { name: "Cape Town", lat: -33.9, lon: 18.4 },
+  { name: "Vancouver", lat: 49.3, lon: -123.1 }, { name: "Winnipeg", lat: 49.9, lon: -97.1 }, { name: "Halifax", lat: 44.6, lon: -63.6 },
+  { name: "Guatemala City", lat: 14.6, lon: -90.5 }, { name: "Panama City", lat: 9.0, lon: -79.5 },
 ];
+const HB = [`Sensor heartbeat OK: all ${NODES.length - 1} regions reporting`, "Firewall policy synced with edge nodes", "Threat-intelligence feed refreshed", "Detection rules checked: no changes", "TLS certificate check passed on edge gateway", "Log archive rotated successfully", "DNS resolver health check passed"];
 export type Flag = "ok" | "suspect" | "blocked";
 export interface Pkt { id: number; t: number; src: string; dst: string; sn: number; dn: number; proto: Proto; port: number; bytes: number; flag: Flag; tag?: string }
+export interface LogEv { id: number; ts: number; t: number; lvl: "info" | "warn" | "crit" | "ok"; text: string }
 export type Kind = "ddos" | "scan" | "brute" | "beacon" | "exfil";
 export const KINDS: { id: Kind; label: string; sev: Alert["sev"]; blurb: string }[] = [
   { id: "ddos", label: "DDoS flood", sev: "crit", blurb: "Many sources flood one target; caught by a rolling z-score on packets/s." },
@@ -36,7 +47,8 @@ class Sim {
   zk = 4; ddosMag = 0; beaconJitter = 0.03; idsOn = true; edgeOn = true; fwProtos = new Set<Proto>(); fwPorts = new Set<number>(); fwBlocked = 0; falsePos = 0; dropRate = 0; hits: Record<string, number> = {};
   running = true; speed = 1; auto = false; random = true; simT = 0; id = 1; base = 11000;
   pps = 0; mbps = 0; pktsTotal = 0; blockedTotal = 0; mu = 11000; var2 = 250000; lastDdos = -99;
-  hist: { t: number; pps: number; mbps: number; thr: number }[] = [];
+  hist: { t: number; pps: number; mbps: number; thr: number; inb: number; outb: number }[] = [];
+  log: LogEv[] = []; nextHb = 12;
   pkts: Pkt[] = []; alerts: Alert[] = []; scen: Scen[] = []; block = new Set<string>(); mttd: number[] = [];
   proto: Record<Proto, number> = { HTTPS: 0, QUIC: 0, DNS: 0, HTTP: 0, SSH: 0, SMTP: 0, ICMP: 0, OTHER: 0 };
   talk = new Map<string, { bytes: number; pkts: number; node: number }>();
@@ -46,7 +58,8 @@ class Sim {
   warm() { for (let i = 0; i < 40; i++) this.step(0.5); }
   reset() { const r = this.running, s = this.speed, a = this.auto; Object.assign(this, new Sim()); this.running = r; this.speed = s; this.auto = a; }
   tick() { for (let i = 0; i < this.speed; i++) this.step(0.5); }
-  push(p: Omit<Pkt, "id" | "t">) { const k: Pkt = { id: this.id++, t: this.simT, ...p }; this.pkts.push(k); if (this.pkts.length > 400) this.pkts.shift(); return k; }
+  push(p: Omit<Pkt, "id" | "t"> & { t?: number }) { const k: Pkt = { id: this.id++, ...p, t: p.t ?? this.simT }; this.pkts.push(k); if (this.pkts.length > 400) this.pkts.shift(); return k; }
+  note(lvl: LogEv["lvl"], text: string) { this.log.unshift({ id: this.id++, ts: Date.now(), t: this.simT, lvl, text }); if (this.log.length > 80) this.log.pop(); }
   inject(kind: Kind) {
     const k = KINDS.find((x) => x.id === kind)!; void k;
     const dn = 0, sn = 1 + Math.floor(Math.random() * (NODES.length - 1));
@@ -59,15 +72,15 @@ class Sim {
   mitigate(id: number, mode: "block" | "limit" = "block") {
     const a = this.alerts.find((x) => x.id === id); if (!a || a.status !== "open") return;
     const sc = this.scen.find((s) => s.kind === a.kind && s.srcs.includes(a.srcs[0]!));
-    if (mode === "limit" && sc) { sc.limited = true; a.status = "mitigated"; a.action = "Rate-limited"; return; }
-    a.srcs.forEach((s) => this.block.add(s)); a.status = "mitigated"; a.action = "Blocked " + (a.srcs.length > 1 ? a.srcs.length + " sources" : a.src);
+    if (mode === "limit" && sc) { sc.limited = true; a.status = "mitigated"; a.action = "Rate-limited"; this.note("ok", `Mitigation applied: rate-limit on ${a.src} (alert #${a.id})`); return; }
+    a.srcs.forEach((s) => this.block.add(s)); a.status = "mitigated"; a.action = "Blocked " + (a.srcs.length > 1 ? a.srcs.length + " sources" : a.src); this.note("ok", `Mitigation applied: ${a.action.toLowerCase()} at the edge firewall (alert #${a.id})`);
   }
-  setStatus(id: number, s: Alert["status"]) { const a = this.alerts.find((x) => x.id === id); if (a) { a.status = s; a.action = s === "ack" ? "Acknowledged" : "Dismissed as false positive"; } }
+  setStatus(id: number, s: Alert["status"]) { const a = this.alerts.find((x) => x.id === id); if (a) { a.status = s; a.action = s === "ack" ? "Acknowledged" : "Dismissed as false positive"; this.note("info", `Alert #${a.id} ${s === "ack" ? "acknowledged by analyst" : "marked as false positive"}`); } }
   unblock(ipx: string) { this.block.delete(ipx); }
   raise(kind: Kind, src: string, srcs: string[], dst: string, detail: string, sc?: Scen) {
     const meta = KINDS.find((k) => k.id === kind)!; const m = sc ? this.simT - sc.t0 : 0;
     const a: Alert = { id: this.id++, t: this.simT, kind, sev: meta.sev, src, dst, detail, status: "open", srcs, mttd: m };
-    this.alerts.unshift(a); if (this.alerts.length > 60) this.alerts.pop(); if (sc) { sc.alerted = true; this.mttd.push(m); }
+    this.alerts.unshift(a); if (this.alerts.length > 60) this.alerts.pop(); this.note(meta.sev === "crit" || meta.sev === "high" ? "crit" : "warn", `ALERT #${a.id} ${meta.label} detected from ${src === "many" ? "multiple sources" : src}`); if (sc) { sc.alerted = true; this.mttd.push(m); }
   }
   step(dt: number) {
     this.simT += dt;
@@ -86,22 +99,24 @@ class Sim {
     this.pps = normal + boost; this.blockedTotal += dropped * dt; this.pktsTotal += this.pps * dt;
     this.mbps = (normal * 820 + boost * 140) * 8 / 1e6;
     const thr = Math.min(100, Math.max(0, (this.pps - this.mu) / Math.max(this.mu, 1) * 55) + this.alerts.filter((a) => a.status === "open").length * 8);
-    this.hist.push({ t: this.simT, pps: this.pps, mbps: this.mbps, thr }); if (this.hist.length > 120) this.hist.shift();
+    const exf = this.scen.filter((q) => q.kind === "exfil" && !q.srcs.every((x) => this.block.has(x))).length * 38; this.hist.push({ t: this.simT, pps: this.pps, mbps: this.mbps, thr, inb: this.mbps * 0.68, outb: this.mbps * 0.32 + exf }); if (this.hist.length > 120) this.hist.shift();
     const tot = Object.values(MIX).reduce((a, b) => a + b, 0);
     for (const p of PROTOS) { const w = (MIX[p] + rnd(-1.2, 1.2)) / tot; this.proto[p] += normal * dt * Math.max(0, w) * 0.9; if (p === "HTTP") this.proto[p] += boost * dt; }
     // sampled normal packets
-    for (let i = 0; i < 5; i++) {
+    for (let i = 0; i < 12; i++) {
       const pr = this.weightedProto(); const sn = Math.floor(rnd(1, NODES.length)); const out = Math.random() < 0.35;
       const bytes = Math.round(Math.exp(rnd(4.5, 7.8))); const src = out ? EDGE : ip(), dst = out ? ip() : EDGE;
-      const k = this.push({ src, dst, sn: out ? 0 : sn, dn: out ? sn : 0, proto: pr, port: PORT[pr] || 0, bytes, flag: this.edgeOn && (this.fwProtos.has(pr) || this.fwPorts.has(PORT[pr] || 0)) ? "blocked" : "ok" });
+      const k = this.push({ t: this.simT - dt + ((i + 1) / 12) * dt, src, dst, sn: out ? 0 : sn, dn: out ? sn : 0, proto: pr, port: PORT[pr] || 0, bytes, flag: this.edgeOn && (this.fwProtos.has(pr) || this.fwPorts.has(PORT[pr] || 0)) ? "blocked" : "ok" });
       const key = out ? dst : src; const e = this.talk.get(key) ?? { bytes: 0, pkts: 0, node: out ? k.dn : k.sn };
-      e.bytes += bytes * (normal * dt / 5); e.pkts += normal * dt / 5; this.talk.set(key, e);
+      e.bytes += bytes * (normal * dt / 12); e.pkts += normal * dt / 12; this.talk.set(key, e);
     }
     if (this.talk.size > 60) { const arr = [...this.talk.entries()].sort((a, b) => b[1].bytes - a[1].bytes).slice(0, 25); this.talk = new Map(arr); }
     // scenarios
     if (this.random && Math.random() < dt / 38) this.inject(pick(KINDS).id);
     for (const s of this.scen) this.runScen(s, dt);
+    for (const sc of this.scen) if (sc.left <= 0 && sc.alerted) this.note("info", `Traffic normalised: ${KINDS.find((k) => k.id === sc.kind)!.label.toLowerCase()} activity has stopped`);
     this.scen = this.scen.filter((s) => s.left > 0);
+    if (this.simT >= this.nextHb) { this.nextHb = this.simT + rnd(7, 15); this.note("info", pick(HB)); }
     this.detect(normal);
     for (const a of this.alerts) if (this.auto && a.status === "open" && this.simT - a.t > 2.5) this.mitigate(a.id);
   }

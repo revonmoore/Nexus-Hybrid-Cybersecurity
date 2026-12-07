@@ -300,13 +300,13 @@ export default function SecurityStatusCenter({ setPage }: Props) {
               <div className="ssc-section">
                 <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 10 }}>
                   <span className="ssc-sec-label" style={{ margin: 0 }}>// RECENT SECURITY EVENTS</span>
-                  <span style={{ ...MONO, fontSize: 8, color: "rgba(160,170,210,0.4)", letterSpacing: "0.07em" }}>
+                  <span style={{ ...MONO, fontSize: 14.3, color: "rgba(160,170,210,0.4)", letterSpacing: "0.07em" }}>
                     {events.length > 0 ? `${Math.min(events.length, 10)} OF ${events.length}` : "0 RECORDS"}
                   </span>
                 </div>
 
                 {events.length === 0 ? (
-                  <div style={{ ...MONO, fontSize: 9, color: "rgba(160,170,210,0.35)", letterSpacing: "0.08em", padding: "16px 0", textAlign: "center" }}>
+                  <div style={{ ...MONO, fontSize: 14.3, color: "rgba(160,170,210,0.35)", letterSpacing: "0.08em", padding: "16px 0", textAlign: "center" }}>
                     No security events recorded this session.
                   </div>
                 ) : (
@@ -323,22 +323,22 @@ export default function SecurityStatusCenter({ setPage }: Props) {
                           padding: "6px 0",
                           borderBottom: idx < Math.min(events.length, 10) - 1 ? "1px solid rgba(255,255,255,0.04)" : "none",
                         }}>
-                          <span style={{ ...MONO, fontSize: 8, color: "rgba(160,170,210,0.4)", letterSpacing: "0.04em", whiteSpace: "nowrap" }}>
+                          <span style={{ ...MONO, fontSize: 14.3, color: "rgba(160,170,210,0.4)", letterSpacing: "0.04em", whiteSpace: "nowrap" }}>
                             {fmtTime(item.time).split(" ").slice(-1)[0]}
                           </span>
                           <div style={{ minWidth: 0 }}>
-                            <div style={{ ...MONO, fontSize: 9, color: "rgba(200,210,240,0.85)", letterSpacing: "0.04em", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                            <div style={{ ...MONO, fontSize: 14.3, color: "rgba(200,210,240,0.85)", letterSpacing: "0.04em", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
                               {item.event}
                             </div>
-                            <div style={{ ...MONO, fontSize: 7, color: "rgba(160,170,210,0.4)", letterSpacing: "0.04em", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", marginTop: 1 }}>
+                            <div style={{ ...MONO, fontSize: 14.3, color: "rgba(160,170,210,0.4)", letterSpacing: "0.04em", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", marginTop: 1 }}>
                               {item.source}
                             </div>
                           </div>
                           <div style={{ display: "flex", flexDirection: "column", gap: 2, alignItems: "flex-end", flexShrink: 0 }}>
-                            <span style={{ ...MONO, fontSize: 7, letterSpacing: "0.06em", padding: "1px 5px", borderRadius: 2, color: pal.color, border: `1px solid ${pal.color}44`, background: `${pal.color}10`, whiteSpace: "nowrap" }}>
+                            <span style={{ ...MONO, fontSize: 14.3, letterSpacing: "0.06em", padding: "1px 5px", borderRadius: 2, color: pal.color, border: `1px solid ${pal.color}44`, background: `${pal.color}10`, whiteSpace: "nowrap" }}>
                               {item.severity}
                             </span>
-                            <span style={{ ...MONO, fontSize: 7, letterSpacing: "0.05em", padding: "1px 5px", borderRadius: 2,
+                            <span style={{ ...MONO, fontSize: 14.3, letterSpacing: "0.05em", padding: "1px 5px", borderRadius: 2,
                               color: isSimulated ? "#f59e0b" : "var(--primary)",
                               border: `1px solid ${isSimulated ? "rgba(245,158,11,0.4)" : "rgba(0,200,185,0.35)"}`,
                               background: isSimulated ? "rgba(245,158,11,0.08)" : "rgba(0,200,185,0.07)",
@@ -352,7 +352,7 @@ export default function SecurityStatusCenter({ setPage }: Props) {
                   </div>
                 )}
 
-                <div style={{ ...MONO, fontSize: 7, color: "rgba(160,170,210,0.28)", letterSpacing: "0.05em", marginTop: 8, lineHeight: 1.6 }}>
+                <div style={{ ...MONO, fontSize: 14.3, color: "rgba(160,170,210,0.28)", letterSpacing: "0.05em", marginTop: 8, lineHeight: 1.6 }}>
                   APP PROTECTION = real actions. SIMULATION = educational only, not real attacks.
                 </div>
               </div>

@@ -4,6 +4,9 @@ import { LEVELS, SLA_MIN, type Snap, type NocApi, type Dev, type Ev, type Tk, ty
 import { liveApi } from "./nocDemo";
 import { TrafficView, SecurityView } from "./NocReal";
 import AdminConsole from "./components/DatabaseCenter";
+import { asset } from "./base";
+import { TicketsView, TicketDetails } from "./NocTickets";
+import { decodeCountries, drawLand, type Topo } from "./worldmap";
 
 const lc = (n: number) => LEVELS[Math.min(5, Math.max(1, n)) - 1]!.color;
 const ln = (n: number) => LEVELS[Math.min(5, Math.max(1, n)) - 1]!.name;
@@ -54,17 +57,20 @@ function SiteGlobe({ snap, site, onSite }: { snap: Snap; site: number | null; on
   const selRef = useRef(site); selRef.current = site; const [tip, setTip] = useState<{ x: number; y: number; t: string } | null>(null);
   useEffect(() => {
     const c = cv.current!; const ctx = c.getContext("2d")!; let raf = 0; const tilt = 0.4; const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    let land: Float32Array[] = []; let alive = true;
+    fetch(asset("data/countries-110m.json")).then((r) => (r.ok ? r.json() : null)).then((t) => { if (alive && t && t.arcs) land = decodeCountries(t as Topo); }).catch(() => { /* no map file: grid only */ });
     const V = (lat: number, lon: number) => { const p = lat * Math.PI / 180, l = lon * Math.PI / 180; return [Math.cos(p) * Math.sin(l), Math.sin(p), Math.cos(p) * Math.cos(l)] as const; };
     const P = (v: readonly number[], R: number, cx: number, cy: number) => { const r = st.current.rot; const x = v[0]! * Math.cos(r) - v[2]! * Math.sin(r), z0 = v[0]! * Math.sin(r) + v[2]! * Math.cos(r); const y = v[1]! * Math.cos(tilt) - z0 * Math.sin(tilt), z = v[1]! * Math.sin(tilt) + z0 * Math.cos(tilt); return { x: cx + x * R, y: cy - y * R, z }; };
     const rs = () => { const r = c.getBoundingClientRect(); c.width = r.width * devicePixelRatio; c.height = r.height * devicePixelRatio; }; rs(); window.addEventListener("resize", rs);
     const draw = (now: number) => {
-      const s = live.current; const dpr = devicePixelRatio; const w = c.width, h = c.height, R = Math.min(w, h) * 0.41, cx = w / 2, cy = h / 2; const pc = getComputedStyle(document.documentElement).getPropertyValue("--primary").trim() || "#0ff";
+      const s = live.current; const dpr = devicePixelRatio; const w = c.width, h = c.height, R = Math.min(w, h) * 0.46, cx = w / 2, cy = h / 2; const pc = getComputedStyle(document.documentElement).getPropertyValue("--primary").trim() || "#0ff";
       ctx.clearRect(0, 0, w, h); if (!st.current.drag && !still) st.current.rot += 0.0014;
       const g = ctx.createRadialGradient(cx, cy, R * 0.3, cx, cy, R * 1.3); g.addColorStop(0, "rgba(0,0,0,0)"); g.addColorStop(0.82, pc + "26"); g.addColorStop(1, "rgba(0,0,0,0)"); ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
       ctx.strokeStyle = pc; ctx.lineWidth = dpr; ctx.globalAlpha = 0.2; ctx.beginPath(); ctx.arc(cx, cy, R, 0, 7); ctx.stroke();
       for (let la = -60; la <= 60; la += 30) { ctx.beginPath(); let on = false; for (let lo = -180; lo <= 180; lo += 6) { const p = P(V(la, lo), R, cx, cy); if (p.z > 0) { on ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y); on = true; } else on = false; } ctx.stroke(); }
       for (let lo = -180; lo < 180; lo += 30) { ctx.beginPath(); let on = false; for (let la = -90; la <= 90; la += 6) { const p = P(V(la, lo), R, cx, cy); if (p.z > 0) { on ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y); on = true; } else on = false; } ctx.stroke(); }
       ctx.globalAlpha = 1;
+      drawLand(ctx, land, st.current.rot, tilt, R, cx, cy, pc, dpr);
       const devSite = new Map(s.devices.map((d) => [d.device_id, d])); const byId = new Map(s.sites.map((x) => [x.site_id, x]));
       const seen = new Set<string>();
       s.links.forEach((l, li) => { const a = devSite.get(l.a), b = devSite.get(l.b); if (!a?.site_id || !b?.site_id || a.site_id === b.site_id) return; const k = [a.site_id, b.site_id].sort().join("-"); if (seen.has(k)) return; seen.add(k);
@@ -77,12 +83,12 @@ function SiteGlobe({ snap, site, onSite }: { snap: Snap; site: number | null; on
         ctx.strokeStyle = hl.color; ctx.globalAlpha = 0.55 - pulse * 0.35; ctx.lineWidth = dpr; ctx.beginPath(); ctx.arc(p.x, p.y, (7 + pulse * 10) * dpr, 0, 7); ctx.stroke(); ctx.globalAlpha = 1;
         ctx.fillStyle = hl.color; ctx.beginPath(); ctx.arc(p.x, p.y, (x.is_hq ? 6 : 4.5) * dpr, 0, 7); ctx.fill();
         if (selRef.current === x.site_id) { ctx.strokeStyle = "#fff"; ctx.lineWidth = 2 * dpr; ctx.strokeRect(p.x - 11 * dpr, p.y - 11 * dpr, 22 * dpr, 22 * dpr); }
-        ctx.fillStyle = "#fff"; ctx.globalAlpha = 0.85; ctx.font = `${10 * dpr}px JetBrains Mono, monospace`; ctx.fillText(x.code, p.x + 10 * dpr, p.y - 8 * dpr); ctx.globalAlpha = 1; });
+        ctx.fillStyle = "#fff"; ctx.globalAlpha = 0.85; ctx.font = `${14 * dpr}px JetBrains Mono, monospace`; ctx.fillText(x.code, p.x + 10 * dpr, p.y - 8 * dpr); ctx.globalAlpha = 1; });
       raf = requestAnimationFrame(draw);
     };
-    raf = requestAnimationFrame(draw); return () => { cancelAnimationFrame(raf); window.removeEventListener("resize", rs); };
+    raf = requestAnimationFrame(draw); return () => { alive = false; cancelAnimationFrame(raf); window.removeEventListener("resize", rs); };
   }, []);
-  const near = (e: React.MouseEvent) => { const c = cv.current!; const r = c.getBoundingClientRect(), dpr = devicePixelRatio; const mx = (e.clientX - r.left) * dpr, my = (e.clientY - r.top) * dpr; const R = Math.min(c.width, c.height) * 0.41; let best: Site | null = null, bd = 24 * dpr; const rot = st.current.rot, tilt = 0.4;
+  const near = (e: React.MouseEvent) => { const c = cv.current!; const r = c.getBoundingClientRect(), dpr = devicePixelRatio; const mx = (e.clientX - r.left) * dpr, my = (e.clientY - r.top) * dpr; const R = Math.min(c.width, c.height) * 0.46; let best: Site | null = null, bd = 24 * dpr; const rot = st.current.rot, tilt = 0.4;
     live.current.sites.forEach((s) => { const p = s.latitude * Math.PI / 180, l = s.longitude * Math.PI / 180; const v = [Math.cos(p) * Math.sin(l), Math.sin(p), Math.cos(p) * Math.cos(l)]; const x = v[0]! * Math.cos(rot) - v[2]! * Math.sin(rot), z0 = v[0]! * Math.sin(rot) + v[2]! * Math.cos(rot); const y = v[1]! * Math.cos(tilt) - z0 * Math.sin(tilt), z = v[1]! * Math.sin(tilt) + z0 * Math.cos(tilt); if (z <= 0) return; const d = Math.hypot(c.width / 2 + x * R - mx, c.height / 2 - y * R - my); if (d < bd) { bd = d; best = s; } }); return best as Site | null; };
   return (
     <div className="sglobe"><canvas ref={cv}
@@ -99,7 +105,7 @@ function SiteGlobe({ snap, site, onSite }: { snap: Snap; site: number | null; on
 function Topology({ snap, site, onSite, onDev }: { snap: Snap; site: number | null; onSite: (id: number | null) => void; onDev: (d: Dev) => void }) {
   const W = 960; const devs = snap.devices;
   const openBy = useMemo(() => { const m = new Map<number, number>(); snap.events.filter((e) => e.status === "open" && e.device_id).forEach((e) => m.set(e.device_id!, Math.max(m.get(e.device_id!) ?? 0, e.level))); return m; }, [snap.events]);
-  if (site === null) { // backbone view
+  if (site === null && snap.sites.length > 0) { // backbone view
     const H = 460, cx = W / 2, cy = H / 2; const pos = new Map<number, { x: number; y: number }>(); snap.sites.forEach((s, i) => { const a = (i / snap.sites.length) * Math.PI * 2 - Math.PI / 2; pos.set(s.site_id, { x: cx + Math.cos(a) * 340, y: cy + Math.sin(a) * 175 }); });
     const dm = new Map(devs.map((d) => [d.device_id, d])); const drawn = new Set<string>();
     return (
@@ -111,16 +117,18 @@ function Topology({ snap, site, onSite, onDev }: { snap: Snap; site: number | nu
       </svg>
     );
   }
-  const sd = devs.filter((d) => d.site_id === site); const tier = (d: Dev) => d.hardware_type === "Router" ? 0 : d.hardware_type === "Firewall" ? 1 : d.hardware_type === "Switch" ? (/core/i.test(d.role ?? "") ? 2 : 3) : 4;
-  const rows: Dev[][] = [[], [], [], [], []]; sd.forEach((d) => rows[tier(d)]!.push(d)); const H = 420; const pos = new Map<number, { x: number; y: number }>();
-  rows.forEach((r, ti) => r.forEach((d, i) => pos.set(d.device_id, { x: ((i + 1) / (r.length + 1)) * W, y: 50 + ti * 80 })));
+  const sd = site === null ? devs : devs.filter((d) => d.site_id === site); const tier = (d: Dev) => d.hardware_type === "Router" ? 0 : d.hardware_type === "Firewall" ? 1 : d.hardware_type === "Switch" ? (/core/i.test(d.role ?? "") ? 2 : 3) : 4;
+  const rows: Dev[][] = [[], [], [], [], []]; sd.forEach((d) => rows[tier(d)]!.push(d)); const pos = new Map<number, { x: number; y: number }>();
+  const lines: { ti: number; ds: Dev[]; first: boolean }[] = []; rows.forEach((r, ti) => { for (let i = 0; i < r.length; i += 6) lines.push({ ti, ds: r.slice(i, i + 6), first: i === 0 }); });
+  const H = Math.max(200, 40 + lines.length * 86);
+  lines.forEach((l, li) => l.ds.forEach((d, i) => pos.set(d.device_id, { x: 210 + ((i + 0.5) / 6) * (W - 230), y: 50 + li * 86 })));
   const ids = new Set(sd.map((d) => d.device_id)); const dm = new Map(devs.map((d) => [d.device_id, d]));
   return (
     <svg viewBox={`0 0 ${W} ${H}`} className="topo">
       {snap.links.filter((l) => ids.has(l.a) && ids.has(l.b)).map((l) => { const p = pos.get(l.a)!, q = pos.get(l.b)!; const down = dm.get(l.a)!.status === "Offline" || dm.get(l.b)!.status === "Offline"; return <line key={l.link_id} x1={p.x} y1={p.y} x2={q.x} y2={q.y} className={"tl" + (down ? " down" : "")} />; })}
       {sd.map((d) => { const p = pos.get(d.device_id)!; const col = ST[d.status] ?? ST.Unknown!; const lvl = openBy.get(d.device_id) ?? 0; const icon = d.hardware_type === "Router" ? "◈" : d.hardware_type === "Firewall" ? "▣" : d.hardware_type === "Switch" ? "☰" : d.hardware_type === "Server" ? "▤" : "◉";
-        return <g key={d.device_id} className="tn" transform={`translate(${p.x},${p.y})`} onClick={() => onDev(d)}><rect x="-26" y="-20" width="52" height="40" rx="6" fill="rgba(3,7,22,.92)" stroke={col} strokeWidth="2" className={d.status === "Offline" ? "blink" : ""} /><text y="6" className="ti" fill={col}>{icon}</text><text y="36" className="tl2">{d.hostname.replace(/^[a-z]+-/, "")}</text>{lvl > 0 && <g transform="translate(24,-18)"><circle r="9" fill={lc(lvl)} /><text y="3.5" className="tb">{lvl}</text></g>}</g>; })}
-      {["WAN", "FIREWALL", "CORE", "ACCESS", "SERVERS · WIRELESS"].map((t, i) => <text key={t} x="8" y={54 + i * 80} className="tt side">{t}</text>)}
+        return <g key={d.device_id} className="tn" transform={`translate(${p.x},${p.y})`} onClick={() => onDev(d)}><rect x="-26" y="-20" width="52" height="40" rx="6" fill="rgba(3,7,22,.92)" stroke={col} strokeWidth="2" className={d.status === "Offline" ? "blink" : ""} /><text y="6" className="ti" fill={col}>{icon}</text><text y="38" className="tl2"><title>{d.hostname}</title>{(() => { const n = d.hostname.replace(/^(nexus-)?(test-)?/i, "").replace(/^[a-z]+-(?=\d)/i, "") || d.hostname; return n.length > 13 ? n.slice(0, 12) + "…" : n; })()}</text>{lvl > 0 && <g transform="translate(24,-18)"><circle r="9" fill={lc(lvl)} /><text y="3.5" className="tb">{lvl}</text></g>}</g>; })}
+      {lines.map((l, li) => l.first ? <text key={li} x="8" y={54 + li * 86} className="tt side">{["WAN", "FIREWALL", "CORE", "ACCESS", "SERVERS"][l.ti]}</text> : null)}
     </svg>
   );
 }
@@ -179,7 +187,7 @@ export default function NocCenter() {
               <div className="nk"><span>TRAFFIC (SAMPLED)</span><b>{bps(devs.reduce((a, d) => a + (d.bandwidth_in_bps ?? 0), 0))}</b><small>inbound, all devices</small></div>
             </div>
             <div className="noc-grid2">
-              <section className="noc-card"><h2>Global network</h2><SiteGlobe snap={snap} site={site} onSite={setSite} /><div className="noc-hint">DRAG TO ROTATE · CLICK A SITE TO FILTER EVERYTHING · RED = OUTAGE OR LEVEL 5</div></section>
+              <section className="noc-card"><h2>Global network</h2><SiteGlobe snap={snap} site={site} onSite={setSite} /><div className="noc-hint">{snap.sites.length ? "DRAG TO ROTATE · CLICK A SITE TO FILTER EVERYTHING · RED = OUTAGE OR LEVEL 5" : `NO SITES REGISTERED YET · SITES APPEAR ON THE GLOBE ONCE ADDED · ${snap.devices.length} DEVICES ARE LISTED UNDER TOPOLOGY`}</div></section>
               <section className="noc-card"><h2>Threat levels <small>unresolved</small></h2>
                 <div className="lvbars">{LEVELS.slice().reverse().map((l) => { const n = snap.by_level.find((b) => b.level === l.n)?.n ?? 0; const max = Math.max(1, ...snap.by_level.map((b) => b.n)); return <button key={l.n} onClick={() => { setLvFilter(l.n); setTab("threats"); }} style={{ ["--c" as string]: l.color }}><b>{l.n}</b><span>{l.name}</span><i><u style={{ width: (n / max) * 100 + "%" }} /></i><em>{n}</em></button>; })}</div>
                 <h2 style={{ marginTop: 14 }}>Live events</h2>
@@ -189,8 +197,8 @@ export default function NocCenter() {
 
           {tab === "traffic" && <TrafficView />}
           {tab === "security" && (guard("security controls") ?? <SecurityView canWrite={canWrite} />)}
-          {tab === "topology" && <section className="noc-card"><h2>{site === null ? "Global backbone" : snap.sites.find((s) => s.site_id === site)?.name + " — site topology"} {site !== null && <button className="nbtn ghost" onClick={() => setSite(null)}>← Backbone</button>}</h2>
-            <Topology snap={snap} site={site} onSite={setSite} onDev={setDev} /><div className="noc-hint">{site === null ? "CLICK A SITE TO DRILL IN · LINE LABELS ARE LINK CAPACITY" : "CLICK A DEVICE FOR DETAILS · BADGE = HIGHEST OPEN THREAT LEVEL · RED BLINK = OFFLINE"}</div></section>}
+          {tab === "topology" && <section className="noc-card"><h2>{site === null ? (snap.sites.length ? "Global backbone" : "Device topology") : snap.sites.find((s) => s.site_id === site)?.name + " — site topology"} {site !== null && <button className="nbtn ghost" onClick={() => setSite(null)}>← Backbone</button>}</h2>
+            <Topology snap={snap} site={site} onSite={setSite} onDev={setDev} /><div className="noc-hint">{site === null ? (snap.sites.length ? "CLICK A SITE TO DRILL IN · LINE LABELS ARE LINK CAPACITY" : "NO SITES REGISTERED YET · EVERY DISCOVERED DEVICE IS SHOWN BY ROLE · CLICK A DEVICE FOR DETAILS") : "CLICK A DEVICE FOR DETAILS · BADGE = HIGHEST OPEN THREAT LEVEL · RED BLINK = OFFLINE"}</div></section>}
 
           {tab === "threats" && <>
             <div className="lvtiles">{LEVELS.map((l) => { const n = snap.by_level.find((b) => b.level === l.n)?.n ?? 0; return <button key={l.n} className={lvFilter === l.n ? "on" : ""} style={{ ["--c" as string]: l.color }} onClick={() => setLvFilter(lvFilter === l.n ? null : l.n)}><b>{l.n}</b><span>{l.name}</span><small>{l.hint}</small><em>{n}</em></button>; })}</div>
@@ -202,11 +210,7 @@ export default function NocCenter() {
             <RaiseForm snap={snap} canWrite={canWrite} act={act} />
           </>}
 
-          {tab === "tickets" && (guard("the ticket queue") ?? <>
-            <div className="noc-row"><h2>Ticket queue</h2><NewTicket snap={snap} canWrite={canWrite} act={act} /></div>
-            <div className="kanban">{(["new", "triaged", "in_progress", "resolved"] as TStatus[]).map((s) => <div key={s} className="kcol"><h3>{TS_LABEL[s]} <em>{tickets!.filter((t) => t.status === s && (site === null || byName.get(t.device_id ?? -1)?.site_id === site || t.device_id === null)).length}</em></h3>
-              {tickets!.filter((t) => t.status === s && (site === null || byName.get(t.device_id ?? -1)?.site_id === site || t.device_id === null)).slice(0, 14).map((t) => <div key={t.ticket_id} className={"kcard" + (ticket === t.ticket_id ? " sel" : "")} style={{ ["--c" as string]: lc(t.level) }} onClick={() => setTicket(t.ticket_id)}><div className="kh"><b>#{t.ticket_id}</b><Lvl n={t.level} /></div><p>{t.subject}</p><div className="kf"><span>{t.assignee ?? "unassigned"}</span>{sla(t)}</div></div>)}</div>)}</div>
-          </>)}
+          {tab === "tickets" && (guard("the ticket queue") ?? <TicketsView snap={snap} tickets={tickets!} canWrite={canWrite} act={act} site={site} byName={byName} selId={ticket} onOpen={setTicket} sla={sla} />)}
 
           {tab === "queues" && (guard("the job and error queues") ?? <QueuesView snap={snap} canWrite={canWrite} act={act} />)}
 
@@ -216,7 +220,7 @@ export default function NocCenter() {
             <div className="ntable"><div className="nth inv"><span>STATUS</span><span>HOSTNAME</span><span>IP</span><span>TYPE</span><span>SITE</span><span>CPU</span><span>MEM</span><span>LATENCY</span><span>PORTS</span></div>
               {devs.filter((d) => (typeF === "all" || d.hardware_type === typeF) && (statF === "all" || d.status === statF) && (!q || `${d.hostname} ${d.ip_address} ${d.role}`.toLowerCase().includes(q.toLowerCase()))).slice(0, 80).map((d) => <div key={d.device_id} className="ntr inv click" onClick={() => setDev(d)}><span style={{ color: ST[d.status] }}>● {d.status}</span><span>{d.hostname}</span><span>{d.ip_address}</span><span>{d.hardware_type}</span><span>{siteName(d.site_id)}</span><span><Bar v={d.cpu_percent} /></span><span><Bar v={d.memory_percent} /></span><span>{d.latency_ms == null ? "—" : Number(d.latency_ms).toFixed(1) + " ms"}</span><span>{d.ports_total ? `${d.ports_used}/${d.ports_total}` : "—"}</span></div>)}</div></section>}
 
-          {tab === "admin" && <div className="noc-admin"><div className="noc-hint" style={{ marginBottom: 10 }}>ADMIN CONSOLE · DEVICE REGISTRATION, INCIDENT RECORDS, POLICIES AND AUDIT TRAIL (REQUIRES SIGN-IN)</div><AdminConsole /></div>}
+          {tab === "admin" && <div className="noc-admin"><AdminConsole /></div>}
         </main>
       </div>
 
@@ -241,13 +245,6 @@ function RaiseForm({ snap, canWrite, act }: { snap: Snap; canWrite: boolean; act
     <button className="nbtn" disabled={!canWrite || !m.trim()} title={canWrite ? "" : "Sign in first"} onClick={async () => { await act((a) => a.raise(lv, cat, m.trim(), d ? Number(d) : null)); setM(""); }}>Raise</button></div>
     <div className="noc-hint">LEVEL 3 AND ABOVE OPENS A TICKET AUTOMATICALLY THROUGH THE QUEUE · LEVEL 5 ALSO PAGES ON-CALL</div></section>;
 }
-function NewTicket({ snap, canWrite, act }: { snap: Snap; canWrite: boolean; act: (f: (a: NocApi) => Promise<unknown>) => Promise<void> }) {
-  const [open, setOpen] = useState(false); const [s, setS] = useState(""); const [lv, setLv] = useState(2); const [d, setD] = useState("");
-  return open ? <div className="noc-row"><input className="pf-in" placeholder="Subject" maxLength={160} value={s} onChange={(e) => setS(e.target.value)} /><select className="nsel" value={lv} onChange={(e) => setLv(+e.target.value)}>{LEVELS.map((l) => <option key={l.n} value={l.n}>L{l.n} {l.name}</option>)}</select>
-    <select className="nsel" value={d} onChange={(e) => setD(e.target.value)}><option value="">No device</option>{snap.devices.slice(0, 200).map((x) => <option key={x.device_id} value={x.device_id}>{x.hostname}</option>)}</select>
-    <button className="nbtn" disabled={!canWrite || !s.trim()} onClick={async () => { await act((a) => a.createTicket(s.trim(), s.trim(), lv, d ? Number(d) : null)); setS(""); setOpen(false); }}>Create</button><button className="nbtn ghost" onClick={() => setOpen(false)}>Cancel</button></div>
-    : <button className="nbtn" onClick={() => setOpen(true)}>＋ New ticket</button>;
-}
 function TicketDrawer({ t, snap, canWrite, act, close }: { t: Tk; snap: Snap; canWrite: boolean; act: (f: (a: NocApi) => Promise<unknown>) => Promise<void>; close: () => void }) {
   const [acts, setActs] = useState<Act[]>([]); const [c, setC] = useState(""); const apiAct = useRef(act); apiAct.current = act;
   useEffect(() => { let on = true; const load = () => apiAct.current(async (a) => { const r = await a.activity(t.ticket_id); if (on) setActs(r); }); load(); const i = setInterval(load, 3000); return () => { on = false; clearInterval(i); }; }, [t.ticket_id]);
@@ -257,7 +254,7 @@ function TicketDrawer({ t, snap, canWrite, act, close }: { t: Tk; snap: Snap; ca
     <div className="noc-row">{next && <button className="nbtn" disabled={!canWrite} onClick={() => act((a) => a.patchTicket(t.ticket_id, { status: next }))}>Move to {TS_LABEL[next]} →</button>}
       {me && t.assignee !== me && <button className="nbtn ghost" disabled={!canWrite} onClick={() => act((a) => a.patchTicket(t.ticket_id, { assignee: me }))}>Assign to me</button>}
       {t.level < 5 && <button className="nbtn ghost" disabled={!canWrite} onClick={() => act((a) => a.patchTicket(t.ticket_id, { level: t.level + 1 }))}>Escalate ▲</button>}{t.level > 1 && <button className="nbtn ghost" disabled={!canWrite} onClick={() => act((a) => a.patchTicket(t.ticket_id, { level: t.level - 1 }))}>De-escalate ▼</button>}</div>
-    <h3>Activity</h3><div className="acts-log">{acts.map((a) => <div key={a.activity_id}><b>{a.actor}</b> <em>{a.kind}</em><p>{a.message}</p><small>{ago(a.created_at)} ago</small></div>)}{!acts.length && <div className="noc-empty">No activity yet.</div>}</div>
+    <TicketDetails t={t} /><h3>Activity</h3><div className="acts-log">{acts.map((a) => <div key={a.activity_id}><b>{a.actor}</b> <em>{a.kind}</em><p>{a.message}</p><small>{ago(a.created_at)} ago</small></div>)}{!acts.length && <div className="noc-empty">No activity yet.</div>}</div>
     <div className="noc-row"><input className="pf-in" style={{ flex: 1 }} placeholder="Add a comment…" maxLength={500} value={c} onChange={(e) => setC(e.target.value)} /><button className="nbtn" disabled={!canWrite || !c.trim()} onClick={async () => { await act((a) => a.comment(t.ticket_id, c.trim())); setC(""); }}>Post</button></div></aside>;
 }
 function QueuesView({ snap, canWrite, act }: { snap: Snap; canWrite: boolean; act: (f: (a: NocApi) => Promise<unknown>) => Promise<void> }) {
@@ -265,6 +262,10 @@ function QueuesView({ snap, canWrite, act }: { snap: Snap; canWrite: boolean; ac
   const statCol: Record<string, string> = { queued: "#ffd24a", processing: "#3dd5f3", done: "#3dffa0", failed: "#ff3b5c" };
   return <>
     <div className="noc-kpis">{["queued", "processing", "done", "failed"].map((s) => <div key={s} className="nk"><span>{s.toUpperCase()}</span><b style={{ color: statCol[s] }}>{n(s)}</b><small>jobs</small></div>)}<div className="nk"><span>ERROR QUEUE</span><b className={snap.error_stats?.unresolved ? "bad" : ""}>{snap.error_stats?.unresolved ?? 0}</b><small>unresolved of {snap.error_stats?.total ?? 0}</small></div></div>
+    <div className="noc-grid2">
+      <section className="noc-card"><h2>Priority lanes <small>jobs waiting, highest first</small></h2><div className="qlanes">{[5, 4, 3, 2, 1].map((p) => { const cnt = (x: number) => jobs.filter((j) => j.priority === x && (j.status === "queued" || j.status === "processing")).length; const mx = Math.max(1, ...[5, 4, 3, 2, 1].map(cnt)); return <div key={p} style={{ ["--c" as string]: lc(p) }}><b>P{p}</b><span>{ln(p)}</span><i><u style={{ width: (cnt(p) / mx) * 100 + "%" }} /></i><em>{cnt(p)}</em></div>; })}</div></section>
+      <section className="noc-card"><h2>How the queue works</h2><ol className="qhow"><li><b>Enqueue</b><span>Work is added with a priority from 1 to 5.</span></li><li><b>Run</b><span>A worker always takes the highest priority job first.</span></li><li><b>Retry</b><span>A failing job waits 5 s, 10 s, 20 s, then tries again.</span></li><li><b>Error queue</b><span>After its last try it moves to the error queue to requeue or dismiss.</span></li></ol></section>
+    </div>
     <section className="noc-card"><h2>Enqueue work</h2><div className="noc-row"><select className="nsel" value={type} onChange={(e) => setType(e.target.value)}>{JOB_TYPES.map((t) => <option key={t}>{t}</option>)}</select>
       <select className="nsel" value={pr} onChange={(e) => setPr(+e.target.value)}>{[1, 2, 3, 4, 5].map((p) => <option key={p} value={p}>Priority {p}{p === 5 ? " (first)" : ""}</option>)}</select>
       <button className="nbtn" disabled={!canWrite} onClick={() => act((a) => a.enqueue(type, pr))}>Enqueue</button><button className="nbtn ghost" disabled={!canWrite} onClick={() => act((a) => a.enqueue("test.fail", 3, null, 2))}>⚡ Inject failing job</button>

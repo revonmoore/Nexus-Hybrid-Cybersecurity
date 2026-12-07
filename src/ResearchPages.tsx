@@ -155,7 +155,7 @@ export function BotnetPage({ go }: { go?: (id: string) => void }) {
                     const lo = Math.min(...v), hi = Math.max(...v), span = hi - lo || 1;
                     const pos = (x: number) => `${6 + ((x - lo) / span) * 88}%`;
                     return (
-                      <div className="nm-feat" key={f.name}><span title={FEAT_PLAIN[f.name] ?? ""}>{f.name}{FEAT_PLAIN[f.name] && <small style={{ display: "block", opacity: 0.6, fontSize: 11, fontWeight: 400 }}>{FEAT_PLAIN[f.name]}</small>}</span>
+                      <div className="nm-feat" key={f.name}><span title={FEAT_PLAIN[f.name] ?? ""}>{f.name}{FEAT_PLAIN[f.name] && <small style={{ display: "block", opacity: 0.6, fontSize: 14.9, fontWeight: 400 }}>{FEAT_PLAIN[f.name]}</small>}</span>
                         <div className="t"><i style={{ left: pos(v[1]), background: "#00d8c8" }} title="normal median" /><i style={{ left: pos(v[2]), background: "#9b5de5" }} title="bot median" /><i style={{ left: pos(v[0]), background: "#fff", boxShadow: "0 0 8px #fff" }} title="this flow" /></div>
                         <span className="nm-mono">{f.value.toLocaleString("en-US", { maximumFractionDigits: 2 })}</span></div>
                     );
@@ -164,7 +164,7 @@ export function BotnetPage({ go }: { go?: (id: string) => void }) {
                   <table style={{ marginTop: 10 }}><thead><tr><th>Detector</th><th>Verdict</th><th>Score</th><th>What it means</th></tr></thead><tbody>
                     {Object.entries(cur.prediction.models).map(([m, p]) => (
                       <tr key={m}><td>{m}</td><td>{p.flagged_as_botnet ? "Flagged as botnet" : "Normal"}</td><td className="nm-mono">{p.anomaly_score.toFixed(3)}</td>
-                        <td><span className={`pill ${p.outcome === "true_positive" || p.outcome === "true_negative" ? "ok" : "bad"}`}>{p.outcome.replace("_", " ").toUpperCase()}</span> <span style={{ fontSize: 12, opacity: 0.8 }}>{OUTCOME_PLAIN[p.outcome] ?? ""}</span></td></tr>
+                        <td><span className={`pill ${p.outcome === "true_positive" || p.outcome === "true_negative" ? "ok" : "bad"}`}>{p.outcome.replace("_", " ").toUpperCase()}</span> <span style={{ fontSize: 16, opacity: 0.8 }}>{OUTCOME_PLAIN[p.outcome] ?? ""}</span></td></tr>
                     ))}
                   </tbody></table></>}
               </div>
@@ -241,7 +241,7 @@ export function ModelsPage({ go }: { go?: (id: string) => void }) {
         {!colabOn && (<>
         <HowItWorks scene="bars" steps={[{ label: "Split", text: "Flows are cut into time-ordered blocks, then split 70/30 by block." }, { label: "Train", text: `${data.models.length} models learn from the training blocks only.` }, { label: "Test", text: `Each model scores ${nf(data.test_rows)} flows it has never seen.` }, { label: "Measure", text: "Precision, recall, F1 and a 95% range are calculated for each." }, { label: "Rank", text: "The leaderboard sorts the models so the strongest and weakest stand out." }]} />
         <div className="nm-kpis">
-          <div className="nm-kpi"><div className="l">Top model</div><div className="v" style={{ fontSize: 20 }}>{best.model}</div><div className="s">F1 {f3(best.f1)} ({f3(best.f1_ci_low)} to {f3(best.f1_ci_high)})</div></div>
+          <div className="nm-kpi"><div className="l">Top model</div><div className="v" style={{ fontSize: 22 }}>{best.model}</div><div className="s">F1 {f3(best.f1)} ({f3(best.f1_ci_low)} to {f3(best.f1_ci_high)})</div></div>
           <div className="nm-kpi"><div className="l">Test flows</div><div className="v">{nf(data.test_rows)}</div><div className="s">{data.test_bot} botnet flows</div></div>
           <div className="nm-kpi"><div className="l">Trained on</div><div className="v">{nf(data.train_rows)}</div><div className="s">{data.train_bot} botnet flows</div></div>
           <div className="nm-kpi"><div className="l">Best normal-only detector</div><div className="v">{f3(bestDet.f1)}</div><div className="s">{bestDet.model} F1</div></div>
@@ -261,7 +261,7 @@ export function ModelsPage({ go }: { go?: (id: string) => void }) {
           <select className="nm-sel" aria-label="Model B" value={mb.model} onChange={(e) => setB(e.target.value)}>{data.models.map((m) => <option key={m.model}>{m.model}</option>)}</select></div>
           <div className="nm-cmp" style={{ marginTop: 14 }}><Cmp m={ma} /><Cmp m={mb} /></div></div>
         <div className="nm-card"><h2>What the results say</h2>
-          <ul style={{ margin: 0, paddingLeft: 18, lineHeight: 1.8, fontSize: 14 }}>
+          <ul style={{ margin: 0, paddingLeft: 18, lineHeight: 1.8, fontSize: 17.6 }}>
             <li>{best.model} scores the highest F1 ({f3(best.f1)}), with {best.fp} false alarms and {best.fn} missed botnet flows.</li>
             <li>The best model that learned from normal traffic only is {bestDet.model} at F1 {f3(bestDet.f1)}, compared with {f3(best.f1)} for the best supervised model. Labeled examples matter a great deal here.</li>
             {hiRecLowPrec.length > 0 && <li>{hiRecLowPrec.map((m) => m.model).join(" and ")} catch every botnet flow (recall 1.00) but with precision {hiRecLowPrec.map((m) => m.precision.toFixed(2)).join(" and ")}, so most of their alerts are false alarms.</li>}

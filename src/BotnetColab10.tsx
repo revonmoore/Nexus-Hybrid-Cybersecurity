@@ -28,13 +28,13 @@ const PLAN: { name: string; task: string; why: string; idea: string }[] = [
 const COL = ["#38e8d0", "#ffb86b", "#7aa6d1", "#ff6b8a", "#c792ea", "#a6e22e", "#f78c6c", "#82aaff", "#ffd866", "#9aa5ce"];
 
 function LineChart({ d, kind, sel }: { d: Data; kind: "roc" | "pr"; sel: string }) {
-  const W = 420, H = 330, P = 42; const X = (v: number) => P + v * (W - P - 12), Y = (v: number) => H - P - v * (H - P - 12);
+  const W = 440, H = 340, P = 62; const X = (v: number) => P + v * (W - P - 12), Y = (v: number) => H - P - v * (H - P - 12);
   const names = d.models.map((m) => m.model);
   return (
     <svg viewBox={`0 0 ${W} ${H}`} className="bm-svg" role="img" aria-label={kind === "roc" ? "ROC curves" : "Precision-recall curves"}>
-      {[0, 0.25, 0.5, 0.75, 1].map((t) => <g key={t}><line x1={X(t)} x2={X(t)} y1={Y(0)} y2={Y(1)} stroke="rgba(255,255,255,.07)" /><line x1={X(0)} x2={X(1)} y1={Y(t)} y2={Y(t)} stroke="rgba(255,255,255,.07)" /><text x={X(t)} y={H - P + 14} fontSize="9" textAnchor="middle" fill="#7f8db3">{t}</text><text x={P - 6} y={Y(t) + 3} fontSize="9" textAnchor="end" fill="#7f8db3">{t}</text></g>)}
-      <text x={W / 2} y={H - 6} fontSize="11" textAnchor="middle" fill="#b9c6e8">{kind === "roc" ? "False alarm rate →" : "Recall →"}</text>
-      <text transform={`translate(11 ${H / 2}) rotate(-90)`} fontSize="11" textAnchor="middle" fill="#b9c6e8">{kind === "roc" ? "Bots found →" : "Precision →"}</text>
+      {[0, 0.25, 0.5, 0.75, 1].map((t) => <g key={t}><line x1={X(t)} x2={X(t)} y1={Y(0)} y2={Y(1)} stroke="rgba(255,255,255,.07)" /><line x1={X(0)} x2={X(1)} y1={Y(t)} y2={Y(t)} stroke="rgba(255,255,255,.07)" /><text x={X(t)} y={H - P + 16} fontSize="11.5" textAnchor="middle" fill="#7f8db3">{t}</text><text x={P - 6} y={Y(t) + 4} fontSize="11.5" textAnchor="end" fill="#7f8db3">{t}</text></g>)}
+      <text x={W / 2} y={H - 6} fontSize="12.5" textAnchor="middle" fill="#b9c6e8">{kind === "roc" ? "False alarm rate →" : "Recall →"}</text>
+      <text transform={`translate(11 ${H / 2}) rotate(-90)`} fontSize="12.5" textAnchor="middle" fill="#b9c6e8">{kind === "roc" ? "Bots found →" : "Precision →"}</text>
       {kind === "roc" && <line x1={X(0)} y1={Y(0)} x2={X(1)} y2={Y(1)} stroke="#667" strokeDasharray="4 4" />}
       {names.map((n, i) => { const pts = d.curves?.[n]?.[kind]; if (!pts) return null; const on = sel === n;
         return <polyline key={n} fill="none" stroke={COL[i % COL.length]} strokeWidth={on ? 3 : 1.3} opacity={on ? 1 : 0.55} points={pts.map(([a, b]) => `${X(a)},${Y(b)}`).join(" ")}><title>{n}</title></polyline>; })}

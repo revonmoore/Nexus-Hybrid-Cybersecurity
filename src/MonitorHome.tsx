@@ -60,7 +60,7 @@ export function Spark({ data, color, unit, max }: { data: (number | null)[]; col
       {d && <path d={d} fill="none" stroke={color} strokeWidth={2} strokeLinejoin="round" style={{ filter: `drop-shadow(0 0 5px ${color})` }} />}
       {lv != null && <><circle cx={x(li)} cy={y(lv)} r={9} fill={color} opacity=".18"><animate attributeName="r" values="4;11;4" dur="2s" repeatCount="indefinite" /></circle><circle cx={x(li)} cy={y(lv)} r={3.5} fill={color} /></>}
       {data.map((v, i) => v == null ? <circle key={i} cx={x(i)} cy={H - 18} r={3} fill="#ef4444" /> : null)}
-      <text x={W - 40} y={H - 4}>{unit}</text>
+      <text x={W - 6} y={H - 4} textAnchor="end">{unit}</text>
     </svg>
   );
 }
@@ -228,7 +228,7 @@ export default function MonitorHome({ go }: { go: (id: string) => void }) {
             <h2>Connection test</h2>
             <div className="sub">Sends 20 probes to measure latency, jitter and loss, then downloads a 2 MB file to measure speed.</div>
             <div className="nm-row"><button className="nm-btn" disabled={running} onClick={runTest}>{running ? "Testing…" : "Run connection test"}</button>
-              {test && <span style={{ fontSize: 12, color: "var(--mut)" }}>Last run {clock(test.at)}</span>}</div>
+              {test && <span style={{ fontSize: 16, color: "var(--mut)" }}>Last run {clock(test.at)}</span>}</div>
             {test && (
               <table style={{ marginTop: 14 }}><tbody>
                 <tr><td>Latency (min / avg / max)</td><td>{fmt(test.min)} / {fmt(test.avg)} / {fmt(test.max)} ms</td></tr>
@@ -249,7 +249,7 @@ export default function MonitorHome({ go }: { go: (id: string) => void }) {
                   strokeDasharray={`${(score / 100) * 314} 314`} transform="rotate(-90 60 60)" />
                 <text x="60" y="66" textAnchor="middle" style={{ fill: "#e6edf7", fontSize: 28, fontWeight: 700 }}>{score}</text>
               </svg>
-              <div style={{ fontSize: 13, lineHeight: 1.7 }}>
+              <div style={{ fontSize: 17.1, lineHeight: 1.7 }}>
                 <div><span className={`pill ${grade}`}>{grade === "ok" ? "Strong" : grade === "warn" ? "Fair" : "Weak"}</span></div>
                 <div>Downlink estimate: {conn?.downlink != null ? `${conn.downlink} Mbps` : "not exposed"}</div>
                 <div>Browser RTT estimate: {conn?.rtt != null ? `${conn.rtt} ms` : "not exposed"}</div>
@@ -280,7 +280,7 @@ export default function MonitorHome({ go }: { go: (id: string) => void }) {
           <div className="nm-card" id="nm-svc"><h2>Service health</h2><div className="sub">Each service is requested directly and timed.</div>
             <table><thead><tr><th>Service</th><th>Status</th><th>Response</th></tr></thead><tbody>
               {svcs.map((s) => (
-                <tr key={s.name}><td>{s.name}<div style={{ fontSize: 11, color: "var(--mut)" }}>{s.note}</div></td>
+                <tr key={s.name}><td>{s.name}<div style={{ fontSize: 14.9, color: "var(--mut)" }}>{s.note}</div></td>
                   <td><span className={`pill ${s.level}`}>{s.level === "ok" ? "UP" : s.level === "bad" ? "DOWN" : s.level === "warn" ? "SLOW" : "N/A"}</span></td>
                   <td>{s.ms == null ? "--" : `${s.ms.toFixed(0)} ms`}</td></tr>
               ))}

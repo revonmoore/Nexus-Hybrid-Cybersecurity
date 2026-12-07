@@ -1858,7 +1858,7 @@ export default function NexusAI({ page, setPage, onThemeChange }: NexusAIProps) 
             position: "absolute", bottom: 66, right: 0, whiteSpace: "nowrap",
             background: "rgba(3,6,22,0.95)", border: "1px solid var(--glass-border-col,rgba(155,93,229,0.32))",
             borderRadius: 4, padding: "5px 10px",
-            fontFamily: "var(--font-mono,'Courier New',monospace)", fontSize: 11,
+            fontFamily: "var(--font-mono,'Courier New',monospace)", fontSize: 14.9,
             color: "var(--primary,#00d2c8)", letterSpacing: "0.08em",
             pointerEvents: "none",
           }}>
@@ -1903,7 +1903,7 @@ export default function NexusAI({ page, setPage, onThemeChange }: NexusAIProps) 
           }}
         >
           <NexusIcon size={20} />
-          <span style={{ fontFamily: "var(--font-display,'Orbitron',monospace)", fontSize: 12, fontWeight: 700, color: "var(--primary,#00d2c8)", letterSpacing: "0.15em" }}>NEXUS AI</span>
+          <span style={{ fontFamily: "var(--font-display,'Orbitron',monospace)", fontSize: 16, fontWeight: 700, color: "var(--primary,#00d2c8)", letterSpacing: "0.15em" }}>NEXUS AI</span>
           <OnlineDot />
         </button>
       ) : (
@@ -1914,13 +1914,13 @@ export default function NexusAI({ page, setPage, onThemeChange }: NexusAIProps) 
               <div style={{ display: "flex", alignItems: "center", gap: 9 }}>
                 <NexusIcon size={22} />
                 <div>
-                  <div style={{ fontFamily: "var(--font-display,'Orbitron',monospace)", fontSize: 13, fontWeight: 700, color: "var(--primary,#00d2c8)", letterSpacing: "0.2em", lineHeight: 1.2 }}>NEXUS AI</div>
-                  <div style={{ fontFamily: "var(--font-mono,'Courier New',monospace)", fontSize: 8.5, color: "rgba(140,160,220,0.55)", letterSpacing: "0.1em", marginTop: 1 }}>SITE &amp; CYBERSECURITY ASSISTANT</div>
+                  <div style={{ fontFamily: "var(--font-display,'Orbitron',monospace)", fontSize: 17.1, fontWeight: 700, color: "var(--primary,#00d2c8)", letterSpacing: "0.2em", lineHeight: 1.2 }}>NEXUS AI</div>
+                  <div style={{ fontFamily: "var(--font-mono,'Courier New',monospace)", fontSize: 14.3, color: "rgba(140,160,220,0.55)", letterSpacing: "0.1em", marginTop: 1 }}>SITE &amp; CYBERSECURITY ASSISTANT</div>
                 </div>
               </div>
               <div style={{ display: "flex", alignItems: "center", gap: 4 }}>
                 <OnlineDot />
-                <span style={{ fontFamily: "var(--font-mono,'Courier New',monospace)", fontSize: 9, color: "rgba(80,200,120,0.7)", marginRight: 6 }}>ONLINE</span>
+                <span style={{ fontFamily: "var(--font-mono,'Courier New',monospace)", fontSize: 14.3, color: "rgba(80,200,120,0.7)", marginRight: 6 }}>ONLINE</span>
                 <HeaderBtn onClick={() => setMinimized(true)} title="Minimize" aria-label="Minimize NEXUS AI">—</HeaderBtn>
                 <HeaderBtn onClick={() => processInput("clear chat")} title="Clear conversation" aria-label="Clear conversation">⌫</HeaderBtn>
                 <HeaderBtn onClick={() => setOpen(false)} title="Close" aria-label="Close NEXUS AI">✕</HeaderBtn>
@@ -1933,7 +1933,7 @@ export default function NexusAI({ page, setPage, onThemeChange }: NexusAIProps) 
             {messages.length === 0 && (
               <div style={{ textAlign: "center", padding: "40px 16px", opacity: 0.35 }}>
                 <NexusIcon size={40} />
-                <div style={{ fontFamily: "var(--font-mono,'Courier New',monospace)", fontSize: 11, color: "rgba(140,160,220,0.6)", marginTop: 10, letterSpacing: "0.06em" }}>AWAITING INPUT</div>
+                <div style={{ fontFamily: "var(--font-mono,'Courier New',monospace)", fontSize: 14.9, color: "rgba(140,160,220,0.6)", marginTop: 10, letterSpacing: "0.06em" }}>AWAITING INPUT</div>
               </div>
             )}
             {messages.map((msg) => (
@@ -1950,7 +1950,7 @@ export default function NexusAI({ page, setPage, onThemeChange }: NexusAIProps) 
             {typing && (
               <div style={{ display: "flex", alignItems: "center", gap: 8, padding: "8px 10px" }}>
                 <NexusIcon size={14} />
-                <span style={{ fontFamily: "var(--font-mono,'Courier New',monospace)", fontSize: 10, color: "rgba(120,140,200,0.5)", letterSpacing: "0.06em" }}>NEXUS AI is thinking</span>
+                <span style={{ fontFamily: "var(--font-mono,'Courier New',monospace)", fontSize: 14.3, color: "rgba(120,140,200,0.5)", letterSpacing: "0.06em" }}>NEXUS AI is thinking</span>
                 <div className="nexus-typing-dots"><span /><span /><span /></div>
               </div>
             )}
@@ -1971,7 +1971,7 @@ export default function NexusAI({ page, setPage, onThemeChange }: NexusAIProps) 
                       boxShadow: listening ? "0 0 7px rgba(80,210,100,0.7)" : "0 0 7px rgba(0,200,185,0.6)",
                       animation: "nexus-online-pulse 1.2s ease-in-out infinite",
                     }} />
-                    <span style={{ fontFamily: "var(--font-mono,'Courier New',monospace)", fontSize: 9,
+                    <span style={{ fontFamily: "var(--font-mono,'Courier New',monospace)", fontSize: 14.3,
                       letterSpacing: "0.12em",
                       color: listening ? "rgba(80,210,100,0.9)" : "rgba(0,210,200,0.85)" }}>
                       {listening ? "LISTENING..." : "NEXUS SPEAKING"}
@@ -1984,13 +1984,13 @@ export default function NexusAI({ page, setPage, onThemeChange }: NexusAIProps) 
                     padding: "1px 8px", cursor: "pointer",
                     color: "rgba(220,80,80,0.8)",
                     fontFamily: "var(--font-mono,'Courier New',monospace)",
-                    fontSize: 9, letterSpacing: "0.1em",
+                    fontSize: 14.3, letterSpacing: "0.1em",
                   }}>
                     ■ STOP SPEAKING
                   </button>
                 )}
                 {micError && !listening && !speaking && (
-                  <span style={{ fontFamily: "var(--font-mono,'Courier New',monospace)", fontSize: 9,
+                  <span style={{ fontFamily: "var(--font-mono,'Courier New',monospace)", fontSize: 14.3,
                     color: "rgba(255,150,80,0.8)", letterSpacing: "0.06em" }}>
                     ⚠ {micError}
                   </span>
@@ -2036,7 +2036,7 @@ export default function NexusAI({ page, setPage, onThemeChange }: NexusAIProps) 
                   padding: "8px 10px",
                   color: "rgba(220,235,255,0.9)",
                   fontFamily: "var(--font-mono,'Courier New',monospace)",
-                  fontSize: 12,
+                  fontSize: 16,
                   resize: "none",
                   outline: "none",
                   lineHeight: 1.5,
@@ -2047,7 +2047,7 @@ export default function NexusAI({ page, setPage, onThemeChange }: NexusAIProps) 
               />
 
               {input && (
-                <button onClick={() => setInput("")} aria-label="Clear input" style={{ background: "none", border: "none", cursor: "pointer", color: "rgba(140,160,220,0.4)", fontSize: 14, paddingBottom: 4, flexShrink: 0 }}>×</button>
+                <button onClick={() => setInput("")} aria-label="Clear input" style={{ background: "none", border: "none", cursor: "pointer", color: "rgba(140,160,220,0.4)", fontSize: 17.6, paddingBottom: 4, flexShrink: 0 }}>×</button>
               )}
 
               {/* Voice response toggle — speaker icon */}
@@ -2135,7 +2135,7 @@ function MessageBubble({
           borderRadius: isAI ? "2px 8px 8px 8px" : "8px 2px 8px 8px",
           padding: "8px 11px",
           fontFamily: "var(--font-body,'Rajdhani',sans-serif)",
-          fontSize: 13, lineHeight: 1.55,
+          fontSize: 17.1, lineHeight: 1.55,
           color: isAI ? "rgba(210,225,255,0.88)" : "rgba(230,245,255,0.95)",
           wordBreak: "break-word",
           whiteSpace: isAI ? "normal" : "pre-line",
@@ -2151,7 +2151,7 @@ function MessageBubble({
           border: "1px solid var(--primary,#00d2c8)",
           borderRadius: 4, padding: "5px 12px",
           color: "var(--primary,#00d2c8)",
-          fontFamily: "var(--font-display,'Orbitron',monospace)", fontSize: 9, fontWeight: 700,
+          fontFamily: "var(--font-display,'Orbitron',monospace)", fontSize: 14.3, fontWeight: 700,
           letterSpacing: "0.14em", cursor: "pointer", transition: "background 0.18s",
         }}>
           {msg.navButton.label}
@@ -2166,7 +2166,7 @@ function MessageBubble({
               border: "1px solid rgba(150,100,220,0.3)",
               borderRadius: 3, padding: "3px 8px",
               color: "rgba(200,215,255,0.75)",
-              fontFamily: "var(--font-display,'Orbitron',monospace)", fontSize: 9,
+              fontFamily: "var(--font-display,'Orbitron',monospace)", fontSize: 14.3,
               letterSpacing: "0.1em", cursor: "pointer",
             }}>
               {THEME_LABELS[t]}
@@ -2180,12 +2180,12 @@ function MessageBubble({
           <button onClick={() => onClearConfirm(false)} style={{
             background: "transparent", border: "1px solid rgba(140,160,220,0.3)", borderRadius: 4,
             padding: "4px 12px", color: "rgba(170,185,225,0.7)",
-            fontFamily: "var(--font-display,'Orbitron',monospace)", fontSize: 9, letterSpacing: "0.1em", cursor: "pointer",
+            fontFamily: "var(--font-display,'Orbitron',monospace)", fontSize: 14.3, letterSpacing: "0.1em", cursor: "pointer",
           }}>CANCEL</button>
           <button onClick={() => onClearConfirm(true)} style={{
             background: "rgba(220,50,70,0.1)", border: "1px solid rgba(220,50,70,0.5)", borderRadius: 4,
             padding: "4px 12px", color: "rgba(255,100,110,0.85)",
-            fontFamily: "var(--font-display,'Orbitron',monospace)", fontSize: 9, letterSpacing: "0.1em", cursor: "pointer",
+            fontFamily: "var(--font-display,'Orbitron',monospace)", fontSize: 14.3, letterSpacing: "0.1em", cursor: "pointer",
           }}>CLEAR</button>
         </div>
       )}
@@ -2198,7 +2198,7 @@ function MessageBubble({
               border: "1px solid rgba(80,100,180,0.28)",
               borderRadius: 12, padding: "4px 10px",
               color: "rgba(170,190,240,0.7)",
-              fontFamily: "var(--font-mono,'Courier New',monospace)", fontSize: 10,
+              fontFamily: "var(--font-mono,'Courier New',monospace)", fontSize: 14.3,
               cursor: "pointer", letterSpacing: "0.03em",
             }}>
               {s}
@@ -2208,12 +2208,12 @@ function MessageBubble({
       )}
 
       <div style={{ display: "flex", alignItems: "center", gap: 8, marginLeft: isAI ? 20 : 0, marginTop: -1 }}>
-        <span style={{ fontFamily: "var(--font-mono,'Courier New',monospace)", fontSize: 9, color: "rgba(100,120,170,0.38)", letterSpacing: "0.04em" }}>{msg.time}</span>
+        <span style={{ fontFamily: "var(--font-mono,'Courier New',monospace)", fontSize: 14.3, color: "rgba(100,120,170,0.38)", letterSpacing: "0.04em" }}>{msg.time}</span>
         {isAI && (
           <button onClick={() => onCopy(msg.id, msg.text)} aria-label="Copy response" style={{
             background: "none", border: "none", cursor: "pointer",
             color: msg.copied ? "rgba(80,200,130,0.8)" : "rgba(100,120,170,0.4)",
-            fontSize: 10, padding: 0, transition: "color 0.2s",
+            fontSize: 14.3, padding: 0, transition: "color 0.2s",
             fontFamily: "var(--font-mono,'Courier New',monospace)", letterSpacing: "0.04em",
           }}>
             {msg.copied ? "COPIED" : "COPY"}
@@ -2231,7 +2231,7 @@ function HeaderBtn({ children, onClick, title, "aria-label": label }: {
     <button onClick={onClick} title={title} aria-label={label} style={{
       background: "none", border: "1px solid rgba(100,120,200,0.15)", borderRadius: 3,
       width: 22, height: 22, display: "flex", alignItems: "center", justifyContent: "center",
-      cursor: "pointer", color: "rgba(140,160,220,0.55)", fontSize: 11,
+      cursor: "pointer", color: "rgba(140,160,220,0.55)", fontSize: 14.9,
       transition: "background 0.15s, color 0.15s",
     }}>
       {children}

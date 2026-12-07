@@ -138,22 +138,22 @@ export default function DigitalPersonPage({ ask }: { ask: (q: string) => Promise
   return (
     <section style={{ maxWidth: 1000, margin: "0 auto", padding: "28px 16px 60px", color: "#eaf2ff" }} aria-label="Digital assistant">
       <style>{"@keyframes nxPulse{0%{box-shadow:0 0 0 0 rgba(39,211,195,.6)}100%{box-shadow:0 0 0 22px rgba(39,211,195,0)}}@keyframes nxBar{0%,100%{height:5px}50%{height:22px}}"}</style>
-      <h1 style={{ margin: "0 0 6px" }}>Digital Assistant</h1>
+      <h1 style={{ margin: "0 0 8px", fontSize: "clamp(28px,2.6vw,38px)", lineHeight: 1.1, fontWeight: 800, letterSpacing: "-.02em" }}>Digital Assistant</h1>
       <p style={{ margin: "0 0 18px", opacity: 0.85 }}>Create a digital person from a photo, then talk to it. Ask about computer security, or tell it to change the site: &ldquo;set the background to dark blue&rdquo;.</p>
 
       {!avatar ? (
         <div style={{ display: "grid", gap: 16, gridTemplateColumns: "repeat(auto-fit,minmax(min(100%,300px),1fr))" }}>
           <div style={panel}>
-            <h2 style={{ marginTop: 0, fontSize: 18 }}>1. Upload a photo</h2>
-            <p style={{ fontSize: 14, opacity: 0.85 }}>Use a photo of yourself, or an avatar image you made with an AI avatar tool. PNG, JPEG or WebP, up to 5 MB.</p>
+            <h2 style={{ marginTop: 0, fontSize: 19.8 }}>1. Upload a photo</h2>
+            <p style={{ fontSize: 17.6, opacity: 0.85 }}>Use a photo of yourself, or an avatar image you made with an AI avatar tool. PNG, JPEG or WebP, up to 5 MB.</p>
             <input type="file" accept="image/png,image/jpeg,image/webp" aria-label="Upload a photo" onChange={e => onFile(e.target.files?.[0])} />
             {error && <p role="alert" style={{ color: "#ff9a9a" }}>{error}</p>}
             {source && <img src={source} alt="Your uploaded photo" style={{ width: 160, height: 160, objectFit: "cover", borderRadius: 12, marginTop: 12, display: "block" }} />}
-            <p style={{ fontSize: 12, opacity: 0.7, marginBottom: 0 }}>Privacy: the photo stays in this browser. It is not uploaded or saved, and it disappears when you close or reload the page.</p>
+            <p style={{ fontSize: 16, opacity: 0.7, marginBottom: 0 }}>Privacy: the photo stays in this browser. It is not uploaded or saved, and it disappears when you close or reload the page.</p>
           </div>
           <div style={panel}>
-            <h2 style={{ marginTop: 0, fontSize: 18 }}>2. Create the digital person</h2>
-            <p style={{ fontSize: 14, opacity: 0.85 }}>The photo is cropped and turned into an illustrated avatar on this page. This uses image processing in your browser. If you want an AI-generated avatar, make it in an AI avatar tool first and upload that image in step 1.</p>
+            <h2 style={{ marginTop: 0, fontSize: 19.8 }}>2. Create the digital person</h2>
+            <p style={{ fontSize: 17.6, opacity: 0.85 }}>The photo is cropped and turned into an illustrated avatar on this page. This uses image processing in your browser. If you want an AI-generated avatar, make it in an AI avatar tool first and upload that image in step 1.</p>
             <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
               <button style={{ ...btn, opacity: source ? 1 : 0.5 }} disabled={!source} onClick={() => create(false)}>Create from my photo</button>
               <button style={btn2} onClick={() => create(true)}>Use the default avatar</button>
@@ -167,26 +167,26 @@ export default function DigitalPersonPage({ ask }: { ask: (q: string) => Promise
             <div aria-hidden="true" style={{ height: 26, display: "flex", gap: 4, alignItems: "flex-end", justifyContent: "center", marginTop: 10 }}>
               {[0, 1, 2, 3, 4].map(i => <span key={i} style={{ width: 5, height: 5, background: "var(--primary, #27d3c3)", borderRadius: 3, animation: speaking ? `nxBar .${6 + i}s infinite` : "none" }} />)}
             </div>
-            <p style={{ margin: "8px 0", fontSize: 13, opacity: 0.8 }}>{speaking ? "Speaking…" : listening ? "Listening…" : "Ready"}</p>
+            <p style={{ margin: "8px 0", fontSize: 17.1, opacity: 0.8 }}>{speaking ? "Speaking…" : listening ? "Listening…" : "Ready"}</p>
             <div style={{ display: "flex", gap: 8, justifyContent: "center", flexWrap: "wrap" }}>
               <button style={btn2} onClick={() => { setVoiceOn(v => !v); if (ttsOk) window.speechSynthesis.cancel(); }} aria-pressed={voiceOn}>{voiceOn ? "Voice on" : "Voice off"}</button>
               <button style={btn2} onClick={() => { setAvatar(null); setTurns([]); if (ttsOk) window.speechSynthesis.cancel(); }}>Change photo</button>
             </div>
-            {!ttsOk && <p style={{ fontSize: 12, opacity: 0.7 }}>This browser cannot speak aloud, so answers appear as text.</p>}
+            {!ttsOk && <p style={{ fontSize: 16, opacity: 0.7 }}>This browser cannot speak aloud, so answers appear as text.</p>}
           </div>
 
           <div style={panel}>
             <div style={{ maxHeight: 340, overflowY: "auto", display: "grid", gap: 8 }} aria-live="polite">
               {turns.map((t, i) => (
-                <div key={i} style={{ justifySelf: t.who === "you" ? "end" : "start", maxWidth: "92%", background: t.who === "you" ? "rgba(39,211,195,.18)" : "rgba(255,255,255,.07)", borderRadius: 10, padding: "8px 12px", fontSize: 14, whiteSpace: "pre-wrap" }}>
-                  <strong style={{ fontSize: 11, opacity: 0.7, display: "block" }}>{t.who === "you" ? "You" : "Digital person"}</strong>{t.text}
+                <div key={i} style={{ justifySelf: t.who === "you" ? "end" : "start", maxWidth: "92%", background: t.who === "you" ? "rgba(39,211,195,.18)" : "rgba(255,255,255,.07)", borderRadius: 10, padding: "8px 12px", fontSize: 17.6, whiteSpace: "pre-wrap" }}>
+                  <strong style={{ fontSize: 14.9, opacity: 0.7, display: "block" }}>{t.who === "you" ? "You" : "Digital person"}</strong>{t.text}
                 </div>
               ))}
-              {busy && <div style={{ fontSize: 13, opacity: 0.7 }}>Thinking…</div>}
+              {busy && <div style={{ fontSize: 17.1, opacity: 0.7 }}>Thinking…</div>}
               <div ref={endRef} />
             </div>
             <div style={{ display: "flex", gap: 6, flexWrap: "wrap", margin: "12px 0" }}>
-              {STARTERS.map(s => <button key={s} style={{ ...btn2, padding: "5px 10px", fontSize: 12 }} onClick={() => void send(s)}>{s}</button>)}
+              {STARTERS.map(s => <button key={s} style={{ ...btn2, padding: "5px 10px", fontSize: 16 }} onClick={() => void send(s)}>{s}</button>)}
             </div>
             <form onSubmit={e => { e.preventDefault(); void send(input); }} style={{ display: "flex", gap: 8 }}>
               <input value={input} onChange={e => setInput(e.target.value)} maxLength={400} placeholder="Type a question or a command" aria-label="Message to the digital person"
@@ -194,7 +194,7 @@ export default function DigitalPersonPage({ ask }: { ask: (q: string) => Promise
               <button type="submit" style={btn} disabled={busy}>Send</button>
               {SRClass && <button type="button" style={btn2} onClick={listen} aria-pressed={listening}>{listening ? "Stop" : "Speak"}</button>}
             </form>
-            <p style={{ fontSize: 12, opacity: 0.65, marginBottom: 0 }}>Answers come from this site&rsquo;s stored security notes and can be incomplete or wrong. For real incidents, contact your IT or security team.</p>
+            <p style={{ fontSize: 16, opacity: 0.65, marginBottom: 0 }}>Answers come from this site&rsquo;s stored security notes and can be incomplete or wrong. For real incidents, contact your IT or security team.</p>
           </div>
         </div>
       )}

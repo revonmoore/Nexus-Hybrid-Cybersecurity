@@ -90,7 +90,7 @@ export function TrafficView() {
 
 export function SecurityView({ canWrite }: { canWrite: boolean }) {
   const { data, err, reload } = usePoll<Sec>("/api/noc/security", 5000);
-  const [ip, setIp] = useState(""); const [note, setNote] = useState("");
+  const [ip, setIp] = useState(""); const [note, setNote] = useState(""); const [lf, setLf] = useState<"review" | "approved" | "all">("review"); const [lq, setLq] = useState(""); const [limit, setLimit] = useState(20);
   const post = async (url: string, method: string, body?: unknown) => {
     try { const r = await fetch(url, { method, credentials: "include", headers: { "Content-Type": "application/json" }, body: body ? JSON.stringify(body) : undefined }); if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || `Server returned ${r.status}`); setNote(""); void reload(); }
     catch (e) { setNote((e as Error).message); }
@@ -98,6 +98,7 @@ export function SecurityView({ canWrite }: { canWrite: boolean }) {
   if (err && !data) return <div className="noc-card noc-empty">🔒 {err}</div>;
   if (!data) return <div className="noc-card noc-empty">Loading security status…</div>;
   const c = data.counts;
+  const shown = data.listeners.filter((l) => (lf === "all" || (lf === "approved") === !!l.approved) && (!lq || `${l.proto} ${l.port} ${l.process ?? ""}`.toLowerCase().includes(lq.toLowerCase()))).sort((a, b) => Number(!!a.approved) - Number(!!b.approved) || Number(["127.0.0.1", "::1"].includes(a.bind_addr)) - Number(["127.0.0.1", "::1"].includes(b.bind_addr)));
   return (
     <>
       <div className="noc-kpis rt-kpis">
@@ -110,11 +111,16 @@ export function SecurityView({ canWrite }: { canWrite: boolean }) {
       <div className="rt-two">
         <section className="noc-card">
           <h2>Listening ports <small>approve what you expect, investigate the rest</small></h2>
+          <div className="noc-row ls-bar">
+            {([["review", "Needs review", data.listeners.filter((l) => !l.approved).length], ["approved", "Approved", data.listeners.filter((l) => l.approved).length], ["all", "All", data.listeners.length]] as const).map(([id, name, n]) => <button key={id} className={"ls-tab" + (lf === id ? " on" : "")} onClick={() => { setLf(id); setLimit(20); }}>{name} <em>{n}</em></button>)}
+            <input className="pf-in" placeholder="Search port or program…" value={lq} onChange={(e) => { setLq(e.target.value); setLimit(20); }} />
+          </div>
           <div className="rt-scroll"><table className="noc-table"><thead><tr><th>Port</th><th>Bound to</th><th>Program</th><th>First seen</th><th /></tr></thead><tbody>
-            {data.listeners.map((l) => { const open = !["127.0.0.1", "::1"].includes(l.bind_addr); return (
+            {shown.slice(0, limit).map((l) => { const open = !["127.0.0.1", "::1"].includes(l.bind_addr); return (
               <tr key={l.listener_id} className={!l.approved && open ? "rt-risk" : ""}><td>{l.proto} {l.port}</td><td>{open ? "all networks" : "this PC only"} <small>({l.bind_addr})</small></td><td>{l.process || "—"}</td><td>{ago(l.first_seen)}</td>
                 <td>{l.approved ? <span style={{ color: "#3dffa0" }}>approved</span> : canWrite ? <button className="nbtn" onClick={() => post(`/api/noc/listeners/${l.listener_id}/approve`, "POST")}>Approve</button> : "🔒"}</td></tr>); })}
-            {data.listeners.length === 0 && <tr><td colSpan={5} className="noc-empty">Run the sensor to discover listening ports.</td></tr>}</tbody></table></div>
+            {shown.length === 0 && <tr><td colSpan={5} className="noc-empty">{data.listeners.length === 0 ? "Run the sensor to discover listening ports." : "Nothing matches this filter."}</td></tr>}</tbody></table></div>
+          {shown.length > limit && <button className="nbtn ghost ls-more" onClick={() => setLimit(limit + 40)}>Show more ({shown.length - limit} left)</button>}
         </section>
         <section className="noc-card">
           <h2>IP blocklist</h2>

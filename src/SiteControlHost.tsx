@@ -104,7 +104,7 @@ const cardBase: React.CSSProperties = {
 };
 const closeBtn: React.CSSProperties = {
   background: "transparent", border: "1px solid rgba(255,255,255,.3)", color: "#eaf2ff", borderRadius: 6,
-  padding: "4px 10px", cursor: "pointer", fontSize: 13,
+  padding: "4px 10px", cursor: "pointer", fontSize: 17.1,
 };
 
 export default function SiteControlHost({ setPage, onThemeChange }: {
@@ -189,7 +189,7 @@ export default function SiteControlHost({ setPage, onThemeChange }: {
     <>
       {music.playing && (
         <div role="status" style={{ position: "fixed", left: 16, bottom: 16, zIndex: 8000, display: "flex", gap: 10, alignItems: "center",
-          background: "rgba(8,18,40,.92)", border: "1px solid rgba(80,160,255,.4)", borderRadius: 999, padding: "6px 8px 6px 14px", color: "#eaf2ff", fontSize: 13 }}>
+          background: "rgba(8,18,40,.92)", border: "1px solid rgba(80,160,255,.4)", borderRadius: 999, padding: "6px 8px 6px 14px", color: "#eaf2ff", fontSize: 17.1 }}>
           <span aria-hidden="true">♪</span> {MUSIC_STYLES[music.styleIdx].name} music
           <button style={closeBtn} onClick={() => music.stop()} aria-label="Pause music">Pause</button>
         </div>
@@ -221,13 +221,13 @@ export default function SiteControlHost({ setPage, onThemeChange }: {
               <strong>Sample security shop</strong>
               <button style={closeBtn} onClick={() => setProducts(null)}>Close</button>
             </div>
-            <p style={{ margin: "0 0 12px", fontSize: 13, opacity: 0.8 }}>
+            <p style={{ margin: "0 0 12px", fontSize: 17.1, opacity: 0.8 }}>
               Demonstration catalog with made-up products and prices. Nothing here can be bought and no payment details are collected.
             </p>
             {shown.length === 0 ? (
               <p>No sample products match{products.maxPrice !== null ? ` under $${products.maxPrice.toLocaleString("en-US")}` : ""}. Catalog size: {CATALOG.length}.</p>
             ) : (
-              <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 14 }}>
+              <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 17.6 }}>
                 <thead><tr style={{ textAlign: "left", borderBottom: "1px solid rgba(255,255,255,.2)" }}><th style={{ padding: 6 }}>Product</th><th style={{ padding: 6 }}>Type</th><th style={{ padding: 6 }}>Why it helps</th><th style={{ padding: 6, textAlign: "right" }}>Price</th></tr></thead>
                 <tbody>
                   {shown.map(p => (

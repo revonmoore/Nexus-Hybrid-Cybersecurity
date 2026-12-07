@@ -1066,7 +1066,7 @@ function TechDecorLayer() {
         {[[18,18],[58,38],[100,10],[148,42],[188,18],[210,58]].map(([x,y],i) => (
           <div key={i} style={{ position: "absolute", left: x, top: y, width: 1, height: 1, borderRadius: "50%", background: "rgba(255,255,255,0.9)" }} />
         ))}
-        <div style={{ position: "absolute", bottom: 5, left: 6, fontFamily: "var(--font-mono)", fontSize: 8, color: "rgba(0,180,255,0.5)", letterSpacing: "0.1em" }}>VIEWPORT-A</div>
+        <div style={{ position: "absolute", bottom: 5, left: 6, fontFamily: "var(--font-mono)", fontSize: 14.3, color: "rgba(0,180,255,0.5)", letterSpacing: "0.1em" }}>VIEWPORT-A</div>
       </div>
 
       {/* Server rack — right */}
@@ -1147,8 +1147,8 @@ function CyberDecorLayer() {
             <line key={i} x1={x1} y1={y1} x2={x2} y2={y2} stroke={i<2?"rgba(0,168,198,0.35)":"rgba(0,148,178,0.25)"} strokeWidth="1" />
           ))}
         </svg>
-        <div style={{ position: "absolute", top: 5, left: 6, fontFamily: "var(--font-mono)", fontSize: 8, color: "rgba(0,198,218,0.62)", letterSpacing: "0.1em" }}>NETWORK MAP</div>
-        <div style={{ position: "absolute", bottom: 5, right: 7, fontFamily: "var(--font-mono)", fontSize: 8, color: "rgba(0,158,178,0.42)", letterSpacing: "0.08em" }}>7 NODES ACTIVE</div>
+        <div style={{ position: "absolute", top: 5, left: 6, fontFamily: "var(--font-mono)", fontSize: 14.3, color: "rgba(0,198,218,0.62)", letterSpacing: "0.1em" }}>NETWORK MAP</div>
+        <div style={{ position: "absolute", bottom: 5, right: 7, fontFamily: "var(--font-mono)", fontSize: 14.3, color: "rgba(0,158,178,0.42)", letterSpacing: "0.08em" }}>7 NODES ACTIVE</div>
       </div>
 
       {/* Terminal — lower left */}
@@ -1158,7 +1158,7 @@ function CyberDecorLayer() {
         border: "1px solid rgba(0,158,178,0.18)", borderRadius: 4,
         background: "rgba(0,5,20,0.88)", overflow: "hidden", opacity: 0.48,
         padding: "8px 10px",
-        fontFamily: "var(--font-mono)", fontSize: 9, color: "rgba(0,188,200,0.72)",
+        fontFamily: "var(--font-mono)", fontSize: 14.3, color: "rgba(0,188,200,0.72)",
         letterSpacing: "0.05em", lineHeight: 1.7,
       }}>
         <div style={{ color: "rgba(0,218,228,0.82)", marginBottom: 3 }}>DEFENSE TERMINAL v4.1</div>
@@ -1187,7 +1187,7 @@ function CyberDecorLayer() {
           <circle cx="52" cy="98" r="3" fill="rgba(0,178,208,0.58)" />
           <circle cx="90" cy="90" r="3" fill="rgba(255,78,78,0.75)" />
         </svg>
-        <div style={{ textAlign: "center", fontFamily: "var(--font-mono)", fontSize: 7, color: "rgba(0,168,188,0.48)", letterSpacing: "0.1em", marginTop: 3 }}>THREAT RADAR</div>
+        <div style={{ textAlign: "center", fontFamily: "var(--font-mono)", fontSize: 14.3, color: "rgba(0,168,188,0.48)", letterSpacing: "0.1em", marginTop: 3 }}>THREAT RADAR</div>
       </div>
 
       {/* Waveform — mid left */}
@@ -1202,13 +1202,13 @@ function CyberDecorLayer() {
           <polyline points="0,76 18,70 36,82 54,66 72,76 90,63 108,73 126,59 144,70 175,66" stroke="rgba(255,98,0,0.32)" strokeWidth="1" fill="none" />
           {[0,1,2,3].map(i => <line key={i} x1="0" y1={i*26+8} x2="175" y2={i*26+8} stroke="rgba(0,108,138,0.1)" strokeWidth="1" />)}
         </svg>
-        <div style={{ position: "absolute", top: 4, left: 6, fontFamily: "var(--font-mono)", fontSize: 7, color: "rgba(0,178,198,0.58)", letterSpacing: "0.08em" }}>THREAT WAVEFORM</div>
+        <div style={{ position: "absolute", top: 4, left: 6, fontFamily: "var(--font-mono)", fontSize: 14.3, color: "rgba(0,178,198,0.58)", letterSpacing: "0.08em" }}>THREAT WAVEFORM</div>
       </div>
 
       {/* Red monitoring indicator */}
       <div style={{
         position: "absolute", top: "4%", right: "22%",
-        fontFamily: "var(--font-mono)", fontSize: 10,
+        fontFamily: "var(--font-mono)", fontSize: 14.3,
         color: "rgba(255,58,58,0.68)", letterSpacing: "0.15em", textTransform: "uppercase",
         animation: "light-flicker 4.2s ease-in-out infinite",
       }}>● MONITORING</div>
@@ -1216,7 +1216,7 @@ function CyberDecorLayer() {
       {/* Orange alert — secondary */}
       <div style={{
         position: "absolute", top: "7%", right: "22%",
-        fontFamily: "var(--font-mono)", fontSize: 9,
+        fontFamily: "var(--font-mono)", fontSize: 14.3,
         color: "rgba(255,130,18,0.55)", letterSpacing: "0.12em",
         animation: "light-flicker 6s 1.5s ease-in-out infinite",
       }}>◆ FIREWALL ACTIVE</div>
@@ -1470,10 +1470,10 @@ function ThemeSelector({ activeId, onSelect }: { activeId: string; onSelect: (id
             }} />
           ))}
         </div>
-        <span style={{ fontFamily: "var(--font-display)", fontSize: 9, fontWeight: 700, color: "var(--primary)", letterSpacing: "0.12em", whiteSpace: "nowrap" }}>
+        <span style={{ fontFamily: "var(--font-display)", fontSize: 14.3, fontWeight: 700, color: "var(--primary)", letterSpacing: "0.12em", whiteSpace: "nowrap" }}>
           {active.name}
         </span>
-        <span style={{ color: "rgba(140,160,220,0.5)", fontSize: 9, lineHeight: 1, marginTop: 1 }}>{open ? "▲" : "▼"}</span>
+        <span style={{ color: "rgba(140,160,220,0.5)", fontSize: 14.3, lineHeight: 1, marginTop: 1 }}>{open ? "▲" : "▼"}</span>
       </button>
 
       {open && (
@@ -1490,8 +1490,8 @@ function ThemeSelector({ activeId, onSelect }: { activeId: string; onSelect: (id
           boxShadow: "0 12px 60px rgba(0,0,0,0.75), 0 0 0 1px rgba(100,40,200,0.08)",
         }}>
           <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 12, paddingBottom: 10, borderBottom: "1px solid rgba(100,50,200,0.18)" }}>
-            <span style={{ fontFamily: "var(--font-display)", fontSize: 10, fontWeight: 700, color: "var(--primary)", letterSpacing: "0.22em" }}>INTERFACE THEME</span>
-            <span style={{ fontFamily: "var(--font-mono)", fontSize: 9, color: "rgba(100,130,200,0.45)", letterSpacing: "0.06em" }}>SELECT PROFILE</span>
+            <span style={{ fontFamily: "var(--font-display)", fontSize: 14.3, fontWeight: 700, color: "var(--primary)", letterSpacing: "0.22em" }}>INTERFACE THEME</span>
+            <span style={{ fontFamily: "var(--font-mono)", fontSize: 14.3, color: "rgba(100,130,200,0.45)", letterSpacing: "0.06em" }}>SELECT PROFILE</span>
           </div>
           <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
             {THEMES.map((theme) => {
@@ -1513,10 +1513,10 @@ function ThemeSelector({ activeId, onSelect }: { activeId: string; onSelect: (id
                     ))}
                   </div>
                   <div style={{ flex: 1 }}>
-                    <div style={{ fontFamily: "var(--font-display)", fontSize: 11, fontWeight: 700, letterSpacing: "0.1em", color: isActive ? "var(--primary)" : "rgba(210,225,255,0.82)" }}>{theme.name}</div>
-                    <div style={{ fontFamily: "var(--font-mono)", fontSize: 9, color: "rgba(110,140,200,0.5)", marginTop: 2, letterSpacing: "0.05em" }}>{theme.desc}</div>
+                    <div style={{ fontFamily: "var(--font-display)", fontSize: 14.9, fontWeight: 700, letterSpacing: "0.1em", color: isActive ? "var(--primary)" : "rgba(210,225,255,0.82)" }}>{theme.name}</div>
+                    <div style={{ fontFamily: "var(--font-mono)", fontSize: 14.3, color: "rgba(110,140,200,0.5)", marginTop: 2, letterSpacing: "0.05em" }}>{theme.desc}</div>
                   </div>
-                  {isActive && <span style={{ color: "var(--primary)", fontSize: 11, flexShrink: 0, textShadow: "0 0 8px var(--primary)" }}>◆</span>}
+                  {isActive && <span style={{ color: "var(--primary)", fontSize: 14.9, flexShrink: 0, textShadow: "0 0 8px var(--primary)" }}>◆</span>}
                 </button>
               );
             })}
@@ -1641,7 +1641,7 @@ function NavBar({ page, setPage, activeTheme, onThemeChange, onProfileChange, pr
                   onClick={onAdminOpen}
                   style={{
                     fontFamily: "var(--font-mono)",
-                    fontSize: 9,
+                    fontSize: 14.3,
                     letterSpacing: "0.08em",
                     padding: "5px 10px",
                     borderRadius: 5,
@@ -1882,9 +1882,9 @@ function HomeCustomize() {
   ];
 
   const rowStyle: React.CSSProperties = { display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 8 };
-  const lblStyle: React.CSSProperties = { fontFamily: "var(--font-mono)", fontSize: 9, letterSpacing: "0.1em", color: "var(--muted-foreground)", textTransform: "uppercase" as const };
+  const lblStyle: React.CSSProperties = { fontFamily: "var(--font-mono)", fontSize: 14.3, letterSpacing: "0.1em", color: "var(--muted-foreground)", textTransform: "uppercase" as const };
   const chip = (active: boolean): React.CSSProperties => ({
-    fontFamily: "var(--font-mono)", fontSize: 9, letterSpacing: "0.06em",
+    fontFamily: "var(--font-mono)", fontSize: 14.3, letterSpacing: "0.06em",
     padding: "4px 9px", borderRadius: 4,
     border: `1px solid ${active ? "var(--primary)" : "var(--glass-border-col)"}`,
     background: active ? "rgba(255,255,255,0.06)" : "rgba(255,255,255,0.02)",
@@ -1894,7 +1894,7 @@ function HomeCustomize() {
 
   return (
     <div style={{ position: "relative" }}>
-      <button className="hp-cust-btn" onClick={() => setOpen(o => !o)} style={{ fontSize: 9 }} aria-label="Customize home page appearance">
+      <button className="hp-cust-btn" onClick={() => setOpen(o => !o)} style={{ fontSize: 14.3 }} aria-label="Customize home page appearance">
         <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
           <circle cx="12" cy="12" r="3" /><path d="M19.07 4.93a10 10 0 0 1 0 14.14M4.93 4.93a10 10 0 0 0 0 14.14" />
         </svg>
@@ -1903,8 +1903,8 @@ function HomeCustomize() {
       {open && (
         <div className="hp-cust-panel">
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 14 }}>
-            <span style={{ fontFamily: "var(--font-mono)", fontSize: 10, color: "var(--primary)", letterSpacing: "0.1em" }}>// CUSTOMIZE</span>
-            <button onClick={() => setOpen(false)} style={{ background: "none", border: "none", cursor: "pointer", color: "var(--muted-foreground)", fontSize: 16, lineHeight: 1, padding: 0 }}>&#x2715;</button>
+            <span style={{ fontFamily: "var(--font-mono)", fontSize: 14.3, color: "var(--primary)", letterSpacing: "0.1em" }}>// CUSTOMIZE</span>
+            <button onClick={() => setOpen(false)} style={{ background: "none", border: "none", cursor: "pointer", color: "var(--muted-foreground)", fontSize: 17.6, lineHeight: 1, padding: 0 }}>&#x2715;</button>
           </div>
 
           <p style={{ ...lblStyle, marginBottom: 6 }}>BACKGROUND STYLE</p>
@@ -1930,7 +1930,7 @@ function HomeCustomize() {
             { label: "Ambient Effects",      val: ambient,    set: setAm },
           ] as { label: string; val: boolean; set: (v: boolean) => void }[]).map(({ label: lb, val, set }) => (
             <div key={lb} style={{ ...rowStyle }}>
-              <span style={{ fontFamily: "var(--font-body)", fontSize: 12, color: "var(--card-foreground)" }}>{lb}</span>
+              <span style={{ fontFamily: "var(--font-body)", fontSize: 16, color: "var(--card-foreground)" }}>{lb}</span>
               <button onClick={() => set(!val)} style={{ width: 36, height: 20, borderRadius: 10, border: "1px solid var(--glass-border-col)", background: val ? "var(--primary)" : "rgba(255,255,255,0.06)", cursor: "pointer", transition: "background 0.2s" }} />
             </div>
           ))}
@@ -2075,12 +2075,12 @@ function HomePage({ setPage }: { setPage: (p: Page) => void }) {
             <div className="hud-tr hud-corner" />
             <div className="hud-bl hud-corner" />
             <div className="hud-br hud-corner" />
-            <p className="section-label" style={{ marginBottom: 10, width: "100%", textAlign: "center", fontSize: 9 }}>Profile</p>
+            <p className="section-label" style={{ marginBottom: 10, width: "100%", textAlign: "center", fontSize: 14.3 }}>Profile</p>
             {/* SVG fills all available height — portrait panel expands to match center */}
             <div style={{ flex: 1, width: "100%", minHeight: 320, display: "flex", alignItems: "stretch" }}>
               <HoodedFigure />
             </div>
-            <p style={{ fontFamily: "var(--font-mono)", fontSize: 14, color: "var(--muted-foreground)", textAlign: "center", marginTop: 8, lineHeight: 1.55, letterSpacing: "0.03em" }}>
+            <p style={{ fontFamily: "var(--font-mono)", fontSize: 17.6, color: "var(--muted-foreground)", textAlign: "center", marginTop: 8, lineHeight: 1.55, letterSpacing: "0.03em" }}>
               &ldquo;Progress through knowledge,<br />discipline, and purpose.&rdquo;
             </p>
           </div>
@@ -2096,7 +2096,7 @@ function HomePage({ setPage }: { setPage: (p: Page) => void }) {
               Hello, I&rsquo;m
             </div>
             <h1 className="hero-title" style={{ marginBottom: 16 }}>Revon Moore</h1>
-            <p className="hero-body" style={{ marginBottom: 28, maxWidth: 560, fontSize: 21 }}>
+            <p className="hero-body" style={{ marginBottom: 28, maxWidth: 560, fontSize: 23.1 }}>
               I&rsquo;m currently a senior at Kean University majoring in Information Technology with a minor
               in Cybersecurity. I have several years of hands-on experience in IT, including technical support,
               computer setup, system configuration, and working with different types of hardware and software.
@@ -2106,7 +2106,7 @@ function HomePage({ setPage }: { setPage: (p: Page) => void }) {
               <button className="btn-glow" onClick={() => nav("tech")}>VIEW MY INTERESTS</button>
             </div>
             <div style={{ borderTop: "1px solid var(--glass-border-col)", paddingTop: 14, marginTop: "auto" }}>
-              <p style={{ fontFamily: "var(--font-mono)", fontSize: 14, color: "var(--muted-foreground)", letterSpacing: "0.03em", lineHeight: 1.55, margin: 0 }}>
+              <p style={{ fontFamily: "var(--font-mono)", fontSize: 17.6, color: "var(--muted-foreground)", letterSpacing: "0.03em", lineHeight: 1.55, margin: 0 }}>
                 &ldquo;A more secure tomorrow starts with a more informed today.&rdquo;
               </p>
             </div>
@@ -2122,17 +2122,17 @@ function HomePage({ setPage }: { setPage: (p: Page) => void }) {
             <div style={{ flex: 1, display: "flex", flexDirection: "column", gap: 11 }}>
               {profileFields.map(({ label, value }) => (
                 <div key={label}>
-                  <div style={{ fontFamily: "var(--font-mono)", fontSize: 14, color: "var(--primary)", letterSpacing: "0.1em", textTransform: "uppercase", marginBottom: 4 }}>
+                  <div style={{ fontFamily: "var(--font-mono)", fontSize: 17.6, color: "var(--primary)", letterSpacing: "0.1em", textTransform: "uppercase", marginBottom: 4 }}>
                     {label}
                   </div>
-                  <div style={{ fontFamily: "var(--font-body)", fontSize: 17, color: "var(--card-foreground)", lineHeight: 1.55, paddingLeft: 8, borderLeft: "2px solid var(--glass-border-col)" }}>
+                  <div style={{ fontFamily: "var(--font-body)", fontSize: 18.7, color: "var(--card-foreground)", lineHeight: 1.55, paddingLeft: 8, borderLeft: "2px solid var(--glass-border-col)" }}>
                     {value}
                   </div>
                 </div>
               ))}
             </div>
             <div style={{ borderTop: "1px solid var(--glass-border-col)", paddingTop: 12, marginTop: 14 }}>
-              <p style={{ fontFamily: "var(--font-mono)", fontSize: 15, color: "var(--muted-foreground)", letterSpacing: "0.03em", lineHeight: 1.65, margin: 0 }}>
+              <p style={{ fontFamily: "var(--font-mono)", fontSize: 18.2, color: "var(--muted-foreground)", letterSpacing: "0.03em", lineHeight: 1.65, margin: 0 }}>
                 &ldquo;Consistent progress leads to bigger opportunities.&rdquo;
               </p>
             </div>
@@ -2158,13 +2158,13 @@ function HomePage({ setPage }: { setPage: (p: Page) => void }) {
               <div className="hp-card-icon" style={{ background: `${card.accent}18`, borderColor: `${card.accent}30` }}>
                 <div style={{ color: card.accent, display: "flex" }}>{card.icon}</div>
               </div>
-              <div style={{ fontFamily: "var(--font-display)", fontSize: 19, color: "var(--foreground)", fontWeight: 700, letterSpacing: "0.05em", textTransform: "uppercase" }}>
+              <div style={{ fontFamily: "var(--font-display)", fontSize: 20.9, color: "var(--foreground)", fontWeight: 700, letterSpacing: "0.05em", textTransform: "uppercase" }}>
                 {card.title}
               </div>
-              <div style={{ fontFamily: "var(--font-body)", fontSize: 16, color: "var(--muted-foreground)", lineHeight: 1.55, flex: 1 }}>
+              <div style={{ fontFamily: "var(--font-body)", fontSize: 17.6, color: "var(--muted-foreground)", lineHeight: 1.55, flex: 1 }}>
                 {card.desc}
               </div>
-              <div style={{ fontFamily: "var(--font-mono)", fontSize: 14, color: card.accent, letterSpacing: "0.1em", marginTop: 4 }}>
+              <div style={{ fontFamily: "var(--font-mono)", fontSize: 17.6, color: card.accent, letterSpacing: "0.1em", marginTop: 4 }}>
                 OPEN &rsaquo;&rsaquo;
               </div>
             </div>
@@ -2180,13 +2180,13 @@ function HomePage({ setPage }: { setPage: (p: Page) => void }) {
           <div className="home-panel" style={{ padding: "18px 18px 16px" }}>
             <div className="hud-tl hud-corner" />
             <div className="hud-tr hud-corner" />
-            <p className="section-label" style={{ marginBottom: 12, fontSize: 15 }}>Core Skills</p>
+            <p className="section-label" style={{ marginBottom: 12, fontSize: 18.2 }}>Core Skills</p>
             <div style={{ display: "flex", flexWrap: "wrap", gap: 7 }}>
               {skills.map((skill) => (
                 <span key={skill} style={{
                   display: "inline-block", padding: "5px 12px", borderRadius: 20,
                   border: "1px solid var(--glass-border-col)", background: "rgba(255,255,255,0.03)",
-                  fontFamily: "var(--font-mono)", fontSize: 12, color: "var(--primary)",
+                  fontFamily: "var(--font-mono)", fontSize: 16, color: "var(--primary)",
                   letterSpacing: "0.04em", whiteSpace: "nowrap",
                 }}>
                   {skill}
@@ -2199,12 +2199,12 @@ function HomePage({ setPage }: { setPage: (p: Page) => void }) {
           <div className="home-panel" style={{ padding: "18px 18px 16px" }}>
             <div className="hud-tl hud-corner" />
             <div className="hud-tr hud-corner" />
-            <p className="section-label" style={{ marginBottom: 12, fontSize: 15 }}>Current Focus</p>
+            <p className="section-label" style={{ marginBottom: 12, fontSize: 18.2 }}>Current Focus</p>
             <ul style={{ listStyle: "none", margin: 0, padding: 0, display: "flex", flexDirection: "column", gap: 10 }}>
               {focusItems.map((item) => (
                 <li key={item} style={{ display: "flex", gap: 10, alignItems: "flex-start" }}>
-                  <span style={{ color: "var(--primary)", fontSize: 9, marginTop: 5, flexShrink: 0 }}>&#x25B6;</span>
-                  <span style={{ fontFamily: "var(--font-body)", fontSize: 16, color: "var(--card-foreground)", lineHeight: 1.55 }}>{item}</span>
+                  <span style={{ color: "var(--primary)", fontSize: 14.3, marginTop: 5, flexShrink: 0 }}>&#x25B6;</span>
+                  <span style={{ fontFamily: "var(--font-body)", fontSize: 17.6, color: "var(--card-foreground)", lineHeight: 1.55 }}>{item}</span>
                 </li>
               ))}
             </ul>
@@ -2214,7 +2214,7 @@ function HomePage({ setPage }: { setPage: (p: Page) => void }) {
           <div className="home-panel" style={{ padding: "18px 18px 16px" }}>
             <div className="hud-tl hud-corner" />
             <div className="hud-tr hud-corner" />
-            <p className="section-label" style={{ marginBottom: 12, fontSize: 15 }}>Personal Interests</p>
+            <p className="section-label" style={{ marginBottom: 12, fontSize: 18.2 }}>Personal Interests</p>
             <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 7 }}>
               {interests.map(({ icon, label }) => (
                 <div key={label} style={{
@@ -2222,8 +2222,8 @@ function HomePage({ setPage }: { setPage: (p: Page) => void }) {
                   padding: "8px 10px", borderRadius: 6,
                   background: "rgba(255,255,255,0.025)", border: "1px solid var(--glass-border-col)",
                 }}>
-                  <span style={{ fontSize: 16 }}>{icon}</span>
-                  <span style={{ fontFamily: "var(--font-body)", fontSize: 13, color: "var(--card-foreground)", lineHeight: 1.3 }}>{label}</span>
+                  <span style={{ fontSize: 17.6 }}>{icon}</span>
+                  <span style={{ fontFamily: "var(--font-body)", fontSize: 17.1, color: "var(--card-foreground)", lineHeight: 1.3 }}>{label}</span>
                 </div>
               ))}
             </div>
@@ -2255,7 +2255,7 @@ function AboutPage() {
     <div className="page-fade" style={{ position: "relative" }}>
       <AboutDecorLayer />
 
-      <div style={{ maxWidth: 1100, margin: "0 auto", padding: "60px 24px 100px", position: "relative", zIndex: 10 }}>
+      <div style={{ maxWidth: 1560, margin: "0 auto", padding: "60px 24px 100px", position: "relative", zIndex: 10 }}>
         <PageHero title="About Me" sub="IT major with a Cybersecurity minor at Kean University. I learn by building, breaking and fixing real systems." />
 
         {/* Bio panel */}
@@ -2265,14 +2265,14 @@ function AboutPage() {
           <div className="hud-bl hud-corner" />
           <div className="hud-br hud-corner" />
           <p className="section-label" style={{ marginBottom: 20 }}>Background</p>
-          <p style={{ fontSize: 20, lineHeight: 1.85, color: "var(--card-foreground)", margin: 0 }}>
+          <p style={{ fontSize: 22, lineHeight: 1.85, color: "var(--card-foreground)", margin: 0 }}>
             I have always preferred learning technology by actually working with it and figuring out
             how things operate. I enjoy setting up systems, solving problems, and learning how
             different parts of an IT environment connect with each other. Through school and my
             experience, I have worked with technologies such as Python, Linux, databases, and web
             development.
           </p>
-          <p style={{ fontSize: 20, lineHeight: 1.85, color: "var(--card-foreground)", margin: 0 }}>
+          <p style={{ fontSize: 22, lineHeight: 1.85, color: "var(--card-foreground)", margin: 0 }}>
             Outside of school, I enjoy gaming, watching TV shows and anime, reading comics and books,
             building computers, and learning about different subjects that interest me.
           </p>
@@ -2289,9 +2289,9 @@ function AboutPage() {
                 <div style={{ width: 52, height: 52, borderRadius: 6, flexShrink: 0, background: "rgba(0,55,155,0.38)", border: "1px solid rgba(0,170,255,0.28)", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 26, boxShadow: "0 0 14px rgba(0,100,220,0.15)" }}>
                   {area.icon}
                 </div>
-                <h3 className="tech-card-title" style={{ fontSize: 20, margin: 0, lineHeight: 1.2 }}>{area.title}</h3>
+                <h3 className="tech-card-title" style={{ fontSize: 22, margin: 0, lineHeight: 1.2 }}>{area.title}</h3>
               </div>
-              <p style={{ fontSize: 18, color: "var(--card-foreground)", lineHeight: 1.75, margin: 0 }}>{area.desc}</p>
+              <p style={{ fontSize: 19.8, color: "var(--card-foreground)", lineHeight: 1.75, margin: 0 }}>{area.desc}</p>
             </div>
           ))}
         </div>
@@ -2329,21 +2329,21 @@ function QAPanel({ idx, item }: { idx: number; item: QAItem }) {
     <div className="glass-panel-bright" style={{ padding: "36px 36px 36px 40px", position: "relative", borderLeft: `3px solid ${QA_BORDERS[i]}` }}>
       <div className="hud-tr hud-corner" />
       <div className="hud-br hud-corner" />
-      <div style={{ position: "absolute", top: 32, left: -18, width: 34, height: 34, borderRadius: "50%", background: QA_BADGE_BG[i], border: `1.5px solid ${QA_BADGE_BD[i]}`, display: "flex", alignItems: "center", justifyContent: "center", fontFamily: "var(--font-display)", fontSize: 13, fontWeight: 700, color: "var(--primary)", boxShadow: `0 0 14px ${QA_BADGE_BG[i]}` }}>
+      <div style={{ position: "absolute", top: 32, left: -18, width: 34, height: 34, borderRadius: "50%", background: QA_BADGE_BG[i], border: `1.5px solid ${QA_BADGE_BD[i]}`, display: "flex", alignItems: "center", justifyContent: "center", fontFamily: "var(--font-display)", fontSize: 17.1, fontWeight: 700, color: "var(--primary)", boxShadow: `0 0 14px ${QA_BADGE_BG[i]}` }}>
         {String(idx + 1).padStart(2, "0")}
       </div>
       <div style={{ display: "flex", alignItems: "flex-start", gap: 18, marginBottom: 18 }}>
         <span style={{ fontSize: 32, flexShrink: 0, marginTop: 2 }}>{item.icon}</span>
         <div>
-          <p style={{ fontFamily: "var(--font-mono)", fontSize: 13, color: "var(--primary)", letterSpacing: "0.12em", textTransform: "uppercase", marginBottom: 10 }}>&#x25BA;&nbsp; QUERY</p>
+          <p style={{ fontFamily: "var(--font-mono)", fontSize: 17.1, color: "var(--primary)", letterSpacing: "0.12em", textTransform: "uppercase", marginBottom: 10 }}>&#x25BA;&nbsp; QUERY</p>
           <h3 style={{ fontFamily: "var(--font-display)", fontSize: "clamp(18px,2.2vw,22px)", fontWeight: 700, color: "#ffffff", letterSpacing: "0.03em", lineHeight: 1.3, margin: 0, textShadow: "0 0 14px rgba(0,200,200,0.3)" }}>
             {item.q}
           </h3>
         </div>
       </div>
       <div style={{ marginLeft: 50, borderTop: "1px solid rgba(120,60,200,0.18)", paddingTop: 18 }}>
-        <p style={{ fontFamily: "var(--font-mono)", fontSize: 12, color: "var(--muted-foreground)", letterSpacing: "0.12em", textTransform: "uppercase", marginBottom: 10 }}>&#x25BA;&nbsp; RESPONSE</p>
-        <p style={{ fontSize: 19, lineHeight: 1.85, color: "var(--card-foreground)", margin: 0 }}>{item.a}</p>
+        <p style={{ fontFamily: "var(--font-mono)", fontSize: 16, color: "var(--muted-foreground)", letterSpacing: "0.12em", textTransform: "uppercase", marginBottom: 10 }}>&#x25BA;&nbsp; RESPONSE</p>
+        <p style={{ fontSize: 20.9, lineHeight: 1.85, color: "var(--card-foreground)", margin: 0 }}>{item.a}</p>
       </div>
     </div>
   );
@@ -2362,9 +2362,9 @@ function InfoSection({ label, title, cards, go }: { label: string; title: string
         {cards.map((c) => (
           <div key={c.title} className="glass-panel" style={{ padding: "26px 24px", display: "flex", flexDirection: "column", gap: 10 }}>
             <div style={{ fontSize: 26 }} aria-hidden="true">{c.icon}</div>
-            <h3 style={{ fontSize: 17, fontWeight: 700, margin: 0, color: "var(--card-foreground)" }}>{c.title}</h3>
-            <p style={{ fontSize: 15, lineHeight: 1.7, margin: 0, color: "var(--muted-foreground, #9fb3d9)", flex: 1 }}>{c.desc}</p>
-            {c.go && go && <button type="button" onClick={() => go(c.go!)} style={{ alignSelf: "flex-start", background: "none", border: "1px solid rgba(56,232,208,.45)", color: "#38e8d0", borderRadius: 8, padding: "6px 12px", cursor: "pointer", fontSize: 13 }}>{c.cta ?? "Open"}</button>}
+            <h3 style={{ fontSize: 18.7, fontWeight: 700, margin: 0, color: "var(--card-foreground)" }}>{c.title}</h3>
+            <p style={{ fontSize: 18.2, lineHeight: 1.7, margin: 0, color: "var(--muted-foreground, #9fb3d9)", flex: 1 }}>{c.desc}</p>
+            {c.go && go && <button type="button" onClick={() => go(c.go!)} style={{ alignSelf: "flex-start", background: "none", border: "1px solid rgba(56,232,208,.45)", color: "#38e8d0", borderRadius: 8, padding: "6px 12px", cursor: "pointer", fontSize: 17.1 }}>{c.cta ?? "Open"}</button>}
           </div>
         ))}
       </div>
@@ -2385,7 +2385,7 @@ function TechPage({ go }: { go?: (id: string) => void }) {
       <TechParticleCanvas />
       <TechDecorLayer />
 
-      <div style={{ maxWidth: 1060, margin: "0 auto", padding: "60px 24px 100px", position: "relative", zIndex: 10 }}>
+      <div style={{ maxWidth: 1560, margin: "0 auto", padding: "60px 24px 100px", position: "relative", zIndex: 10 }}>
         <PageHero title="Technology Interests" sub="What I use, what I want to get better at, and where I want my career in IT to go." />
 
         {/* Main content panel */}
@@ -2395,14 +2395,14 @@ function TechPage({ go }: { go?: (id: string) => void }) {
           <div className="hud-bl hud-corner" />
           <div className="hud-br hud-corner" />
           <p className="section-label" style={{ marginBottom: 20 }}>Beyond the keyboard</p>
-          <p style={{ fontSize: 20, lineHeight: 1.85, color: "var(--card-foreground)", marginBottom: 28 }}>
+          <p style={{ fontSize: 22, lineHeight: 1.85, color: "var(--card-foreground)", marginBottom: 28 }}>
             These experiences have helped me learn which areas of technology interest me the most.
             The areas of technology that interest me the most are networking, systems administration,
             cloud technologies, infrastructure, and cybersecurity. I would like to continue improving
             my knowledge in these areas and better understand how modern systems and networks are
             built, managed, and protected.
           </p>
-          <p style={{ fontSize: 20, lineHeight: 1.85, color: "var(--card-foreground)", margin: 0 }}>
+          <p style={{ fontSize: 22, lineHeight: 1.85, color: "var(--card-foreground)", margin: 0 }}>
             My long-term goal is to continue developing my technical experience and eventually move
             into a higher-level technical or leadership position. I am also interested in continuing
             my education after completing my bachelor's degree.
@@ -2452,7 +2452,7 @@ function CyberPage({ go }: { go?: (id: string) => void }) {
       <DigitalRainCanvas />
       <CyberDecorLayer />
 
-      <div style={{ maxWidth: 1060, margin: "0 auto", padding: "60px 24px 100px", position: "relative", zIndex: 10 }}>
+      <div style={{ maxWidth: 1560, margin: "0 auto", padding: "60px 24px 100px", position: "relative", zIndex: 10 }}>
         <PageHero title="Cybersecurity Awareness" sub="How I think about protecting systems, networks and data, and what I am learning next." />
 
         <p className="section-label" style={{ marginBottom: 12 }}>Key takeaways</p>
@@ -2876,7 +2876,7 @@ function ProposalPanel({
         display: "inline-flex", alignItems: "center", justifyContent: "center",
         width: 32, height: 32, borderRadius: "50%",
         background: accentBg, border: `1.5px solid ${accentCol.replace(",1)", ",0.45)")}`,
-        fontFamily: "var(--font-display)", fontSize: 12, fontWeight: 700,
+        fontFamily: "var(--font-display)", fontSize: 16, fontWeight: 700,
         color: accentCol, marginBottom: 16,
         boxShadow: `0 0 12px ${accentCol.replace(",1)", ",0.2)")}`,
       }}>{number}</div>
@@ -2885,7 +2885,7 @@ function ProposalPanel({
       <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 16 }}>
         <span style={{ fontSize: 26 }}>{icon}</span>
         <p style={{
-          fontFamily: "var(--font-display)", fontSize: 14, fontWeight: 700,
+          fontFamily: "var(--font-display)", fontSize: 17.6, fontWeight: 700,
           color: accentCol, letterSpacing: "0.1em", textTransform: "uppercase",
           textShadow: `0 0 12px ${accentCol.replace(",1)", ",0.4)")}`,
           margin: 0,
@@ -2899,7 +2899,7 @@ function ProposalPanel({
       }} />
 
       {/* Body text */}
-      <p style={{ fontSize: 18, lineHeight: 1.82, color: "rgba(200,218,248,0.9)", margin: 0 }}>
+      <p style={{ fontSize: 19.8, lineHeight: 1.82, color: "rgba(200,218,248,0.9)", margin: 0 }}>
         {children}
       </p>
     </div>
@@ -2943,7 +2943,7 @@ function NetworkDashboardPage() {
     <div className="page-fade" style={{ position: "relative" }}>
       <NetworkSOCCanvas />
 
-      <div style={{ maxWidth: 1320, margin: "0 auto", padding: "60px 24px 100px", position: "relative", zIndex: 10 }}>
+      <div style={{ maxWidth: 1680, margin: "0 auto", padding: "60px 24px 100px", position: "relative", zIndex: 10 }}>
 
         <PageHero title="Network Security Dashboard" sub="Security incidents, network errors and device warnings from your database, with every status marked unverified until a real check passes." />
 
@@ -2958,7 +2958,7 @@ function NetworkDashboardPage() {
           <div style={panel()}>
             <div className="hud-tl hud-corner" /><div className="hud-tr hud-corner" />
             <div className="hud-bl hud-corner" /><div className="hud-br hud-corner" />
-            <p className="section-label" style={{ marginBottom: 20, fontSize: 12 }}>System Status</p>
+            <p className="section-label" style={{ marginBottom: 20, fontSize: 16 }}>System Status</p>
             <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(170px,1fr))", gap: 14 }}>
               {[
                 { label: "Network",            value: "NOT VERIFIED", col: "rgba(255,160,40,1)" },
@@ -2974,10 +2974,10 @@ function NetworkDashboardPage() {
                   onMouseEnter={e => { (e.currentTarget as HTMLDivElement).style.borderColor = "rgba(0,200,185,0.45)"; (e.currentTarget as HTMLDivElement).style.boxShadow = "0 0 18px rgba(0,180,170,0.12)"; }}
                   onMouseLeave={e => { (e.currentTarget as HTMLDivElement).style.borderColor = "rgba(100,50,200,0.2)"; (e.currentTarget as HTMLDivElement).style.boxShadow = "none"; }}
                 >
-                  <div style={{ fontFamily: "var(--font-mono)", fontSize: 11, color: "rgba(130,150,200,0.65)", letterSpacing: "0.12em", marginBottom: 8, textTransform: "uppercase" }}>{item.label}</div>
-                  <div style={{ fontFamily: "var(--font-display)", fontSize: 20, fontWeight: 700, color: item.col, textShadow: `0 0 12px ${item.col.replace(",1)", ",0.5)")}` }}>
+                  <div style={{ fontFamily: "var(--font-mono)", fontSize: 14.9, color: "rgba(130,150,200,0.65)", letterSpacing: "0.12em", marginBottom: 8, textTransform: "uppercase" }}>{item.label}</div>
+                  <div style={{ fontFamily: "var(--font-display)", fontSize: 22, fontWeight: 700, color: item.col, textShadow: `0 0 12px ${item.col.replace(",1)", ",0.5)")}` }}>
                     {item.label === "Network" || item.label === "Monitoring"
-                      ? <><span style={{ fontSize: 9, verticalAlign: "middle", marginRight: 6 }}>●</span>{item.value}</>
+                      ? <><span style={{ fontSize: 14.3, verticalAlign: "middle", marginRight: 6 }}>●</span>{item.value}</>
                       : item.value
                     }
                   </div>
@@ -2989,14 +2989,14 @@ function NetworkDashboardPage() {
           {/* Threat Level */}
           <div style={panel()}>
             <div className="hud-tl hud-corner" /><div className="hud-tr hud-corner" />
-            <p className="section-label" style={{ marginBottom: 18, fontSize: 12 }}>Recorded Event Severity</p>
+            <p className="section-label" style={{ marginBottom: 18, fontSize: 16 }}>Recorded Event Severity</p>
             <div style={{ position: "relative", height: 22, borderRadius: 3, overflow: "hidden", marginBottom: 10,
               background: "linear-gradient(90deg, #00d0b8 0%, #00aaff 22%, #9b5de5 44%, #ff7043 68%, #e03060 100%)" }}>
               <div style={{ position: "absolute", top: 0, bottom: 0, left: `${threat.pct}%`, width: 3,
                 background: "white", boxShadow: "0 0 8px rgba(255,255,255,0.9)", borderRadius: 1 }} />
               <div style={{ position: "absolute", inset: 0, background: "rgba(2,5,18,0.18)" }} />
             </div>
-            <div style={{ display: "flex", justifyContent: "space-between", fontFamily: "var(--font-mono)", fontSize: 9, color: "rgba(130,160,200,0.45)", marginBottom: 18, letterSpacing: "0.06em" }}>
+            <div style={{ display: "flex", justifyContent: "space-between", fontFamily: "var(--font-mono)", fontSize: 14.3, color: "rgba(130,160,200,0.45)", marginBottom: 18, letterSpacing: "0.06em" }}>
               <span>LOW</span><span>GUARDED</span><span>MODERATE</span><span>HIGH</span><span>CRITICAL</span>
             </div>
             <div style={{ textAlign: "center" }}>
@@ -3004,13 +3004,13 @@ function NetworkDashboardPage() {
                 textShadow: `0 0 20px ${threat.col.replace(",1)", ",0.55)")}`, letterSpacing: "0.1em", marginBottom: 6 }}>
                 {threat.level}
               </div>
-              <div style={{ fontFamily: "var(--font-mono)", fontSize: 11, color: "rgba(130,160,200,0.55)", letterSpacing: "0.1em" }}>
+              <div style={{ fontFamily: "var(--font-mono)", fontSize: 14.9, color: "rgba(130,160,200,0.55)", letterSpacing: "0.1em" }}>
                 EVENT SEVERITY SCORE: {threat.score} / 100
               </div>
-              <div style={{ fontFamily: "var(--font-mono)", fontSize: 10, color: threat.col.replace(",1)", ",0.45)"), marginTop: 6, letterSpacing: "0.08em" }}>
+              <div style={{ fontFamily: "var(--font-mono)", fontSize: 14.3, color: threat.col.replace(",1)", ",0.45)"), marginTop: 6, letterSpacing: "0.08em" }}>
                 {events.filter(e => e.severity === "HIGH" || e.severity === "CRITICAL").length} HIGH-SEVERITY RECORDS
               </div>
-              <p style={{ fontSize: 10, color: "rgba(150,175,210,0.75)", marginTop: 12, lineHeight: 1.6, textAlign: "center" }}>
+              <p style={{ fontSize: 14.3, color: "rgba(150,175,210,0.75)", marginTop: 12, lineHeight: 1.6, textAlign: "center" }}>
                 Recorded severity includes network errors; it does not establish a verified attack.
               </p>
             </div>
@@ -3023,13 +3023,13 @@ function NetworkDashboardPage() {
           {/* Network Devices */}
           <div style={panel()}>
             <div className="hud-tl hud-corner" /><div className="hud-bl hud-corner" />
-            <p className="section-label" style={{ marginBottom: 18, fontSize: 12 }}>Sample network devices ({DEVICES.length}, predefined)</p>
+            <p className="section-label" style={{ marginBottom: 18, fontSize: 16 }}>Sample network devices ({DEVICES.length}, predefined)</p>
             <div style={{ overflowX: "auto" }}>
-              <table style={{ width: "100%", borderCollapse: "collapse", fontFamily: "var(--font-mono)", fontSize: 13 }}>
+              <table style={{ width: "100%", borderCollapse: "collapse", fontFamily: "var(--font-mono)", fontSize: 17.1 }}>
                 <thead>
                   <tr style={{ borderBottom: "1px solid rgba(100,50,200,0.22)" }}>
                     {["Demo Device","Sample IP","Type","Sample Status","Sample Security"].map(h => (
-                      <th key={h} style={{ textAlign: "left", padding: "6px 12px 10px", color: "rgba(0,200,185,0.55)", fontWeight: 400, letterSpacing: "0.1em", fontSize: 11, textTransform: "uppercase", whiteSpace: "nowrap" }}>{h}</th>
+                      <th key={h} style={{ textAlign: "left", padding: "6px 12px 10px", color: "rgba(0,200,185,0.55)", fontWeight: 400, letterSpacing: "0.1em", fontSize: 14.9, textTransform: "uppercase", whiteSpace: "nowrap" }}>{h}</th>
                     ))}
                   </tr>
                 </thead>
@@ -3046,12 +3046,12 @@ function NetworkDashboardPage() {
                       <td style={{ padding: "10px 12px", color: "rgba(130,160,220,0.55)", whiteSpace: "nowrap" }}>{d.ip}</td>
                       <td style={{ padding: "10px 12px", color: "rgba(130,160,220,0.65)", whiteSpace: "nowrap" }}>{d.type}</td>
                       <td style={{ padding: "10px 12px", whiteSpace: "nowrap" }}>
-                        <span style={{ color: "rgba(0,210,190,0.9)", fontSize: 9, marginRight: 5 }}>●</span>
+                        <span style={{ color: "rgba(0,210,190,0.9)", fontSize: 14.3, marginRight: 5 }}>●</span>
                         <span style={{ color: "rgba(0,210,190,0.75)" }}>{d.status}</span>
                       </td>
                       <td style={{ padding: "10px 12px", whiteSpace: "nowrap" }}>
                         <span style={{ color: SEC_COL[d.security] ?? "rgba(200,220,255,0.7)", fontWeight: 600 }}>
-                          <span style={{ fontSize: 9, marginRight: 5 }}>◆</span>{d.security}
+                          <span style={{ fontSize: 14.3, marginRight: 5 }}>◆</span>{d.security}
                         </span>
                       </td>
                     </tr>
@@ -3064,15 +3064,15 @@ function NetworkDashboardPage() {
           {/* Network Events */}
           <div style={panel()}>
             <div className="hud-tr hud-corner" /><div className="hud-br hud-corner" />
-            <p className="section-label" style={{ marginBottom: 18, fontSize: 12 }}>Network Events</p>
+            <p className="section-label" style={{ marginBottom: 18, fontSize: 16 }}>Network Events</p>
             <div style={{ display: "flex", flexDirection: "column", gap: 8, maxHeight: 360, overflowY: "auto" }}>
               {loading && (
-                <div style={{ fontFamily: "var(--font-mono)", fontSize: 12, color: "rgba(130,160,200,0.5)", textAlign: "center", padding: "32px 0", letterSpacing: "0.1em" }}>
+                <div style={{ fontFamily: "var(--font-mono)", fontSize: 16, color: "rgba(130,160,200,0.5)", textAlign: "center", padding: "32px 0", letterSpacing: "0.1em" }}>
                   LOADING...
                 </div>
               )}
               {!loading && events.length === 0 && (
-                <div style={{ fontFamily: "var(--font-mono)", fontSize: 12, color: "rgba(130,160,200,0.5)", textAlign: "center", padding: "32px 0", letterSpacing: "0.1em" }}>
+                <div style={{ fontFamily: "var(--font-mono)", fontSize: 16, color: "rgba(130,160,200,0.5)", textAlign: "center", padding: "32px 0", letterSpacing: "0.1em" }}>
                   NO NETWORK EVENTS RECORDED
                 </div>
               )}
@@ -3090,19 +3090,19 @@ function NetworkDashboardPage() {
                     cursor: "default",
                   }}>
                     <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 4 }}>
-                      <span style={{ fontFamily: "var(--font-mono)", fontSize: 11, fontWeight: 600, color: col }}>
+                      <span style={{ fontFamily: "var(--font-mono)", fontSize: 14.9, fontWeight: 600, color: col }}>
                         {evt.event_type.replace(/_/g, " ")}
                       </span>
-                      <span style={{ fontFamily: "var(--font-mono)", fontSize: 9, color: "rgba(130,160,200,0.45)", letterSpacing: "0.06em", whiteSpace: "nowrap", marginLeft: 8 }}>
+                      <span style={{ fontFamily: "var(--font-mono)", fontSize: 14.3, color: "rgba(130,160,200,0.45)", letterSpacing: "0.06em", whiteSpace: "nowrap", marginLeft: 8 }}>
                         {timeAgo(evt.created_at)}
                       </span>
                     </div>
                     <div style={{ display: "flex", gap: 10, alignItems: "center" }}>
-                      <span style={{ fontFamily: "var(--font-mono)", fontSize: 9, color: stCol, letterSpacing: "0.08em", fontWeight: 600 }}>
+                      <span style={{ fontFamily: "var(--font-mono)", fontSize: 14.3, color: stCol, letterSpacing: "0.08em", fontWeight: 600 }}>
                         {evt.status}
                       </span>
                       {evt.destination && (
-                        <span style={{ fontFamily: "var(--font-mono)", fontSize: 9, color: "rgba(130,150,200,0.55)", letterSpacing: "0.06em" }}>
+                        <span style={{ fontFamily: "var(--font-mono)", fontSize: 14.3, color: "rgba(130,150,200,0.55)", letterSpacing: "0.06em" }}>
                           → {evt.destination.slice(0, 40)}
                         </span>
                       )}
@@ -3118,7 +3118,7 @@ function NetworkDashboardPage() {
         <div style={{ marginBottom: 20 }}>
           <div style={panel()}>
             <div className="hud-tl hud-corner" /><div className="hud-tr hud-corner" />
-            <p className="section-label" style={{ marginBottom: 20, fontSize: 12 }}>Event Summary &mdash; Recent Recorded Events</p>
+            <p className="section-label" style={{ marginBottom: 20, fontSize: 16 }}>Event Summary &mdash; Recent Recorded Events</p>
             <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(180px,1fr))", gap: 14 }}>
               {[
                 { label: "Critical Events",  value: critCount,    col: "rgba(220,50,70,1)",   bg: "rgba(200,30,50,0.1)"   },
@@ -3137,7 +3137,7 @@ function NetworkDashboardPage() {
                   <div style={{ fontFamily: "var(--font-display)", fontSize: 38, fontWeight: 900,
                     color: item.col, textShadow: `0 0 16px ${item.col.replace(",1)", ",0.55)")}`,
                     lineHeight: 1, marginBottom: 8 }}>{item.value}</div>
-                  <div style={{ fontFamily: "var(--font-mono)", fontSize: 11, color: item.col.replace(",1)", ",0.6)"),
+                  <div style={{ fontFamily: "var(--font-mono)", fontSize: 14.9, color: item.col.replace(",1)", ",0.6)"),
                     letterSpacing: "0.1em", textTransform: "uppercase" }}>{item.label}</div>
                 </div>
               ))}
@@ -3149,12 +3149,12 @@ function NetworkDashboardPage() {
         <div style={panel({ padding: "24px 26px 16px" })}>
           <div className="hud-tl hud-corner" /><div className="hud-tr hud-corner" />
           <div className="hud-bl hud-corner" /><div className="hud-br hud-corner" />
-          <p className="section-label" style={{ marginBottom: 8, fontSize: 12 }}>
+          <p className="section-label" style={{ marginBottom: 8, fontSize: 16 }}>
             // NETWORK TRAFFIC VISUALIZATION
           </p>
           <NetworkActivityChart />
           <div style={{ display: "flex", justifyContent: "flex-end", marginTop: 4 }}>
-            <span style={{ fontFamily: "var(--font-mono)", fontSize: 9, color: "rgba(130,150,200,0.35)", letterSpacing: "0.1em" }}>
+            <span style={{ fontFamily: "var(--font-mono)", fontSize: 14.3, color: "rgba(130,150,200,0.35)", letterSpacing: "0.1em" }}>
               VISUALIZATION ONLY — DOES NOT REPRESENT REAL TRAFFIC
             </span>
           </div>
@@ -3263,7 +3263,7 @@ function NetworkDashboardPage() {
 ══════════════════════════════════════════════════════ */
 function ModulePage({ title, src }: { title: string; src: string }) {
   return (
-    <section aria-label={title} style={{ width: "100%", maxWidth: 1400, margin: "0 auto", padding: "0 12px" }}>
+    <section aria-label={title} style={{ width: "100%", maxWidth: 1680, margin: "0 auto", padding: "0 12px" }}>
       <iframe
         title={title}
         src={src}

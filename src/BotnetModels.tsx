@@ -25,32 +25,50 @@ export const HOW: Record<string, string> = {
 
 /* ── small SVG charts ── */
 export function HBars({ rows, keys, colors }: { rows: MRow[]; keys: { k: "precision" | "recall" | "f1"; n: string }[]; colors: string[] }) {
-  const W = 560, L = 150; const h = rows.length * (keys.length * 7 + 12) + 30;
+  const W = 500, L = 210; const h = rows.length * (keys.length * 7 + 12) + 40;
   let y = 24;
   return (
     <svg viewBox={`0 0 ${W + L} ${h}`} className="bm-svg" role="img" aria-label="Precision, recall and F1 for every model">
-      {keys.map((k, i) => <g key={k.k}><rect x={L + i * 110} y="4" width="10" height="10" fill={colors[i]} /><text x={L + 14 + i * 110} y="13" fontSize="11" fill="#b9c6e8">{k.n}</text></g>)}
-      {[0, 0.25, 0.5, 0.75, 1].map((t) => <g key={t}><line x1={L + t * (W - 20)} x2={L + t * (W - 20)} y1="22" y2={h - 4} stroke="rgba(255,255,255,.08)" /><text x={L + t * (W - 20)} y={h} fontSize="9" textAnchor="middle" fill="#7f8db3">{t}</text></g>)}
+      {keys.map((k, i) => <g key={k.k}><rect x={L + i * 110} y="4" width="11" height="11" fill={colors[i]} /><text x={L + 14 + i * 110} y="14" fontSize="14" fill="#b9c6e8">{k.n}</text></g>)}
+      {[0, 0.25, 0.5, 0.75, 1].map((t) => <g key={t}><line x1={L + t * (W - 20)} x2={L + t * (W - 20)} y1="22" y2={h - 22} stroke="rgba(255,255,255,.08)" /><text x={L + t * (W - 20)} y={h - 5} fontSize="14" textAnchor="middle" fill="#7f8db3">{t}</text></g>)}
       {rows.map((m) => { const top = y; y += keys.length * 7 + 12; return (
-        <g key={m.model}><text x={L - 8} y={top + keys.length * 3.5 + 4} textAnchor="end" fontSize="11.5" fill="#e9f1ff">{m.model}</text>
+        <g key={m.model}><text x={L - 8} y={top + keys.length * 3.5 + 4} textAnchor="end" fontSize="14" fill="#e9f1ff">{m.model}</text>
           {keys.map((k, i) => <g key={k.k}><rect x={L} y={top + i * 7} width={Math.max(2, m[k.k] * (W - 20))} height="5.5" rx="2" fill={colors[i]} opacity={m.family === SUP ? 1 : 0.65}><title>{`${m.model} ${k.n} ${f3(m[k.k])}`}</title></rect></g>)}</g>); })}
     </svg>
   );
 }
 export function Scatter({ rows, sel, onSel }: { rows: MRow[]; sel: string; onSel: (m: string) => void }) {
-  const W = 460, Hh = 340, P = 42;
+  const W = 480, Hh = 360, P = 62;
   const X = (v: number) => P + v * (W - P - 14), Y = (v: number) => Hh - P - v * (Hh - P - 14);
   return (
     <svg viewBox={`0 0 ${W} ${Hh}`} className="bm-svg" role="img" aria-label="Precision versus recall for every model">
-      {[0, 0.25, 0.5, 0.75, 1].map((t) => <g key={t}><line x1={X(t)} x2={X(t)} y1={Y(0)} y2={Y(1)} stroke="rgba(255,255,255,.07)" /><line x1={X(0)} x2={X(1)} y1={Y(t)} y2={Y(t)} stroke="rgba(255,255,255,.07)" /><text x={X(t)} y={Hh - P + 14} fontSize="9" textAnchor="middle" fill="#7f8db3">{t}</text><text x={P - 6} y={Y(t) + 3} fontSize="9" textAnchor="end" fill="#7f8db3">{t}</text></g>)}
-      <text x={W / 2} y={Hh - 6} fontSize="11" textAnchor="middle" fill="#b9c6e8">Recall: share of bots found →</text>
-      <text transform={`translate(11 ${Hh / 2}) rotate(-90)`} fontSize="11" textAnchor="middle" fill="#b9c6e8">Precision: alarms that are real →</text>
-      <text x={X(1) - 4} y={Y(1) + 12} fontSize="10" textAnchor="end" fill="#3ddc97">best corner</text>
-      {rows.map((m) => (
-        <g key={m.model} onClick={() => onSel(m.model)} style={{ cursor: "pointer" }}>
-          <circle cx={X(m.recall)} cy={Y(m.precision)} r={sel === m.model ? 9 : 6} fill={m.family === SUP ? "#38e8d0" : "#ffb86b"} stroke={sel === m.model ? "#fff" : "none"} strokeWidth="2" opacity=".9"><title>{`${m.model}: precision ${f3(m.precision)}, recall ${f3(m.recall)}`}</title></circle>
-          {(sel === m.model || m.f1 > 0.9) && <text x={X(m.recall) + 8} y={Y(m.precision) - 7} fontSize="9.5" fill="#e9f1ff">{m.model}</text>}
-        </g>))}
+      {[0, 0.25, 0.5, 0.75, 1].map((t) => <g key={t}><line x1={X(t)} x2={X(t)} y1={Y(0)} y2={Y(1)} stroke="rgba(255,255,255,.07)" /><line x1={X(0)} x2={X(1)} y1={Y(t)} y2={Y(t)} stroke="rgba(255,255,255,.07)" /><text x={X(t)} y={Hh - P + 16} fontSize="11.5" textAnchor="middle" fill="#7f8db3">{t}</text><text x={P - 6} y={Y(t) + 4} fontSize="11.5" textAnchor="end" fill="#7f8db3">{t}</text></g>)}
+      <text x={W / 2} y={Hh - 6} fontSize="12.5" textAnchor="middle" fill="#b9c6e8">Recall: share of bots found →</text>
+      <text transform={`translate(11 ${Hh / 2}) rotate(-90)`} fontSize="12.5" textAnchor="middle" fill="#b9c6e8">Precision: alarms that are real →</text>
+      {(() => {
+        const placed: { x0: number; x1: number; y0: number; y1: number }[] = [];
+        const lab = new Map<string, { x: number; y: number; a: "start" | "end" }>();
+        [...rows].sort((a, b) => (sel === b.model ? 1 : 0) - (sel === a.model ? 1 : 0)).forEach((m) => {
+          if (!(sel === m.model || m.f1 > 0.9)) return;
+          const w = m.model.length * 7.6, cx = X(m.recall), cy = Y(m.precision);
+          const tries: { x: number; y: number; a: "start" | "end" }[] = [
+            { x: cx + 10, y: cy - 8, a: "start" }, { x: cx + 10, y: cy + 18, a: "start" },
+            { x: cx - 10, y: cy - 8, a: "end" }, { x: cx - 10, y: cy + 18, a: "end" },
+            { x: cx + 10, y: cy - 24, a: "start" }, { x: cx - 10, y: cy + 34, a: "end" }];
+          const box = (t: { x: number; y: number; a: "start" | "end" }) => ({ x0: t.a === "start" ? t.x : t.x - w, x1: t.a === "start" ? t.x + w : t.x, y0: t.y - 12, y1: t.y + 3 });
+          const hit = (b: ReturnType<typeof box>) => placed.some((q) => b.x0 < q.x1 && b.x1 > q.x0 && b.y0 < q.y1 && b.y1 > q.y0);
+          const pick = tries.find((t) => { const b = box(t); return !hit(b) && b.x0 > 2 && b.x1 < W - 2; }) ?? tries[0]!;
+          placed.push(box(pick)); lab.set(m.model, pick);
+        });
+        return rows.map((m) => {
+          const l = lab.get(m.model);
+          return (
+            <g key={m.model} onClick={() => onSel(m.model)} style={{ cursor: "pointer" }}>
+              <circle cx={X(m.recall)} cy={Y(m.precision)} r={sel === m.model ? 9 : 6} fill={m.family === SUP ? "#38e8d0" : "#ffb86b"} stroke={sel === m.model ? "#fff" : "none"} strokeWidth="2" opacity=".9"><title>{`${m.model}: precision ${f3(m.precision)}, recall ${f3(m.recall)}`}</title></circle>
+              {l && <text x={l.x} y={l.y} textAnchor={l.a} fontSize="11.5" fill="#e9f1ff">{m.model}</text>}
+            </g>);
+        });
+      })()}
     </svg>
   );
 }

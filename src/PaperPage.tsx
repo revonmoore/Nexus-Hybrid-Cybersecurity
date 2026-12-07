@@ -28,8 +28,8 @@ export function PaperPage({ go }: { go?: (id: string) => void }) {
         <dl style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", gap: 12, margin: "0 0 16px" }}>
           {FACTS.map(([n, l]) => (
             <div key={l} className="nm-card" style={{ padding: "14px 16px", margin: 0 }}>
-              <dt style={{ fontSize: 22, fontWeight: 700 }}>{n}</dt>
-              <dd style={{ margin: 0, opacity: 0.75, fontSize: 13 }}>{l}</dd>
+              <dt style={{ fontSize: 24.2, fontWeight: 700 }}>{n}</dt>
+              <dd style={{ margin: 0, opacity: 0.75, fontSize: 17.1 }}>{l}</dd>
             </div>
           ))}
         </dl>
@@ -46,8 +46,8 @@ export function PaperPage({ go }: { go?: (id: string) => void }) {
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(240px, 1fr))", gap: 12, marginBottom: 16 }}>
           {PARTS.map((p) => (
             <div key={p.title} className="nm-card" style={{ padding: 18, margin: 0, display: "flex", flexDirection: "column", gap: 8 }}>
-              <h3 style={{ margin: 0, fontSize: 16 }}>{p.title}</h3>
-              <p style={{ margin: 0, fontSize: 14, lineHeight: 1.6, opacity: 0.85, flex: 1 }}>{p.desc}</p>
+              <h3 style={{ margin: 0, fontSize: 17.6 }}>{p.title}</h3>
+              <p style={{ margin: 0, fontSize: 17.6, lineHeight: 1.6, opacity: 0.85, flex: 1 }}>{p.desc}</p>
               {go && <button type="button" className="nm-btn" style={{ alignSelf: "flex-start" }} onClick={() => go(p.go)}>{p.cta}</button>}
             </div>
           ))}

@@ -39,6 +39,7 @@ type Assessment = {
   liveSecurityDetections: number;
   demoRecords: number;
   manualRecords: number;
+  devicesTotal: number;
   updated: string;
 };
 
@@ -52,6 +53,7 @@ const emptyAssessment: Assessment = {
   liveSecurityDetections: 0,
   demoRecords: 0,
   manualRecords: 0,
+  devicesTotal: 0,
   updated: "",
 };
 
@@ -154,6 +156,7 @@ function assess(
     liveSecurityDetections,
     demoRecords,
     manualRecords,
+    devicesTotal: devices.length,
     updated: new Date().toLocaleTimeString(),
   };
 }
@@ -222,120 +225,48 @@ export default function UnifiedThreatStatus() {
     };
   }, []);
 
-  const color = error ? "#ffbf47" : assessment.color;
+  const tone = error ? "warn" : loading ? "wait" : assessment.level === "NO RECORDED WARNINGS" ? "ok" : "warn";
+  const title = error ? "MONITORING CONNECTION DEGRADED" : loading ? "CHECKING SECURITY RECORDS" : assessment.level;
+  const tiles: [string, number, boolean][] = [
+    ["Security incidents", assessment.securityWarnings, assessment.securityWarnings > 0],
+    ["Network errors", assessment.networkWarnings, assessment.networkWarnings > 0],
+    ["Device warnings", assessment.deviceWarnings, assessment.deviceWarnings > 0],
+    ["Devices", assessment.devicesTotal, false],
+  ];
 
   return (
-    <section
-      aria-label="Unified network security assessment"
-      style={{
-        background: "rgba(4, 9, 28, 0.92)",
-        border: `1px solid ${color}`,
-        borderRadius: 8,
-        padding: 15,
-        margin: "12px 0",
-        color: "#dce6f8",
-        fontFamily: "inherit",
-        fontSize: 12,
-        minWidth: 0,
-        overflowWrap: "anywhere",
-      }}
-    >
-      <div
-        style={{
-          color: "#00d2c8",
-          fontWeight: 700,
-          letterSpacing: "0.08em",
-          marginBottom: 12,
-        }}
-      >
-        NEXUS · UNIFIED SECURITY ASSESSMENT
+    <section className={"uts " + tone} aria-label="Unified network security assessment">
+      <div className="uts-eyebrow">NEXUS · Unified security assessment</div>
+      <div className="uts-banner" role="status">
+        <i>{tone === "ok" ? "✓" : tone === "wait" ? "…" : "!"}</i>
+        <div>
+          <b>{title}</b>
+          <p>
+            {error
+              ? `Unable to refresh all sources: ${error}. Previous results may be stale.`
+              : assessment.description}
+          </p>
+        </div>
       </div>
 
-      <div
-        role="status"
-        style={{
-          color,
-          fontSize: 15,
-          fontWeight: 800,
-          marginBottom: 8,
-        }}
-      >
-        {error
-          ? "MONITORING CONNECTION DEGRADED"
-          : loading
-            ? "CHECKING SECURITY RECORDS"
-            : assessment.level}
-      </div>
-
-      <p style={{ color: "#b0bfd9", marginBottom: 12 }}>
-        {error
-          ? `Unable to refresh all sources: ${error}. Previous results may be stale.`
-          : assessment.description}
-      </p>
-
-      <div
-        style={{
-          display: "grid",
-          gridTemplateColumns:
-            "repeat(auto-fit, minmax(95px, 1fr))",
-          gap: 8,
-          marginBottom: 12,
-        }}
-      >
-        {[
-          ["Security incidents", assessment.securityWarnings],
-          ["Network errors", assessment.networkWarnings],
-          ["Device warnings", assessment.deviceWarnings],
-        ].map(([label, count]) => (
-          <div
-            key={String(label)}
-            style={{
-              background: "#0d1831",
-              padding: 10,
-              borderRadius: 5,
-              textAlign: "center",
-            }}
-          >
-            <div
-              style={{
-                fontSize: 20,
-                fontWeight: 700,
-                color: "#00d2c8",
-              }}
-            >
-              {count}
-            </div>
-            <div style={{ color: "#a8b9d5", fontSize: 10 }}>
-              {label}
-            </div>
+      <div className="uts-tiles">
+        {tiles.map(([label, count, hot]) => (
+          <div key={label} className={hot ? "hot" : ""}>
+            <b>{count ?? 0}</b>
+            <span>{label}</span>
           </div>
         ))}
       </div>
 
-      <div
-        style={{
-          borderTop: "1px solid #25334e",
-          paddingTop: 10,
-          color: "#9aaccb",
-          lineHeight: 1.8,
-        }}
-      >
-        <div>
-          Demo-labeled records: {assessment.demoRecords}
-        </div>
-        <div>
-          Other security records: {assessment.manualRecords}
-        </div>
-        <div>
-          Verified live attack detections: Not established
-        </div>
-        <div>
-          Last successful refresh:{" "}
-          {assessment.updated || "Not yet available"}
-        </div>
-        <div>
-          Source: Express API / MySQL · Refresh: 15 seconds
-        </div>
+      <div className="uts-recs">
+        <div><b>{assessment.manualRecords}</b><span>Security records</span></div>
+        <div><b>{assessment.demoRecords}</b><span>Demo-labeled</span></div>
+        <div className="neutral"><b>Not established</b><span>Verified live attack detections</span></div>
+      </div>
+
+      <div className="uts-meta">
+        <span><i className={"d " + tone} />Last refresh {assessment.updated || "not yet available"}</span>
+        <span>Express API / MySQL · every 15 s</span>
       </div>
     </section>
   );

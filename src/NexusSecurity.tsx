@@ -386,23 +386,126 @@ const SEVERITY_COLOR: Record<SecuritySeverity, string> = {
 // SECURITY CHECK
 // ══════════════════════════════════════════════════════
 
-type CheckResult = { name: string; label: string; pass: boolean; detail: string };
+type CheckLevel = "pass" | "warn" | "info";
+type CheckResult = { id: string; group: string; name: string; level: CheckLevel; detail: string; rec?: string; weight: number; ms: number };
+type Row = { hostname?: string; status?: string | null; severity?: string | null; event_type?: string; is_simulated?: number | boolean };
+type Ctx = { headers: Headers | null; health: { status?: string; database?: string } | null; apiMs: number; apiStatus: number;
+  devices: Row[] | null; sec: Row[] | null; net: Row[] | null; anon: { path: string; status: number }[] };
+type Out = { level: CheckLevel; detail: string; rec?: string };
 
-async function runSecurityChecks(): Promise<CheckResult[]> {
-  const results: CheckResult[] = [];
-  // NEXUS AI — if this code runs, module loaded
-  results.push({ name: "NEXUS AI", label: "NEXUS AI ........", pass: true, detail: "Module operational" });
-  // INPUT HANDLING — verify detection catches a test injection
-  const t = checkInput("<script>alert(1)</script>");
-  results.push({ name: "INPUT HANDLING", label: "INPUT HANDLING ...", pass: !t.safe, detail: !t.safe ? "Injection detection active" : "WARN: Detection not responding" });
-  // NAVIGATION — state-based, always up if React running
-  results.push({ name: "NAVIGATION", label: "NAVIGATION .......", pass: true, detail: "State navigation operational" });
-  // THEME SYSTEM — check CSS custom property
-  const pv = getComputedStyle(document.documentElement).getPropertyValue("--primary").trim();
-  results.push({ name: "THEME SYSTEM", label: "THEME SYSTEM .....", pass: !!pv, detail: pv ? "CSS variables active" : "WARN: Theme vars not detected" });
-  // SECURITY MONITOR
-  results.push({ name: "SECURITY MONITOR", label: "SECURITY MONITOR .", pass: true, detail: `Event log active — ${_events.length} record(s)` });
-  return results;
+const local = () => ["localhost", "127.0.0.1", "[::1]"].includes(location.hostname);
+const hdr = (id: string, group: string, name: string, header: string, label: string, weight: number, rec: string) => ({
+  id, group, name, weight, desc: `Server sends the ${label} header`,
+  run: (c: Ctx): Out => !c.headers ? { level: "warn", detail: "Could not read the API response", rec } : c.headers.get(header) ? { level: "pass", detail: `${label} header present` } : { level: "warn", detail: `${label} header missing`, rec },
+});
+
+export const TESTS: { id: string; group: string; name: string; desc: string; weight: number; run: (c: Ctx) => Out | Promise<Out> }[] = [
+  { id: "api", group: "Server", name: "API reachable", weight: 10, desc: "The backend answers a health request",
+    run: c => c.apiStatus === 200 && c.health?.status === "online" ? { level: "pass", detail: `Responded in ${c.apiMs} ms` } : { level: "warn", detail: c.apiStatus ? `API answered ${c.apiStatus}` : "No answer from the API", rec: "Start the server with npm run server." } },
+  { id: "db", group: "Server", name: "Database connection", weight: 10, desc: "The API can run a query on the database",
+    run: c => c.health?.database ? { level: "pass", detail: `${c.health.database} query succeeded` } : { level: "warn", detail: "Database not confirmed", rec: "Check that the MySQL80 service is running." } },
+  hdr("csp", "Server", "Content Security Policy", "content-security-policy", "CSP", 10, "Enable helmet's contentSecurityPolicy."),
+  hdr("nosniff", "Server", "MIME sniffing blocked", "x-content-type-options", "X-Content-Type-Options", 5, "Enable helmet's noSniff."),
+  hdr("frame", "Server", "Clickjacking protection", "x-frame-options", "X-Frame-Options", 5, "Enable helmet's frameguard."),
+  hdr("ref", "Server", "Referrer policy", "referrer-policy", "Referrer-Policy", 5, "Enable helmet's referrerPolicy."),
+  { id: "hsts", group: "Server", name: "HSTS", weight: 5, desc: "Browsers are told to always use HTTPS",
+    run: c => c.headers?.get("strict-transport-security") ? { level: "pass", detail: "Strict-Transport-Security present" } : { level: local() ? "info" : "warn", detail: "Not sent over local HTTP. Required once deployed on HTTPS", rec: "Serve over HTTPS so helmet's HSTS applies." } },
+  { id: "powered", group: "Server", name: "Server fingerprint hidden", weight: 5, desc: "X-Powered-By is not exposed",
+    run: c => !c.headers ? { level: "warn", detail: "Could not read the API response" } : c.headers.get("x-powered-by") ? { level: "warn", detail: `Exposes ${c.headers.get("x-powered-by")}`, rec: "Call app.disable('x-powered-by')." } : { level: "pass", detail: "Framework name not exposed" } },
+  { id: "inj", group: "Browser defenses", name: "Injection filter", weight: 15, desc: "Script, event-handler, iframe and encoded payloads are caught; normal text is allowed",
+    run: () => {
+      const bad = ["<script>alert(1)</script>", "<img src=x onerror=alert(1)>", "<iframe src=//evil.test>", "javascript:alert(1)", "jav&#x09;ascript:alert(1)"];
+      const caught = bad.filter(x => !checkInput(x).safe).length;
+      const clean = checkInput("How does a firewall work?").safe;
+      return caught === bad.length && clean ? { level: "pass", detail: `${caught}/${bad.length} payloads blocked, normal text allowed` } : { level: "warn", detail: `${caught}/${bad.length} payloads blocked${clean ? "" : ", normal text wrongly blocked"}`, rec: "Review the input filter patterns." };
+    } },
+  { id: "rate", group: "Browser defenses", name: "Rate limiter", weight: 10, desc: "A burst of 3 requests against a limit of 2 is throttled",
+    run: () => {
+      const k = "selfcheck-" + Date.now();
+      const r = [0, 1, 2].map(() => checkRateLimit(k, 2, 1000).allowed);
+      return r[0] && r[1] && !r[2] ? { level: "pass", detail: "3rd request in the burst was throttled" } : { level: "warn", detail: "Burst was not throttled", rec: "Review the rate limiter settings." };
+    } },
+  { id: "tls", group: "Connection and session", name: "Transport security", weight: 10, desc: "The page is loaded over HTTPS (HTTP is expected on localhost)",
+    run: () => location.protocol === "https:" ? { level: "pass", detail: `Encrypted connection to ${location.host}` }
+      : local() ? { level: "pass", detail: `Local development on ${location.host}. HTTP is expected here and HTTPS is required once deployed` }
+      : { level: "warn", detail: `Plain HTTP to ${location.host}`, rec: "serve the site over HTTPS." } },
+  { id: "anon", group: "Connection and session", name: "Anonymous access blocked", weight: 10, desc: "Admin endpoints refuse requests that carry no sign-in",
+    run: c => {
+      if (!c.anon.length) return { level: "warn", detail: "Could not reach the admin endpoints", rec: "Check that the API is running." };
+      const open = c.anon.filter(x => x.status !== 401 && x.status !== 403);
+      return open.length ? { level: "warn", detail: `${open.map(x => x.path).join(", ")} answered ${open.map(x => x.status).join(", ")} without a sign-in`, rec: "Require authentication on these routes." }
+        : { level: "pass", detail: `${c.anon.length}/${c.anon.length} admin endpoints rejected an anonymous request (${c.anon.map(x => x.status).join(", ")})` };
+    } },
+  { id: "auth", group: "Connection and session", name: "Sign-in session", weight: 10, desc: "Who the server thinks you are, and whether MFA protects the account",
+    run: async () => {
+      try {
+        const r = await fetch("/api/auth/me", { credentials: "include", cache: "no-store" });
+        if (!r.ok) return { level: "info", detail: "Not signed in. Public view only" };
+        const d = await r.json();
+        const role = d.profile?.role === "admin" ? "Super Admin" : d.profile?.role ?? "user";
+        const priv = d.profile?.role === "admin" || /admin|analyst/i.test(String(d.profile?.role));
+        if (d.profile?.mfa_enabled) return { level: "pass", detail: `Signed in as ${role}, multi-factor authentication on` };
+        return priv ? { level: "warn", detail: `Signed in as ${role} without MFA`, rec: "turn on MFA for privileged accounts." } : { level: "pass", detail: `Signed in as ${role}` };
+      } catch { return { level: "info", detail: "Session could not be read" }; }
+    } },
+  { id: "log", group: "Connection and session", name: "Event log", weight: 5, desc: "Security events are being recorded",
+    run: () => ({ level: "pass", detail: "Recording security events for this session" }) },
+  { id: "dev", group: "Network", name: "Device health", weight: 10, desc: "Monitored devices are not offline or degraded",
+    run: c => {
+      if (!c.devices) return { level: "info", detail: "Device list not available (sign in to include it)" };
+      const bad = c.devices.filter(d => ["offline", "down", "degraded", "critical", "warning"].includes(String(d.status || "").toLowerCase()));
+      return bad.length ? { level: "warn", detail: `${bad.length} of ${c.devices.length} devices need attention: ${bad.slice(0, 3).map(d => d.hostname).join(", ")}${bad.length > 3 ? "…" : ""}`, rec: "open Network Operations and check these devices." }
+        : { level: "pass", detail: `All ${c.devices.length} monitored devices report healthy` };
+    } },
+  { id: "inc", group: "Network", name: "Open security incidents", weight: 10, desc: "No warning-level incidents are waiting for review",
+    run: c => {
+      if (!c.sec) return { level: "info", detail: "Incident records not available (sign in to include them)" };
+      const hot = c.sec.filter(e => ["critical", "high", "warning", "medium"].includes(String(e.severity || "").toLowerCase()));
+      return hot.length ? { level: "warn", detail: `${hot.length} warning-level incident${hot.length > 1 ? "s" : ""} recorded${hot.some(e => e.is_simulated) ? " (some are demo records)" : ""}`, rec: "review them in the Security tab of Network Operations." }
+        : { level: "pass", detail: `${c.sec.length} incident record${c.sec.length === 1 ? "" : "s"} checked, none at warning level` };
+    } },
+  { id: "nev", group: "Network", name: "Network error events", weight: 5, desc: "No warning-level network events were logged",
+    run: c => {
+      if (!c.net) return { level: "info", detail: "Network events not available (sign in to include them)" };
+      const hot = c.net.filter(e => ["critical", "high", "warning", "medium"].includes(String(e.severity || "").toLowerCase()));
+      return hot.length ? { level: "warn", detail: `${hot.length} warning-level network event${hot.length > 1 ? "s" : ""} recorded`, rec: "review them in Network Operations." }
+        : { level: "pass", detail: `${c.net.length} network event${c.net.length === 1 ? "" : "s"} checked, none at warning level` };
+    } },
+];
+
+const sleep = (ms: number) => new Promise(r => setTimeout(r, ms));
+
+async function runSecurityChecks(onStep: (r: CheckResult, i: number) => void): Promise<CheckResult[]> {
+  const ctx: Ctx = { headers: null, health: null, apiMs: 0, apiStatus: 0, devices: null, sec: null, net: null, anon: [] };
+  const rows = async (path: string): Promise<Row[] | null> => { try { const r = await fetch(path, { credentials: "include", cache: "no-store" }); if (!r.ok) return null; const d = await r.json(); return Array.isArray(d.rows) ? d.rows : null; } catch { return null; } };
+  const anonProbe = async (path: string) => { try { const r = await fetch(path, { credentials: "omit", cache: "no-store" }); return { path, status: r.status }; } catch { return null; } };
+  const extra = Promise.all([rows("/api/devices"), rows("/api/events/security"), rows("/api/events/network"), anonProbe("/api/admin/users"), anonProbe("/api/audit")]);
+  try {
+    const t0 = performance.now();
+    const r = await fetch("/api/health", { credentials: "include", cache: "no-store" });
+    ctx.apiMs = Math.round(performance.now() - t0); ctx.apiStatus = r.status; ctx.headers = r.headers;
+    ctx.health = await r.json().catch(() => null);
+  } catch { /* leave ctx empty: the API tests will report it */ }
+  const [dv, sc, nt, a1, a2] = await extra;
+  ctx.devices = dv; ctx.sec = sc; ctx.net = nt; ctx.anon = [a1, a2].filter((x): x is { path: string; status: number } => !!x);
+  const out: CheckResult[] = [];
+  for (let i = 0; i < TESTS.length; i++) {
+    const t = TESTS[i]; const t0 = performance.now();
+    await sleep(160);
+    let o: Out;
+    try { o = await t.run(ctx); } catch { o = { level: "warn", detail: "Test could not complete" }; }
+    const res: CheckResult = { id: t.id, group: t.group, name: t.name, weight: t.weight, level: o.level, detail: o.detail, rec: o.level === "pass" ? undefined : o.rec, ms: Math.max(1, Math.round(performance.now() - t0 - 160)) };
+    out.push(res); onStep(res, i);
+  }
+  return out;
+}
+
+function scoreOf(r: CheckResult[]) {
+  const total = r.reduce((a, x) => a + x.weight, 0) || 1;
+  const lost = r.filter(x => x.level === "warn").reduce((a, x) => a + x.weight, 0);
+  const score = Math.round(((total - lost) / total) * 100);
+  const grade = score >= 90 ? "A" : score >= 80 ? "B" : score >= 70 ? "C" : score >= 60 ? "D" : "F";
+  return { score, grade };
 }
 
 // ══════════════════════════════════════════════════════
@@ -496,7 +599,7 @@ const EVENT_ANALYSIS: Record<string, EventAnalysis> = {
     nexusQuery: "What does abnormal network traffic mean in cybersecurity, and what tools help detect and respond to it?",
   },
   "Application Security Check Completed": {
-    whatHappened: "A manual security check was run against the application's own client-side configuration and state. The check verified that key systems — NEXUS AI, input handling, navigation, theme system, and security monitor — are operational.",
+    whatHappened: "A manual security check was run against the application's own client-side configuration and state. The check tested the API and database connection, the server's security headers, input protection, rate limiting, the connection type, the sign-in session and the event log.",
     whyItMatters: "Regular application health checks confirm that security controls are functioning correctly. Detecting a degraded or non-functional control early allows it to be addressed before it creates a protection gap.",
     nexusAction: "INFORMATIONAL — The check was logged as a record of the audit. Results are displayed in the Monitor tab. No blocking or limiting actions were taken.",
     recommendedResponse: "Run security checks periodically during development and testing. For production, implement automated health monitoring and alerting so that system degradation is detected without manual intervention.",
@@ -562,8 +665,8 @@ export default function NexusSecurity({ activeTheme: _activeTheme }: NexusSecuri
   const handleRunCheck = useCallback(async () => {
     if (checkRunning) return;
     setCheckRunning(true);
-    setCheckResults(null);
-    const results = await runSecurityChecks();
+    setCheckResults([]);
+    const results = await runSecurityChecks(r => setCheckResults(prev => [...(prev ?? []), r]));
     setCheckResults(results);
     setCheckRunning(false);
     addSecurityEvent({
@@ -600,8 +703,8 @@ export default function NexusSecurity({ activeTheme: _activeTheme }: NexusSecuri
     position: "fixed",
     bottom: 92,
     left: 24,
-    width: "min(440px, calc(100vw - 32px))",
-    height: "min(600px, calc(100vh - 120px))",
+    width: "min(480px, calc(100vw - 32px))",
+    height: "min(640px, calc(100vh - 120px))",
     background: "rgba(2, 5, 18, 0.97)",
     backdropFilter: "blur(32px)",
     WebkitBackdropFilter: "blur(32px)",
@@ -622,13 +725,13 @@ export default function NexusSecurity({ activeTheme: _activeTheme }: NexusSecuri
 
   if (!open || minimized) {
     return (
-      <div style={{ position: "fixed", bottom: 24, left: 24, zIndex: 499 }}>
+      <div style={{ position: "fixed", bottom: 24, left: 24, zIndex: 499, isolation: "isolate" }}>
         {showTooltip && !minimized && (
           <div style={{
             position: "absolute", bottom: 66, left: 0, whiteSpace: "nowrap",
             background: "rgba(2,5,18,0.96)", border: `1px solid ${statusColor}55`,
             borderRadius: 4, padding: "5px 10px",
-            fontFamily: monoFont, fontSize: 11,
+            fontFamily: monoFont, fontSize: 14.9,
             color: statusColor, letterSpacing: "0.08em",
             pointerEvents: "none",
           }}>
@@ -640,13 +743,14 @@ export default function NexusSecurity({ activeTheme: _activeTheme }: NexusSecuri
             onClick={() => setMinimized(false)}
             style={{
               display: "flex", alignItems: "center", gap: 10,
-              background: "rgba(2,5,18,0.96)", border: `1px solid ${statusColor}44`,
-              borderRadius: 28, padding: "10px 16px 10px 12px", cursor: "pointer",
-              boxShadow: `0 4px 24px rgba(0,0,0,0.7), 0 0 16px ${statusColor}18`,
+              background: "#050a1c", border: `1px solid ${statusColor}88`,
+              borderRadius: 28, padding: "8px 14px 8px 10px", cursor: "pointer",
+              boxShadow: `0 0 0 3px rgba(2,5,18,0.85), 0 6px 24px rgba(0,0,0,0.75), 0 0 16px ${statusColor}22`,
+              position: "relative", isolation: "isolate", whiteSpace: "nowrap",
             }}
           >
             <ShieldIcon size={20} color={statusColor} />
-            <span style={{ fontFamily: displayFont, fontSize: 12, fontWeight: 700, color: statusColor, letterSpacing: "0.15em" }}>NEXUS SECURITY</span>
+            <span style={{ fontFamily: displayFont, fontSize: 13, fontWeight: 700, color: statusColor, letterSpacing: "0.1em" }}>NEXUS SECURITY</span>
             <span style={{ width: 8, height: 8, borderRadius: "50%", background: statusColor, display: "inline-block", animation: "nexus-online-pulse 2s ease-in-out infinite" }} />
           </button>
         ) : (
@@ -706,26 +810,26 @@ export default function NexusSecurity({ activeTheme: _activeTheme }: NexusSecuri
               <ShieldIcon size={22} color={statusColor} />
             </div>
             <div>
-              <div style={{ fontFamily: displayFont, fontSize: 12, fontWeight: 700, color: statusColor, letterSpacing: "0.14em" }}>
+              <div style={{ fontFamily: displayFont, fontSize: 15, fontWeight: 700, color: statusColor, letterSpacing: "0.1em", whiteSpace: "nowrap" }}>
                 NEXUS SECURITY
               </div>
-              <div style={{ fontFamily: monoFont, fontSize: 9, color: `${statusColor}99`, letterSpacing: "0.10em" }}>
+              <div style={{ fontFamily: monoFont, fontSize: 12, color: `${statusColor}99`, letterSpacing: "0.06em", whiteSpace: "nowrap" }}>
                 WEBSITE SECURITY MONITOR
               </div>
             </div>
           </div>
           <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
             <span style={{
-              fontFamily: monoFont, fontSize: 9, fontWeight: 700,
-              color: statusColor, letterSpacing: "0.12em",
+              fontFamily: monoFont, fontSize: 12, fontWeight: 700, whiteSpace: "nowrap",
+              color: statusColor, letterSpacing: "0.06em",
               padding: "2px 7px", borderRadius: 3,
               border: `1px solid ${statusColor}55`,
               background: `${statusColor}12`,
             }}>
               ● {statusLevel === "NORMAL" ? "PROTECTION ACTIVE" : statusLevel}
             </span>
-            <button onClick={() => setMinimized(true)} title="Minimize" style={{ background: "none", border: "none", cursor: "pointer", color: "#555", fontSize: 14, padding: "2px 4px", lineHeight: 1 }}>─</button>
-            <button onClick={() => setOpen(false)} title="Close" style={{ background: "none", border: "none", cursor: "pointer", color: "#555", fontSize: 16, padding: "2px 4px", lineHeight: 1 }}>×</button>
+            <button onClick={() => setMinimized(true)} title="Minimize" style={{ background: "none", border: "none", cursor: "pointer", color: "#555", fontSize: 17.6, padding: "2px 4px", lineHeight: 1 }}>─</button>
+            <button onClick={() => setOpen(false)} title="Close" style={{ background: "none", border: "none", cursor: "pointer", color: "#555", fontSize: 17.6, padding: "2px 4px", lineHeight: 1 }}>×</button>
           </div>
         </div>
 
@@ -742,7 +846,7 @@ export default function NexusSecurity({ activeTheme: _activeTheme }: NexusSecuri
                 flex: 1, padding: "8px 4px", background: "none", border: "none",
                 borderBottom: tab === t ? `2px solid ${statusColor}` : "2px solid transparent",
                 cursor: "pointer",
-                fontFamily: monoFont, fontSize: 9, letterSpacing: "0.10em",
+                fontFamily: monoFont, fontSize: 13, letterSpacing: "0.06em",
                 color: tab === t ? statusColor : "#556",
                 fontWeight: tab === t ? 700 : 400,
                 transition: "color 0.15s",
@@ -769,123 +873,100 @@ export default function NexusSecurity({ activeTheme: _activeTheme }: NexusSecuri
 // MONITOR TAB
 // ══════════════════════════════════════════════════════
 
-function MonitorTab({ statusLevel, statusColor, events, realCount, checkRunning, checkResults, onRunCheck, monoFont, displayFont }: {
+function MonitorTab({ statusLevel, statusColor, events, realCount, checkRunning, checkResults, onRunCheck }: {
   statusLevel: StatusLevel; statusColor: string; events: SecurityEvent[]; realCount: number;
   checkRunning: boolean; checkResults: CheckResult[] | null; onRunCheck: () => void;
   monoFont: string; displayFont: string;
 }) {
-  const appHealth = [
-    { label: "NEXUS AI",         state: "ONLINE" as const },
-    { label: "NAVIGATION",       state: "ONLINE" as const },
-    { label: "THEME SYSTEM",     state: "ONLINE" as const },
-    { label: "SECURITY MONITOR", state: "ACTIVE" as const },
+  const sims = events.filter(e => e.source === "SIMULATION").length;
+  const done = checkResults ?? [];
+  const finished = !checkRunning && done.length === TESTS.length;
+  const warns = done.filter(r => r.level === "warn");
+  const { score, grade } = scoreOf(done);
+  const totalMs = done.reduce((a, r) => a + r.ms, 0);
+  const groups = Array.from(new Set(TESTS.map(t => t.group)));
+  const prot: [string, "on" | "backend"][] = [
+    ["Input monitoring", "on"], ["Rate limiting", "on"], ["Event logging", "on"], ["Detection engine", "on"],
+    ["Server-side validation", "backend"], ["Web application firewall", "backend"],
   ];
-
-  const protModules = [
-    { label: "Input Monitoring",   state: "ACTIVE" as const },
-    { label: "Rate Limiting",      state: "ACTIVE" as const },
-    { label: "Event Logging",      state: "ACTIVE" as const },
-    { label: "Detection Engine",   state: "ACTIVE" as const },
-    { label: "Server-Side",        state: "BACKEND" as const },
-    { label: "WAF / Firewall",     state: "BACKEND" as const },
-  ];
-
-  const stateColor = (s: "ONLINE" | "ACTIVE" | "BACKEND") => s === "BACKEND" ? "#556" : "var(--primary,#00d2c8)";
-
+  const tone = !finished ? "" : warns.length ? "warn" : "ok";
   return (
-    <div style={{ padding: "14px 16px", display: "flex", flexDirection: "column", gap: 18 }}>
-      {/* Status ring */}
-      <div style={{ display: "flex", alignItems: "center", gap: 16 }}>
-        <div style={{
-          width: 72, height: 72, borderRadius: "50%", flexShrink: 0,
-          border: `2px solid ${statusColor}44`,
-          boxShadow: `0 0 0 4px ${statusColor}18, 0 0 22px ${statusColor}28`,
-          display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center",
-          background: `radial-gradient(circle, ${statusColor}0a 0%, transparent 70%)`,
-          position: "relative",
-        }}>
-          <span className="nexus-sec-scan-ring" style={{
-            position: "absolute", inset: -5, borderRadius: "50%",
-            border: "1.5px solid transparent",
-            borderTopColor: statusColor, borderRightColor: `${statusColor}40`,
-          }} />
-          <ShieldIcon size={30} color={statusColor} />
+    <div className="ns-wrap" style={{ ["--ns" as string]: statusColor }}>
+      <section className="ns-hero">
+        <div className="ns-ring"><span className="nexus-sec-scan-ring" /><ShieldIcon size={26} color={statusColor} /></div>
+        <div className="ns-hero-txt">
+          <small>APPLICATION SECURITY STATUS</small>
+          <b>{statusLevel}</b>
+          <span>{realCount === 0 ? "No security events recorded" : `${realCount} real event${realCount > 1 ? "s" : ""} logged`}</span>
         </div>
-        <div>
-          <div style={{ fontFamily: monoFont, fontSize: 9, color: "#556", letterSpacing: "0.10em", marginBottom: 2 }}>SECURITY STATUS</div>
-          <div style={{ fontFamily: displayFont, fontSize: 18, fontWeight: 700, color: statusColor, letterSpacing: "0.12em" }}>
-            {statusLevel}
-          </div>
-          <div style={{ fontFamily: monoFont, fontSize: 9, color: `${statusColor}88`, letterSpacing: "0.08em", marginTop: 2 }}>
-            {realCount === 0 ? "No events recorded" : `${realCount} real event${realCount > 1 ? "s" : ""} logged`}
-          </div>
+        <div className="ns-tiles">
+          <div><b>{realCount}</b><span>Real events</span></div>
+          <div><b>{sims}</b><span>Simulated</span></div>
+          <div><b className={tone}>{finished ? `${score}` : "–"}</b><span>Check score</span></div>
         </div>
-      </div>
+      </section>
 
-      {/* Scanning line animation */}
-      <div style={{ position: "relative", height: 2, background: "#0a0f22", overflow: "hidden", borderRadius: 1 }}>
-        <div className="nexus-sec-scanline" style={{ position: "absolute", inset: 0, background: `linear-gradient(90deg, transparent, ${statusColor}80, transparent)` }} />
-      </div>
-      
-      {/* Unified assessment shared with Network Operations */}
-      <UnifiedThreatStatus />
+      <section className="ns-card">
+        <div className="ns-head">
+          <div>
+            <h3>Security check</h3>
+            <p>{TESTS.length} weighted tests across the server, browser defenses and session.</p>
+          </div>
+          <button className="ns-run" onClick={onRunCheck} disabled={checkRunning}>{checkRunning ? "Scanning…" : finished ? "Run again" : "Run check"}</button>
+        </div>
 
-      {/* Detailed network event monitor */}
-      <NetworkThreatMonitor />
-      
-      {/* App Health */}
-      <Section label="APP HEALTH" monoFont={monoFont}>
-        {appHealth.map(item => (
-          <StatusRow key={item.label} label={item.label} value={item.state} valueColor={stateColor(item.state)} monoFont={monoFont} />
-        ))}
-      </Section>
-
-      {/* Protection Modules */}
-      <Section label="PROTECTION MODULES" monoFont={monoFont}>
-        {protModules.map(item => (
-          <StatusRow key={item.label} label={item.label}
-            value={item.state === "BACKEND" ? "BACKEND REQUIRED" : item.state}
-            valueColor={stateColor(item.state)} monoFont={monoFont} />
-        ))}
-      </Section>
-
-      {/* Session info */}
-      <Section label="SESSION INFO" monoFont={monoFont}>
-        <StatusRow label="Session" value="ACTIVE" valueColor="var(--primary,#00d2c8)" monoFont={monoFont} />
-        <StatusRow label="Real Events Logged" value={String(realCount)} valueColor={realCount > 0 ? "#f5c518" : "#556"} monoFont={monoFont} />
-        <StatusRow label="Simulation Events" value={String(events.filter(e => e.source === "SIMULATION").length)} valueColor="#556" monoFont={monoFont} />
-        <StatusRow label="Input Monitoring" value="ENABLED" valueColor="var(--primary,#00d2c8)" monoFont={monoFont} />
-        <StatusRow label="Rate Limiting" value="ENABLED" valueColor="var(--primary,#00d2c8)" monoFont={monoFont} />
-      </Section>
-
-      {/* Run Security Check */}
-      <div>
-        <button
-          onClick={onRunCheck}
-          disabled={checkRunning}
-          style={{
-            width: "100%", padding: "9px 0", background: "none",
-            border: `1px solid ${statusColor}55`, borderRadius: 4, cursor: checkRunning ? "default" : "pointer",
-            fontFamily: monoFont, fontSize: 10, letterSpacing: "0.12em", fontWeight: 700,
-            color: checkRunning ? "#556" : statusColor,
-            transition: "all 0.15s",
-          }}
-        >
-          {checkRunning ? "◌  RUNNING CHECK..." : "▶  RUN SECURITY CHECK"}
-        </button>
-        {checkResults && (
-          <div style={{ marginTop: 10, background: "rgba(0,0,0,0.4)", borderRadius: 4, padding: "10px 12px", border: "1px solid rgba(255,255,255,0.06)" }}>
-            <div style={{ fontFamily: monoFont, fontSize: 9, color: "var(--primary,#00d2c8)", letterSpacing: "0.12em", marginBottom: 8 }}>
-              APPLICATION CHECK COMPLETE
+        {(checkRunning || finished) && (
+          <div className={"ns-prog " + tone}>
+            <div className="ns-prog-top">
+              {finished ? (
+                <><div className="ns-grade">{grade}</div><div className="ns-prog-txt"><b>{score}/100 · {warns.length ? `${warns.length} finding${warns.length > 1 ? "s" : ""} to review` : "No findings"}</b><span>{done.length} tests · {totalMs} ms · {new Date().toLocaleTimeString()}</span></div></>
+              ) : (
+                <div className="ns-prog-txt"><b>Scanning {done.length + 1} of {TESTS.length}: {TESTS[Math.min(done.length, TESTS.length - 1)].name}</b></div>
+              )}
             </div>
-            {checkResults.map(r => (
-              <div key={r.name} style={{ fontFamily: monoFont, fontSize: 9, color: r.pass ? "var(--primary,#00d2c8)" : "#ff8c00", marginBottom: 3 }}>
-                {r.label} {r.pass ? "PASS" : "WARN"}
-              </div>
-            ))}
+            <div className="ns-bar"><i style={{ width: `${(done.length / TESTS.length) * 100}%` }} /></div>
           </div>
         )}
-      </div>
+
+        {groups.map(g => (
+          <div key={g} className="ns-grp">
+            <h4>{g}</h4>
+            <ul className="ns-checks">
+              {TESTS.map((t, i) => t.group !== g ? null : (() => {
+                const r = done.find(x => x.id === t.id);
+                const cls = r ? "ns-" + r.level : checkRunning && i === done.length ? "ns-now" : "ns-todo";
+                return (
+                  <li key={t.id} className={cls}>
+                    <i>{r ? (r.level === "pass" ? "✓" : r.level === "warn" ? "!" : "i") : checkRunning && i === done.length ? "…" : "○"}</i>
+                    <div>
+                      <b>{t.name}</b>
+                      <span>{r ? r.detail : t.desc}</span>
+                      {r?.rec && <span className="ns-rec">{r.level === "warn" ? "Fix" : "Before deploying"}: {r.rec}</span>}
+                    </div>
+                    <em>{r ? (r.level === "pass" ? "PASS" : r.level === "warn" ? "WARN" : "INFO") : checkRunning && i === done.length ? "SCAN" : `${t.weight} pts`}</em>
+                  </li>
+                );
+              })())}
+            </ul>
+          </div>
+        ))}
+        {finished && <p className="ns-note">Score = share of test weight passed. INFO items are not scored. Covers this browser session and the API only, not the network or the host.</p>}
+      </section>
+
+      <section className="ns-card">
+        <div className="ns-head"><div><h3>Network</h3><p>Combined assessment from the devices and traffic the site can see.</p></div></div>
+        <UnifiedThreatStatus />
+        <NetworkThreatMonitor />
+      </section>
+
+      <section className="ns-card">
+        <div className="ns-head"><div><h3>Protection modules</h3><p>What guards this browser session, and what needs a server.</p></div></div>
+        <div className="ns-mods">
+          {prot.map(([n, st]) => (
+            <div key={n} className={"ns-mod " + st}><i /><span>{n}</span><em>{st === "on" ? "ACTIVE" : "BACKEND"}</em></div>
+          ))}
+        </div>
+      </section>
     </div>
   );
 }
@@ -895,174 +976,87 @@ function MonitorTab({ statusLevel, statusColor, events, realCount, checkRunning,
 // ══════════════════════════════════════════════════════
 
 const FILTER_OPTIONS: { value: EventFilter; label: string }[] = [
-  { value: "ALL",         label: "ALL" },
-  { value: "NOTICE",      label: "NOTICE" },
-  { value: "WARNING",     label: "WARNING" },
-  { value: "HIGH",        label: "HIGH" },
-  { value: "BLOCKED",     label: "BLOCKED" },
-  { value: "SIMULATIONS", label: "SIMS" },
+  { value: "ALL",         label: "All" },
+  { value: "NOTICE",      label: "Notice" },
+  { value: "WARNING",     label: "Warning" },
+  { value: "HIGH",        label: "High" },
+  { value: "BLOCKED",     label: "Blocked" },
+  { value: "SIMULATIONS", label: "Simulated" },
 ];
 
-function EventsTab({ events, statusColor, monoFont, displayFont }: {
+const cv = (c: string) => ({ ["--c" as string]: c });
+
+function EventsTab({ events, statusColor }: {
   events: SecurityEvent[]; statusColor: string; monoFont: string; displayFont: string;
 }) {
   const [selectedEvent, setSelectedEvent] = useState<SecurityEvent | null>(null);
   const [filter, setFilter] = useState<EventFilter>("ALL");
 
   if (selectedEvent) {
-    return (
-      <EventDetailPanel
-        event={selectedEvent}
-        onBack={() => setSelectedEvent(null)}
-        monoFont={monoFont}
-        displayFont={displayFont}
-        statusColor={statusColor}
-      />
-    );
+    return <EventDetailPanel event={selectedEvent} onBack={() => setSelectedEvent(null)} statusColor={statusColor} />;
   }
 
   const filtered = filterEvents(events, filter);
-  const totalCount    = events.length;
-  const warningCount  = events.filter(e => e.severity === "WARNING" || e.severity === "HIGH").length;
-  const blockedCount  = events.filter(e => e.status === "BLOCKED").length;
-  const simCount      = events.filter(e => e.source === "SIMULATION").length;
+  const warningCount = events.filter(e => e.severity === "WARNING" || e.severity === "HIGH").length;
+  const blockedCount = events.filter(e => e.status === "BLOCKED").length;
+  const simCount = events.filter(e => e.source === "SIMULATION").length;
 
   return (
-    <div style={{ padding: "14px 16px", display: "flex", flexDirection: "column", gap: 12 }}>
-      {/* Header row */}
-      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-        <div style={{ fontFamily: monoFont, fontSize: 9, color: statusColor, letterSpacing: "0.12em", fontWeight: 700 }}>
-          SECURITY EVENT LOG
+    <div className="ns-wrap" style={cv(statusColor)}>
+      <section className="ns-card">
+        <div className="ns-head">
+          <div><h3>Event log</h3><p>Everything this browser session has recorded. Simulated events never change the real status.</p></div>
+          {events.length > 0 && <button className="ns-ghost" onClick={clearSecurityEvents}>Clear log</button>}
         </div>
-        {events.length > 0 && (
-          <button
-            onClick={clearSecurityEvents}
-            style={{
-              background: "none", border: "1px solid #334", borderRadius: 3,
-              cursor: "pointer", fontFamily: monoFont, fontSize: 8, color: "#556",
-              padding: "2px 7px", letterSpacing: "0.08em",
-            }}
-          >
-            CLEAR LOG
-          </button>
-        )}
-      </div>
+        <div className="ns-tiles four">
+          <div><b>{events.length}</b><span>Total</span></div>
+          <div><b className={warningCount ? "warn" : ""}>{warningCount}</b><span>Warnings</span></div>
+          <div><b className={blockedCount ? "bad" : ""}>{blockedCount}</b><span>Blocked</span></div>
+          <div><b>{simCount}</b><span>Simulated</span></div>
+        </div>
+      </section>
 
-      {/* Count summary */}
-      {events.length > 0 && (
-        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr 1fr", gap: 6 }}>
-          {[
-            { label: "TOTAL",   value: totalCount,   color: statusColor },
-            { label: "WARNINGS",value: warningCount, color: warningCount > 0 ? "#ff8c00" : "#334" },
-            { label: "BLOCKED", value: blockedCount, color: blockedCount > 0 ? "#ff2040" : "#334" },
-            { label: "SIMS",    value: simCount,     color: simCount > 0 ? "#f5c518" : "#334" },
-          ].map(s => (
-            <div key={s.label} style={{
-              background: "rgba(0,0,0,0.35)", borderRadius: 4, padding: "6px 8px",
-              border: `1px solid ${s.value > 0 ? s.color + "30" : "#1a2030"}`, textAlign: "center",
-            }}>
-              <div style={{ fontFamily: displayFont, fontSize: 14, fontWeight: 700, color: s.color }}>{s.value}</div>
-              <div style={{ fontFamily: monoFont, fontSize: 7, color: "#445", letterSpacing: "0.08em", marginTop: 1 }}>{s.label}</div>
-            </div>
+      <section className="ns-card">
+        <div className="ns-filters">
+          {FILTER_OPTIONS.map(o => (
+            <button key={o.value} className={filter === o.value ? "on" : ""} onClick={() => setFilter(o.value)}>{o.label}</button>
           ))}
         </div>
-      )}
-
-      {/* Filter bar */}
-      {events.length > 0 && (
-        <div style={{ display: "flex", gap: 4, flexWrap: "wrap" }}>
-          {FILTER_OPTIONS.map(opt => {
-            const active = filter === opt.value;
-            return (
-              <button
-                key={opt.value}
-                onClick={() => setFilter(opt.value)}
-                style={{
-                  padding: "3px 8px", borderRadius: 3, cursor: "pointer",
-                  border: `1px solid ${active ? statusColor + "88" : "#223"}`,
-                  background: active ? `${statusColor}18` : "none",
-                  fontFamily: monoFont, fontSize: 8, letterSpacing: "0.08em",
-                  color: active ? statusColor : "#556",
-                  transition: "all 0.12s",
-                }}
-              >
-                {opt.label}
-              </button>
-            );
-          })}
-        </div>
-      )}
-
-      {/* Event list */}
-      {filtered.length === 0 ? (
-        <div style={{ textAlign: "center", padding: "28px 0", fontFamily: monoFont, fontSize: 10, color: "#334", letterSpacing: "0.08em" }}>
-          <ShieldIcon size={28} color="#223" />
-          <div style={{ marginTop: 10 }}>
-            {events.length === 0 ? "No security events recorded." : `No events match the "${filter}" filter.`}
+        {filtered.length === 0 ? (
+          <div className="ns-empty">
+            <ShieldIcon size={30} color="#4a5a80" />
+            <b>{events.length === 0 ? "No security events yet" : "Nothing matches this filter"}</b>
+            <span>{events.length === 0 ? "Run a security check or a simulation and it will be logged here." : "Try a different filter."}</span>
           </div>
-        </div>
-      ) : (
-        <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-          {filtered.map(ev => (
-            <EventRow key={ev.id} event={ev} monoFont={monoFont} onClick={() => setSelectedEvent(ev)} />
-          ))}
-        </div>
-      )}
-
-      {events.length > 0 && (
-        <div style={{ fontFamily: monoFont, fontSize: 7, color: "#334", letterSpacing: "0.06em", textAlign: "center", paddingBottom: 4 }}>
-          Click any event to view analysis. SIMULATION events do not affect real security status.
-        </div>
-      )}
+        ) : (
+          <ul className="ns-evs">
+            {filtered.map(ev => <EventRow key={ev.id} event={ev} onClick={() => setSelectedEvent(ev)} />)}
+          </ul>
+        )}
+        {events.length > 0 && <p className="ns-note">Select an event to see what happened, why it matters and what to do.</p>}
+      </section>
     </div>
   );
 }
 
-function EventRow({ event, monoFont, onClick }: { event: SecurityEvent; monoFont: string; onClick: () => void }) {
+function EventRow({ event, onClick }: { event: SecurityEvent; monoFont?: string; onClick: () => void }) {
   const sevColor = SEVERITY_COLOR[event.severity];
-  const isSimulation = event.source === "SIMULATION";
-  const [hovered, setHovered] = useState(false);
-
+  const sim = event.source === "SIMULATION";
   return (
-    <button
-      onClick={onClick}
-      onMouseEnter={() => setHovered(true)}
-      onMouseLeave={() => setHovered(false)}
-      style={{
-        all: "unset", display: "block", width: "100%", cursor: "pointer",
-        borderLeft: `2px solid ${hovered ? sevColor : sevColor + "88"}`,
-        paddingLeft: 10, paddingTop: 7, paddingBottom: 7, paddingRight: 8,
-        background: hovered ? `${sevColor}14` : `${sevColor}06`,
-        borderRadius: "0 4px 4px 0",
-        opacity: isSimulation ? 0.82 : 1,
-        transition: "background 0.12s, border-color 0.12s",
-        boxSizing: "border-box",
-      }}
-    >
-      <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 3 }}>
-        <span style={{ fontFamily: monoFont, fontSize: 8, color: "#556" }}>{event.time}</span>
-        <div style={{ display: "flex", gap: 4, alignItems: "center" }}>
-          {isSimulation && (
-            <span style={{ fontFamily: monoFont, fontSize: 7, color: "#f5c518", background: "#f5c51820", borderRadius: 2, padding: "1px 4px", letterSpacing: "0.08em" }}>
-              SIMULATION
-            </span>
-          )}
-          <span style={{ fontFamily: monoFont, fontSize: 7, color: sevColor, background: `${sevColor}20`, borderRadius: 2, padding: "1px 4px", letterSpacing: "0.08em" }}>
-            {event.severity}
+    <li>
+      <button className="ns-ev" style={cv(sevColor)} onClick={onClick}>
+        <div className="ns-ev-top">
+          <span className="ns-ev-time">{event.time}</span>
+          <span className="ns-pills">
+            {sim && <em className="sim">SIMULATED</em>}
+            <em className="sev">{event.severity}</em>
+            {event.status !== event.severity && <em>{event.status}</em>}
           </span>
-          <span style={{ fontFamily: monoFont, fontSize: 7, color: "#778", background: "rgba(255,255,255,0.05)", borderRadius: 2, padding: "1px 4px", letterSpacing: "0.06em" }}>
-            {event.status}
-          </span>
-          <span style={{ fontFamily: monoFont, fontSize: 8, color: hovered ? sevColor : "#334", marginLeft: 2 }}>›</span>
         </div>
-      </div>
-      <div style={{ fontFamily: monoFont, fontSize: 9, color: hovered ? "#ccd" : "#aab", letterSpacing: "0.04em", marginBottom: 2 }}>
-        {event.event}
-      </div>
-      <div style={{ fontFamily: monoFont, fontSize: 7, color: "#445", letterSpacing: "0.06em" }}>
-        {event.source}
-      </div>
-    </button>
+        <b>{event.event}</b>
+        <span>{event.source}</span>
+      </button>
+    </li>
   );
 }
 
@@ -1070,129 +1064,37 @@ function EventRow({ event, monoFont, onClick }: { event: SecurityEvent; monoFont
 // EVENT DETAIL PANEL
 // ══════════════════════════════════════════════════════
 
-function EventDetailPanel({ event, onBack, monoFont, displayFont, statusColor }: {
-  event: SecurityEvent; onBack: () => void;
-  monoFont: string; displayFont: string; statusColor: string;
-}) {
+function EventDetailPanel({ event, onBack, statusColor }: { event: SecurityEvent; onBack: () => void; statusColor: string }) {
   const sevColor = SEVERITY_COLOR[event.severity];
   const isSimulation = event.source === "SIMULATION";
   const analysis = getEventAnalysis(event);
-
-  const handleAskNexus = () => {
-    requestNexusQuery(analysis.nexusQuery);
-  };
-
-  const realityColor = isSimulation ? "#f5c518" : "var(--primary,#00d2c8)";
-  const realityLabel = isSimulation ? "SIMULATION" : event.source === "INFORMATIONAL" ? "INFORMATIONAL EVENT" : "REAL CLIENT-SIDE EVENT";
-
+  const realityLabel = isSimulation ? "Simulation" : event.source === "INFORMATIONAL" ? "Informational event" : "Real client-side event";
+  const blocks: [string, string, string][] = [
+    ["What happened", analysis.whatHappened, sevColor],
+    ["Why it matters", analysis.whyItMatters, "#f5c518"],
+    ["What NEXUS did", analysis.nexusAction, "#3dffa0"],
+    ["Recommended response", analysis.recommendedResponse, "#9db8ff"],
+  ];
   return (
-    <div style={{ padding: "14px 16px", display: "flex", flexDirection: "column", gap: 14 }}>
-      {/* Back button + title */}
-      <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-        <button
-          onClick={onBack}
-          style={{
-            background: "none", border: "1px solid #223", borderRadius: 3,
-            cursor: "pointer", fontFamily: monoFont, fontSize: 9, color: "#668",
-            padding: "3px 8px", letterSpacing: "0.08em", flexShrink: 0,
-          }}
-        >
-          ← BACK
-        </button>
-        <div style={{ fontFamily: monoFont, fontSize: 8, color: statusColor, letterSpacing: "0.12em", fontWeight: 700 }}>
-          EVENT DETAILS
+    <div className="ns-wrap" style={cv(statusColor)}>
+      <div className="ns-crumb"><button className="ns-ghost" onClick={onBack}>← Back to log</button><span>Event details</span></div>
+      <section className="ns-card ns-evhead" style={cv(sevColor)}>
+        <b>{event.event}</b>
+        <div className="ns-pills">
+          <em className="sev">{event.severity}</em>
+          {event.status !== event.severity && <em>{event.status}</em>}
+          <em className={isSimulation ? "sim" : ""}>{realityLabel}</em>
         </div>
-      </div>
-
-      {/* Event header card */}
-      <div style={{
-        borderLeft: `3px solid ${sevColor}`,
-        paddingLeft: 12, paddingTop: 10, paddingBottom: 10, paddingRight: 10,
-        background: `${sevColor}0a`, borderRadius: "0 6px 6px 0",
-      }}>
-        <div style={{ fontFamily: monoFont, fontSize: 10, color: "#ccd", letterSpacing: "0.04em", fontWeight: 700, marginBottom: 6 }}>
-          {event.event}
-        </div>
-        <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginBottom: 6 }}>
-          <span style={{ fontFamily: monoFont, fontSize: 7, color: "#668" }}>{event.time}</span>
-          <span style={{ fontFamily: monoFont, fontSize: 7, color: sevColor, background: `${sevColor}20`, borderRadius: 2, padding: "1px 5px", letterSpacing: "0.08em" }}>
-            {event.severity}
-          </span>
-          <span style={{ fontFamily: monoFont, fontSize: 7, color: "#778", background: "rgba(255,255,255,0.06)", borderRadius: 2, padding: "1px 5px", letterSpacing: "0.06em" }}>
-            {event.status}
-          </span>
-          <span style={{ fontFamily: monoFont, fontSize: 7, color: "#556", borderRadius: 2, padding: "1px 5px", letterSpacing: "0.06em" }}>
-            {event.source}
-          </span>
-        </div>
-        {/* Real / Simulation badge */}
-        <div style={{
-          display: "inline-flex", alignItems: "center", gap: 5,
-          background: `${realityColor}18`, border: `1px solid ${realityColor}44`,
-          borderRadius: 3, padding: "3px 8px",
-        }}>
-          <span style={{ width: 5, height: 5, borderRadius: "50%", background: realityColor, flexShrink: 0 }} />
-          <span style={{ fontFamily: monoFont, fontSize: 7, color: realityColor, letterSpacing: "0.10em", fontWeight: 700 }}>
-            {realityLabel}
-          </span>
-        </div>
-      </div>
-
-      {/* Analysis sections */}
-      <AnalysisSection label="WHAT HAPPENED" monoFont={monoFont} color={sevColor}>
-        {analysis.whatHappened}
-      </AnalysisSection>
-
-      <AnalysisSection label="WHY IT MATTERS" monoFont={monoFont} color="#f5c518">
-        {analysis.whyItMatters}
-      </AnalysisSection>
-
-      <AnalysisSection label="NEXUS ACTION" monoFont={monoFont} color="var(--primary,#00d2c8)">
-        {analysis.nexusAction}
-      </AnalysisSection>
-
-      <AnalysisSection label="RECOMMENDED RESPONSE" monoFont={monoFont} color="#889">
-        {analysis.recommendedResponse}
-      </AnalysisSection>
-
-      {/* Ask NEXUS button */}
-      <button
-        onClick={handleAskNexus}
-        style={{
-          padding: "10px 0", background: "none",
-          border: `1px solid ${statusColor}66`, borderRadius: 5,
-          cursor: "pointer", fontFamily: monoFont, fontSize: 10,
-          fontWeight: 700, letterSpacing: "0.10em", color: statusColor,
-          transition: "background 0.15s",
-        }}
-        onMouseEnter={e => { (e.currentTarget as HTMLButtonElement).style.background = `${statusColor}14`; }}
-        onMouseLeave={e => { (e.currentTarget as HTMLButtonElement).style.background = "none"; }}
-      >
-        ◈  ASK NEXUS ABOUT THIS EVENT
-      </button>
-
-      <div style={{ fontFamily: monoFont, fontSize: 7, color: "#334", letterSpacing: "0.06em", textAlign: "center", paddingBottom: 4 }}>
-        Opens NEXUS AI with a pre-filled question about this event.
-      </div>
-    </div>
-  );
-}
-
-function AnalysisSection({ label, monoFont, color, children }: {
-  label: string; monoFont: string; color: string; children: string;
-}) {
-  return (
-    <div>
-      <div style={{
-        fontFamily: monoFont, fontSize: 8, fontWeight: 700,
-        color: color, letterSpacing: "0.12em", marginBottom: 5,
-        paddingBottom: 3, borderBottom: `1px solid ${color}22`,
-      }}>
-        {label}
-      </div>
-      <div style={{ fontFamily: monoFont, fontSize: 9, color: "#889", lineHeight: 1.65, letterSpacing: "0.02em" }}>
-        {children}
-      </div>
+        <span>{event.time} · {event.source}</span>
+      </section>
+      {blocks.map(([t, txt, c]) => (
+        <section key={t} className="ns-card ns-ana" style={cv(c)}>
+          <h4>{t}</h4>
+          <p>{txt}</p>
+        </section>
+      ))}
+      <button className="ns-run wide" onClick={() => requestNexusQuery(analysis.nexusQuery)}>Ask NEXUS about this event</button>
+      <p className="ns-note">Opens NEXUS AI with a pre-filled question about this event.</p>
     </div>
   );
 }
@@ -1201,100 +1103,61 @@ function AnalysisSection({ label, monoFont, color, children }: {
 // SIMULATE TAB
 // ══════════════════════════════════════════════════════
 
-function SimulateTab({ sims, simStage, simLabel, statusColor, monoFont, displayFont, realCount, simCount, onSimulate }: {
+const SIM_INFO: Record<string, { what: string; out: string }> = {
+  "Suspicious Input":  { what: "Someone submits script markup into a text box.", out: "Blocked before it is processed" },
+  "Repeated Requests": { what: "One visitor sends requests faster than allowed.", out: "Throttled, then allowed again" },
+  "Failed Login":      { what: "Wrong credentials are submitted repeatedly.", out: "Logged for review" },
+  "Malicious Request": { what: "A request carries an attack pattern such as SQL injection.", out: "Blocked (needs a server firewall in production)" },
+  "Abnormal Traffic":  { what: "Traffic volume or shape differs from the normal baseline.", out: "Logged for review" },
+};
+
+function SimulateTab({ sims, simStage, simLabel, statusColor, realCount, simCount, onSimulate }: {
   sims: typeof SIMULATIONS; simStage: SimStage; simLabel: string; statusColor: string;
   monoFont: string; displayFont: string; realCount: number; simCount: number;
   onSimulate: (sim: typeof SIMULATIONS[number]) => void;
 }) {
-  const stageLabel: Record<SimStage, string> = {
-    idle: "", detecting: "THREAT DETECTED", analyzing: "ANALYZING", applied: "ACTION APPLIED", normal: "STATUS NORMAL",
-  };
-  const stageColor: Record<SimStage, string> = {
-    idle: "#00d2c8", detecting: "#ff2040", analyzing: "#ff8c00", applied: "#f5c518", normal: "#00d2c8",
-  };
-
+  const stages: [SimStage, string][] = [["detecting", "Detect"], ["analyzing", "Analyze"], ["applied", "Respond"], ["normal", "Recover"]];
+  const idx = stages.findIndex(([k]) => k === simStage);
+  const busy = simStage !== "idle";
   return (
-    <div style={{ padding: "14px 16px", display: "flex", flexDirection: "column", gap: 14 }}>
-      {/* Big SIMULATION banner */}
-      <div style={{
-        border: "1px solid #f5c51840", background: "#f5c51810", borderRadius: 4,
-        padding: "8px 12px", textAlign: "center",
-      }}>
-        <div style={{ fontFamily: displayFont, fontSize: 11, fontWeight: 700, color: "#f5c518", letterSpacing: "0.18em" }}>
-          ⚠ SECURITY SIMULATION MODE
-        </div>
-        <div style={{ fontFamily: monoFont, fontSize: 8, color: "#f5c51888", letterSpacing: "0.08em", marginTop: 3 }}>
-          All events in this section are clearly labeled SIMULATION.
-          They do not affect real security status.
-        </div>
-      </div>
+    <div className="ns-wrap" style={cv(statusColor)}>
+      <section className="ns-card ns-banner">
+        <b>Simulation mode</b>
+        <span>Scenarios below are practice runs. They are always labeled SIMULATED and never change your real security status.</span>
+      </section>
 
-      {/* Animation stage */}
-      {simStage !== "idle" && (
-        <div style={{
-          border: `1px solid ${stageColor[simStage]}55`,
-          background: `${stageColor[simStage]}10`,
-          borderRadius: 4, padding: "12px 16px", textAlign: "center",
-        }}>
-          <div style={{ fontFamily: displayFont, fontSize: 13, fontWeight: 700, color: stageColor[simStage], letterSpacing: "0.14em" }}>
-            {stageLabel[simStage]}
-          </div>
-          {simLabel && (
-            <div style={{ fontFamily: monoFont, fontSize: 9, color: "#778", marginTop: 4, letterSpacing: "0.06em" }}>
-              Scenario: {simLabel}
-            </div>
-          )}
-          <div style={{ display: "flex", justifyContent: "center", gap: 6, marginTop: 8 }}>
-            {(["detecting","analyzing","applied","normal"] as SimStage[]).map(s => (
-              <div key={s} style={{
-                width: 6, height: 6, borderRadius: "50%",
-                background: s === simStage ? stageColor[simStage] : "#223",
-              }} />
-            ))}
-          </div>
-        </div>
-      )}
-
-      {/* Simulation buttons */}
-      <div>
-        <div style={{ fontFamily: monoFont, fontSize: 9, color: "#556", letterSpacing: "0.10em", marginBottom: 8 }}>
-          SELECT A SIMULATION SCENARIO:
-        </div>
-        <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-          {sims.map(sim => (
-            <button
-              key={sim.label}
-              onClick={() => onSimulate(sim)}
-              disabled={simStage !== "idle"}
-              style={{
-                background: "rgba(255,255,255,0.02)", border: "1px solid #223",
-                borderRadius: 4, padding: "8px 12px", cursor: simStage !== "idle" ? "default" : "pointer",
-                display: "flex", alignItems: "center", justifyContent: "space-between",
-                opacity: simStage !== "idle" ? 0.4 : 1,
-                transition: "border-color 0.15s",
-              }}
-            >
-              <span style={{ fontFamily: monoFont, fontSize: 10, color: "#889", letterSpacing: "0.06em" }}>
-                {sim.label}
-              </span>
-              <span style={{ fontFamily: monoFont, fontSize: 7, color: SEVERITY_COLOR[sim.severity], background: `${SEVERITY_COLOR[sim.severity]}20`, borderRadius: 2, padding: "1px 5px", letterSpacing: "0.08em" }}>
-                {sim.severity}
-              </span>
-            </button>
+      <section className="ns-card">
+        <div className="ns-head"><div><h3>Response pipeline</h3><p>{busy ? `Running: ${simLabel}` : "Pick a scenario to watch the four stages."}</p></div></div>
+        <ol className="ns-steps">
+          {stages.map(([k, l], i) => (
+            <li key={k} className={busy ? (i < idx ? "done" : i === idx ? "now" : "") : ""}><i>{i < idx && busy ? "✓" : i + 1}</i><span>{l}</span></li>
           ))}
-        </div>
-      </div>
+        </ol>
+      </section>
 
-      {/* Stats */}
-      <div style={{ display: "flex", gap: 12, paddingTop: 4 }}>
-        <div style={{ flex: 1, background: "rgba(0,0,0,0.3)", borderRadius: 4, padding: "8px 10px", border: "1px solid #1a2030" }}>
-          <div style={{ fontFamily: monoFont, fontSize: 8, color: "#556" }}>REAL EVENTS</div>
-          <div style={{ fontFamily: displayFont, fontSize: 16, fontWeight: 700, color: "var(--primary,#00d2c8)", marginTop: 2 }}>{realCount}</div>
-        </div>
-        <div style={{ flex: 1, background: "rgba(0,0,0,0.3)", borderRadius: 4, padding: "8px 10px", border: "1px solid #1a2030" }}>
-          <div style={{ fontFamily: monoFont, fontSize: 8, color: "#556" }}>SIMULATIONS</div>
-          <div style={{ fontFamily: displayFont, fontSize: 16, fontWeight: 700, color: "#f5c518", marginTop: 2 }}>{simCount}</div>
-        </div>
+      <section className="ns-card">
+        <div className="ns-head"><div><h3>Scenarios</h3><p>{sims.length} practice attacks. Each is logged to the Events tab.</p></div></div>
+        <ul className="ns-sims">
+          {sims.map(sim => {
+            const c = SEVERITY_COLOR[sim.severity]; const info = SIM_INFO[sim.label];
+            return (
+              <li key={sim.label} style={cv(c)}>
+                <div>
+                  <div className="ns-sim-top"><b>{sim.label}</b><em>{sim.severity}</em></div>
+                  {info && <span>{info.what}</span>}
+                  {info && <span className="ns-out">Result: {info.out}</span>}
+                </div>
+                <button className="ns-run" disabled={busy} onClick={() => onSimulate(sim)}>Run</button>
+              </li>
+            );
+          })}
+        </ul>
+      </section>
+
+      <div className="ns-tiles">
+        <div><b>{realCount}</b><span>Real events</span></div>
+        <div><b>{simCount}</b><span>Simulated</span></div>
+        <div><b>{sims.length}</b><span>Scenarios</span></div>
       </div>
     </div>
   );
@@ -1304,43 +1167,30 @@ function SimulateTab({ sims, simStage, simLabel, statusColor, monoFont, displayF
 // GUIDE TAB
 // ══════════════════════════════════════════════════════
 
-function GuideTab({ statusColor, monoFont, displayFont }: { statusColor: string; monoFont: string; displayFont: string }) {
+function GuideTab({ statusColor }: { statusColor: string; monoFont: string; displayFont: string }) {
   return (
-    <div style={{ padding: "14px 16px", display: "flex", flexDirection: "column", gap: 18 }}>
-      <div style={{ fontFamily: displayFont, fontSize: 10, fontWeight: 700, color: statusColor, letterSpacing: "0.14em" }}>
-        SECURITY RECOMMENDATIONS
+    <div className="ns-wrap" style={cv(statusColor)}>
+      <div className="ns-tiles">
+        <div><b className="ok">{IMPLEMENTED_PROTECTIONS.length}</b><span>Active here</span></div>
+        <div><b className="warn">{BACKEND_REQUIRED.length}</b><span>Need a server</span></div>
+        <div><b>{IMPLEMENTED_PROTECTIONS.length + BACKEND_REQUIRED.length}</b><span>Total controls</span></div>
       </div>
-
-      {/* Implemented */}
-      <Section label="CURRENTLY IMPLEMENTED" monoFont={monoFont}>
-        {IMPLEMENTED_PROTECTIONS.map(p => (
-          <div key={p.name} style={{ marginBottom: 8 }}>
-            <div style={{ display: "flex", alignItems: "center", gap: 6, marginBottom: 2 }}>
-              <span style={{ width: 6, height: 6, borderRadius: "50%", background: "var(--primary,#00d2c8)", flexShrink: 0 }} />
-              <span style={{ fontFamily: monoFont, fontSize: 9, color: "var(--primary,#00d2c8)", letterSpacing: "0.06em" }}>{p.name}</span>
-              <span style={{ fontFamily: monoFont, fontSize: 7, color: "var(--primary,#00d2c8)", background: "rgba(0,210,200,0.12)", borderRadius: 2, padding: "1px 5px", letterSpacing: "0.08em" }}>ACTIVE</span>
-            </div>
-            <div style={{ fontFamily: monoFont, fontSize: 8, color: "#556", paddingLeft: 12 }}>{p.detail}</div>
-          </div>
-        ))}
-      </Section>
-
-      {/* Backend required */}
-      <Section label="BACKEND INTEGRATION REQUIRED" monoFont={monoFont}>
-        <div style={{ fontFamily: monoFont, fontSize: 8, color: "#f5c51888", marginBottom: 8, letterSpacing: "0.06em" }}>
-          The following require a server, backend, or deployment configuration to implement.
-        </div>
-        {BACKEND_REQUIRED.map(p => (
-          <div key={p.name} style={{ marginBottom: 8 }}>
-            <div style={{ display: "flex", alignItems: "center", gap: 6, marginBottom: 2 }}>
-              <span style={{ width: 6, height: 6, borderRadius: "50%", background: "#334", flexShrink: 0 }} />
-              <span style={{ fontFamily: monoFont, fontSize: 9, color: "#889", letterSpacing: "0.06em" }}>{p.name}</span>
-              <span style={{ fontFamily: monoFont, fontSize: 7, color: "#f5c518", background: "#f5c51816", borderRadius: 2, padding: "1px 5px", letterSpacing: "0.08em", whiteSpace: "nowrap" }}>BACKEND</span>
-            </div>
-            <div style={{ fontFamily: monoFont, fontSize: 8, color: "#445", paddingLeft: 12 }}>{p.note}</div>
-          </div>
-        ))}
-      </Section>
+      <section className="ns-card">
+        <div className="ns-head"><div><h3>Active in the browser</h3><p>Protections running in this session today.</p></div></div>
+        <ul className="ns-guide">
+          {IMPLEMENTED_PROTECTIONS.map(p => (
+            <li key={p.name} style={cv("#3dffa0")}><div><b>{p.name}</b><span>{p.detail}</span></div><em>ACTIVE</em></li>
+          ))}
+        </ul>
+      </section>
+      <section className="ns-card">
+        <div className="ns-head"><div><h3>Needs a server or deployment</h3><p>These cannot be done in the browser alone. Treat them as the production checklist.</p></div></div>
+        <ul className="ns-guide">
+          {BACKEND_REQUIRED.map(p => (
+            <li key={p.name} style={cv("#f5c518")}><div><b>{p.name}</b><span>{p.note}</span></div><em>BACKEND</em></li>
+          ))}
+        </ul>
+      </section>
     </div>
   );
 }
@@ -1352,7 +1202,7 @@ function GuideTab({ statusColor, monoFont, displayFont }: { statusColor: string;
 function Section({ label, monoFont, children }: { label: string; monoFont: string; children: React.ReactNode }) {
   return (
     <div>
-      <div style={{ fontFamily: monoFont, fontSize: 8, color: "#445", letterSpacing: "0.12em", marginBottom: 8, paddingBottom: 4, borderBottom: "1px solid #1a2030" }}>
+      <div style={{ fontFamily: monoFont, fontSize: 14.3, color: "#445", letterSpacing: "0.12em", marginBottom: 8, paddingBottom: 4, borderBottom: "1px solid #1a2030" }}>
         {label}
       </div>
       {children}
@@ -1363,10 +1213,10 @@ function Section({ label, monoFont, children }: { label: string; monoFont: strin
 function StatusRow({ label, value, valueColor, monoFont }: { label: string; value: string; valueColor: string; monoFont: string }) {
   return (
     <div style={{ display: "flex", alignItems: "center", marginBottom: 5 }}>
-      <span style={{ fontFamily: monoFont, fontSize: 9, color: "#668", flex: 1, letterSpacing: "0.04em" }}>{label}</span>
+      <span style={{ fontFamily: monoFont, fontSize: 14.3, color: "#668", flex: 1, letterSpacing: "0.04em" }}>{label}</span>
       <div style={{ display: "flex", alignItems: "center", gap: 5 }}>
         <span style={{ width: 5, height: 5, borderRadius: "50%", background: valueColor, boxShadow: `0 0 4px ${valueColor}` }} />
-        <span style={{ fontFamily: monoFont, fontSize: 8, color: valueColor, letterSpacing: "0.08em" }}>{value}</span>
+        <span style={{ fontFamily: monoFont, fontSize: 14.3, color: valueColor, letterSpacing: "0.08em" }}>{value}</span>
       </div>
     </div>
   );

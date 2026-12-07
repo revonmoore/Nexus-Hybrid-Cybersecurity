@@ -37,7 +37,7 @@ export function BotnetExplainer() {
       <div className="bg-steps">{STEPS.map((x, k) => <button key={k} className={"bg-step" + (i === k ? " on" : "")} style={{ "--c": x.c } as React.CSSProperties} onClick={() => setI(k)}>{x.t}</button>)}</div>
       <svg viewBox="0 0 520 220" className="bg-svg" role="img" aria-label={s.t}>
         <defs><marker id="bgarr" markerWidth="8" markerHeight="8" refX="6" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8z" fill={s.c} /></marker></defs>
-        <text x="70" y="18" fill="#8fa2c9" fontSize="11" fontFamily="monospace">INFECTED DEVICES (BOTS)</text>
+        <text x="70" y="18" fill="#8fa2c9" fontSize="11" fontFamily="monospace">INFECTED BOTS</text>
         <text x="228" y="18" fill="#8fa2c9" fontSize="11" fontFamily="monospace">ATTACKER</text>
         <text x="410" y="18" fill="#8fa2c9" fontSize="11" fontFamily="monospace">TARGET</text>
         {bots.map((b, k) => <g key={k}><rect x={b.x - 14} y={b.y - 10} width="28" height="20" rx="4" fill="#0c1430" stroke={i === 0 ? s.c : "#6b7cb0"} strokeWidth="1.5" />{i >= 1 && <circle cx={b.x} cy={b.y} r="3" fill="#ff4d6d" />}</g>)}
