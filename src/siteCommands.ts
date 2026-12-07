@@ -15,7 +15,6 @@ export type SiteAction =
   | { type: "music"; op: "play" | "pause" | "change" }
   | { type: "music-search"; query: string }
   | { type: "music-player"; op: "open" | "close" }
-  | { type: "music-own"; key?: string }
   | { type: "video"; op: "play" | "stop" }
   | { type: "products"; query: string; maxPrice: number | null }
   | { type: "navigate"; page: PageId; label: string }
@@ -102,18 +101,7 @@ function parseMusicSearch(c: string): string | null {
   return null;
 }
 
-// The site's own instrumental soundtrack: "play the Nexus soundtrack", "play your music", "play Night Watch", "play the last lantern theme"
-const OWN_TRACKS: [RegExp, string][] = [[/\bnexus theme\b/, "theme"], [/\bnight watch\b/, "watch"], [/\bpacket storm\b/, "storm"], [/\blast lantern (theme|song|music|soundtrack|score)\b/, "lantern"], [/\bsafe harbou?r\b/, "harbor"]];
-function parseOwnMusic(c: string): { key?: string } | null {
-  if (!/\b(play|put on|start|listen to|queue|let me hear|i want to hear|i wanna hear|open)\b/.test(c) || /\b(pause|stop|close|by|youtube)\b/.test(c)) return null;
-  for (const [re, key] of OWN_TRACKS) if (re.test(c)) return { key };
-  if (/\b(nexus|site|website|your own|your|original|own|theme|house)\s+(soundtrack|music|songs?|themes?|tracks?|score)\b/.test(c) || /\b(the|a|some)\s+(soundtrack|theme (music|song))\b/.test(c) || /\btheme (music|songs?)\b/.test(c)) return {};
-  return null;
-}
-
 function parseClause(c: string): SiteAction | null {
-  const own = parseOwnMusic(c);
-  if (own) return { type: "music-own", ...own };
   // reset
   if (/\b(restore|reset|revert|undo)\b.*\b(appearance|original|default|website|site|look|everything|settings)\b/.test(c) || /\bback to (normal|default|original)\b/.test(c)) return { type: "reset" };
 
@@ -201,7 +189,6 @@ export function describeAction(a: SiteAction): string {
     case "background-image": return `background set to a ${a.label}`;
     case "text-size": return a.direction === "up" ? "text made larger" : "text made smaller";
     case "theme": return `switched to ${a.label}`;
-    case "music-own": return "playing the Nexus soundtrack";
     case "music-player": return a.op === "open" ? "opening the music player" : "closing the music player";
     case "music-search": return `searching YouTube for "${a.query}"`;
     case "music": return a.op === "play" ? "music started" : a.op === "pause" ? "music paused" : "music changed";
