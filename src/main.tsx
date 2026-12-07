@@ -14,3 +14,4 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
   </React.StrictMode>,
 )
 import './polish.css'
+import './motion2.css'

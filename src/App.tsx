@@ -108,6 +108,7 @@ type StarDot = { x: number; y: number; r: number; ph: number; spd: number; warm:
 
 function StarfieldBase() {
   const data = useRef<StarDot[]>([]);
+  const shoot = useRef<{ next: number; list: { x: number; y: number; vx: number; vy: number; born: number; life: number; len: number }[] }>({ next: 0, list: [] });
   const lastSize = useRef({ w: 0, h: 0 });
 
   const ref = useAnimCanvas((ctx, w, h, t) => {
@@ -128,6 +129,23 @@ function StarfieldBase() {
     bg.addColorStop(1, "#010407");
     ctx.fillStyle = bg;
     ctx.fillRect(0, 0, w, h);
+    // Shooting stars: one streaks across every few seconds
+    const nowMs = performance.now();
+    if (nowMs > shoot.current.next && shoot.current.list.length < 2) {
+      const ang = (Math.PI / 180) * (20 + Math.random() * 25);
+      shoot.current.list.push({ x: Math.random() * w * 0.8, y: Math.random() * h * 0.45, vx: Math.cos(ang), vy: Math.sin(ang), born: nowMs, life: 900 + Math.random() * 500, len: 90 + Math.random() * 90 });
+      shoot.current.next = nowMs + 2500 + Math.random() * 4500;
+    }
+    shoot.current.list = shoot.current.list.filter((m) => nowMs - m.born < m.life);
+    for (const m of shoot.current.list) {
+      const k = (nowMs - m.born) / m.life, dist = k * Math.max(w, h) * 0.7;
+      const hx = m.x + m.vx * dist, hy = m.y + m.vy * dist, fade = Math.sin(Math.PI * k);
+      const g = ctx.createLinearGradient(hx, hy, hx - m.vx * m.len, hy - m.vy * m.len);
+      g.addColorStop(0, `rgba(255,255,255,${0.95 * fade})`); g.addColorStop(1, "rgba(160,200,255,0)");
+      ctx.strokeStyle = g; ctx.lineWidth = 1.8; ctx.lineCap = "round";
+      ctx.beginPath(); ctx.moveTo(hx, hy); ctx.lineTo(hx - m.vx * m.len, hy - m.vy * m.len); ctx.stroke();
+      ctx.beginPath(); ctx.arc(hx, hy, 1.8, 0, Math.PI * 2); ctx.fillStyle = `rgba(255,255,255,${fade})`; ctx.fill();
+    }
     // Stars
     for (const s of data.current) {
       const a = 0.2 + 0.8 * Math.abs(Math.sin(t * s.spd + s.ph));

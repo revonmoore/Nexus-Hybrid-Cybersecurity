@@ -1,0 +1,24 @@
+/* Re-enable the small, meaningful animations that the global kill-switch in polish.css froze.
+   Higher specificity + !important beats "*{animation:none!important}". */
+.nexus-sec-fab .nexus-sec-scan-ring{animation:nexus-sec-spin 2.4s linear infinite!important}
+.nexus-sec-fab{animation:nsFabGlow 3.2s ease-in-out infinite!important}
+.nexus-sec-fab svg{animation:nsShieldBeat 3.2s ease-in-out infinite!important}
+.nx-music-fab{animation:nxMusicGlow 3.2s ease-in-out infinite!important}
+.nx-music-fab::before{content:"";position:absolute;inset:-4px;border-radius:50%;border:2px solid transparent;border-top-color:rgba(108,196,255,.9);border-right-color:rgba(108,196,255,.35);animation:nexus-sec-spin 3.6s linear infinite!important;pointer-events:none}
+.nx-music-fab{position:fixed}
+@keyframes nxMusicGlow{0%,100%{box-shadow:0 0 0 0 rgba(80,160,255,.35),0 0 16px rgba(80,160,255,.2)}55%{box-shadow:0 0 0 9px rgba(80,160,255,0),0 0 24px rgba(80,160,255,.35)}}
+@keyframes nexus-sec-spin{to{transform:rotate(360deg)}}
+/* crosshair / target ring */
+.hud-ring .r1{animation:hudSpin 14s linear infinite!important}
+.hud-ring .r2{animation:hudSpin 9s linear infinite reverse!important}
+.hud-ring .r3{animation:hudSpin 6s linear infinite!important}
+.hud-ring .core{animation:nmPulse 2s ease-in-out infinite!important;transform-origin:50px 50px}
+@media(prefers-reduced-motion:reduce){.nexus-sec-fab .nexus-sec-scan-ring,.nx-music-fab,.nx-music-fab::before,.hud-ring *{animation:none!important}}
+/* Nexus AI crosshair button */
+.nexus-fab{animation:nxAiGlow 3.2s ease-in-out infinite!important}
+.nexus-fab::before{content:"";position:absolute;inset:-4px;border-radius:50%;border:2px solid transparent;border-top-color:var(--primary,#00d2c8);border-right-color:color-mix(in srgb,var(--primary,#00d2c8) 35%,transparent);animation:nexus-sec-spin 3s linear infinite!important;pointer-events:none}
+.nexus-fab svg{animation:nxAiTurn 18s linear infinite!important}
+.nexus-fab svg circle:nth-of-type(3){animation:nmPulse 2s ease-in-out infinite!important;transform-box:fill-box;transform-origin:center}
+@keyframes nxAiGlow{0%,100%{box-shadow:0 0 0 0 color-mix(in srgb,var(--primary,#00d2c8) 35%,transparent),0 0 16px color-mix(in srgb,var(--primary,#00d2c8) 20%,transparent)}55%{box-shadow:0 0 0 9px transparent,0 0 24px color-mix(in srgb,var(--primary,#00d2c8) 35%,transparent)}}
+@keyframes nxAiTurn{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){.nexus-fab,.nexus-fab::before,.nexus-fab svg,.nexus-fab svg circle{animation:none!important}}
