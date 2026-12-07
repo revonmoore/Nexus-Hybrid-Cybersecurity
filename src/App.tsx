@@ -3,6 +3,7 @@ import MonitorHome from "./MonitorHome";
 import { XssPage, DdosPage, ThreatModelPage, ArchitecturePage } from "./SecurityOps";
 import { BotnetPage, ModelsPage } from "./ResearchPages";
 import { PaperPage } from "./PaperPage";
+import { FilmPage } from "./FilmPage";
 import HudFrame from "./HudFrame";
 import Motion from "./Motion";
 import ConsolePage from "./Platform";
@@ -27,7 +28,7 @@ import type { Profile, NetworkEventRow } from "./types/database";
 import { getRecentNetworkEvents } from "./services/database";
 import { setupNetworkMonitor } from "./lib/networkMonitor";
 
-type Page = "home" | "about" | "tech" | "cyber" | "network" | "database" | "monitor" | "platform" | "threat" | "architecture" | "botnet" | "ddos" | "xss" | "avatar" | "models" | "paper";
+type Page = "home" | "about" | "tech" | "cyber" | "network" | "database" | "monitor" | "platform" | "threat" | "architecture" | "botnet" | "ddos" | "xss" | "avatar" | "models" | "paper" | "film";
 
 /* ══════════════════════════════════════════════════════
    CANVAS HOOK
@@ -1559,6 +1560,7 @@ function NavBar({ page, setPage, activeTheme, onThemeChange, onProfileChange, pr
     { label: "XSS Security Lab", id: "xss" },
     { label: "Digital Assistant", id: "avatar" },
     { label: "Research Paper", id: "paper" },
+    { label: "The Last Lantern Film", id: "film" },
   ];
 
   const handleNav = (id: Page) => {
@@ -3323,6 +3325,7 @@ export default function App() {
         {page === "ddos"         && <DdosPage go={go} />}
         {page === "models"       && <ModelsPage go={go} />}
         {page === "paper"        && <PaperPage go={go} />}
+        {page === "film"         && <FilmPage />}
         {page === "xss"          && <XssPage go={go} />}
         {page === "avatar"       && <DigitalPersonPage ask={(q: string) => askAssistant(q, page)} />}
       </div>

@@ -7,7 +7,7 @@ import { sendSiteAction } from "./SiteControlHost";
 import { toolReply, closestReply, compareReply, quizGrade } from "./AiBrain";
 import { Streamed, FRESH } from "./AiRich";
 import { voiceIntent } from "./AiVoice";
-export type Page = "home" | "about" | "tech" | "cyber" | "network" | "database" | "threat" | "architecture" | "botnet" | "ddos" | "xss" | "avatar" | "models" | "monitor" | "platform" | "paper";
+export type Page = "home" | "about" | "tech" | "cyber" | "network" | "database" | "threat" | "architecture" | "botnet" | "ddos" | "xss" | "avatar" | "models" | "monitor" | "platform" | "paper" | "film";
 
 interface NexusAIProps {
   page: Page;
@@ -72,6 +72,7 @@ const PAGE_DESCS: Record<Page, string> = {
   xss: "You're on the XSS Security Lab — a safe, sandboxed demonstration of cross-site scripting, blocklist filters and output encoding.",
   avatar: "You're on the Digital Assistant page — upload a photo, create a digital person, then talk to it or give it commands.",
   paper: "You're on the Research Paper page, which links to the written report kept in Overleaf.",
+  film: "You're on The Last Lantern film page: a short animated film made with AI, with captions built into the picture. Press play to watch it.",
   models: "You're on the Model Comparison module — the same set of models tested on exactly the same botnet traffic, with tables, ROC and precision-recall curves, and an overfitting check. The exact models and numbers are on the page.",
 };
 
