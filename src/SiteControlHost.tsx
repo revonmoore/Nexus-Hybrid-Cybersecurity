@@ -165,6 +165,9 @@ export default function SiteControlHost({ setPage, onThemeChange }: {
           else m.start(m.styleIdx);
           break;
         }
+        case "music-player":
+          window.dispatchEvent(new CustomEvent("nexus-music-open", { detail: { op: a.op } }));
+          break;
         case "music-search":
           musicRef.current.stop();   // the tone generator and the YouTube player should not play at the same time
           window.dispatchEvent(new CustomEvent("nexus-music-search", { detail: { q: a.query } }));

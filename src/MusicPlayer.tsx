@@ -45,12 +45,16 @@ export default function MusicPlayer() {
   const [started, setStarted] = useState(false);
   const [playing, setPlaying] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [msg, setMsg] = useState<{ text: string; ok?: boolean } | null>(null);
+  const [msg, setMsg] = useState<{ text: string; ok?: boolean; href?: string; hrefText?: string } | null>(null);
   const [nonce, setNonce] = useState(0);
   const frameRef = useRef<HTMLIFrameElement | null>(null);
   const searchSeq = useRef(0);
   const [listening, setListening] = useState(false);
   const recRef = useRef<any>(null);
+  const wantRef = useRef(false);
+  const restartsRef = useRef<number[]>([]);
+  const startRef = useRef<() => void>(() => {});
+  const playingRef = useRef(false);
   const canListen = typeof window !== "undefined" && ("SpeechRecognition" in window || "webkitSpeechRecognition" in window);
 
   // Remember the last search for this browser session (never auto-plays)
@@ -78,9 +82,15 @@ export default function MusicPlayer() {
       const d = await r.json().catch(() => ({}));
       if (seq !== searchSeq.current) return;
       if (!r.ok) {
-        setMsg({ text: d.code === "not-configured"
-          ? "Search is not set up on this server yet (it needs a YouTube API key). You can still paste a YouTube link above."
-          : (d.error || "Search is unavailable right now. You can still paste a YouTube link.") });
+        const href = "https://www.youtube.com/results?search_query=" + encodeURIComponent(q);
+        const text = d.code === "not-configured"
+          ? "Search needs a YouTube API key on the server, and none is set yet. You can search on YouTube, then paste the link of the song you pick."
+          : d.code === "limit"
+            ? "Today's search limit has been reached. You can search on YouTube, then paste the link of the song you pick."
+            : r.status === 404
+              ? "The server has not loaded the music search yet. Restart it (npm run up), or search on YouTube and paste the link."
+              : "Search is unavailable right now. You can search on YouTube and paste the link of the song you pick.";
+        setMsg({ text, href, hrefText: `Search "${q}" on YouTube` });
         return;
       }
       const results: Track[] = (Array.isArray(d.results) ? d.results : []).filter((t: Track) => t && /^[\w-]{11}$/.test(t.id)).slice(0, 12);
@@ -89,7 +99,7 @@ export default function MusicPlayer() {
       setMsg({ text: `${results.length} results for "${q}".`, ok: true });
       if (autoplay) play(results, 0);
     } catch {
-      if (seq === searchSeq.current) setMsg({ text: "Could not reach the search service. You can still paste a YouTube link." });
+      if (seq === searchSeq.current) setMsg({ text: "Could not reach the search service. You can search on YouTube and paste a link.", href: "https://www.youtube.com/results?search_query=" + encodeURIComponent(q), hrefText: `Search "${q}" on YouTube` });
     } finally { if (seq === searchSeq.current) setBusy(false); }
   }, [play]);
 
@@ -118,11 +128,26 @@ export default function MusicPlayer() {
     return () => window.removeEventListener("nexus-music-search", onSearch);
   }, [play, runSearch]);
 
+  // "Open the music player" from the chat or a voice command
+  useEffect(() => {
+    const onOpen = (e: Event) => { const op = (e as CustomEvent).detail?.op; if (op === "close") close(); else { setOpen(true); setCompact(false); } };
+    window.addEventListener("nexus-music-open", onOpen);
+    return () => window.removeEventListener("nexus-music-open", onOpen);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   // Hear what the embedded player reports (which video, playing or paused) so the buttons and title stay in step
   useEffect(() => {
     const onMsg = (e: MessageEvent) => {
       if (e.origin !== EMBED || e.source !== frameRef.current?.contentWindow || typeof e.data !== "string") return;
       let d: any; try { d = JSON.parse(e.data); } catch { return; }
+      if (d?.event === "onError") {
+        // YouTube refused this video here (removed, private, or the owner blocked embedding): say so and move on
+        setPlaying(false);
+        setMsg({ text: "YouTube will not play that one on other websites (removed, private, or embedding is turned off by its owner)." + (queue.length > 1 ? " Skipping to the next song." : " Try another song.") });
+        if (queue.length > 1) setTimeout(() => step(1), 900);
+        return;
+      }
       const info = d?.info; if (!info) return;
       if (typeof info.playerState === "number") setPlaying(info.playerState === 1 || info.playerState === 3);
       const vid = info.videoData?.video_id;
@@ -145,7 +170,7 @@ export default function MusicPlayer() {
     const to = idx + dir; if (to < 0 || to >= queue.length) return;
     setIdx(to); setPlaying(true); setNonce((n) => n + 1);
   };
-  const close = () => { setOpen(false); setStarted(false); setPlaying(false); };
+  const close = () => { wantRef.current = false; try { recRef.current?.abort(); } catch { /* ignore */ } setListening(false); setOpen(false); setStarted(false); setPlaying(false); };
 
   // Voice: say an artist, a song or a kind of music ("jazz", "songs by Queen"), or "pause", "next", "previous"
   const handleSpoken = (said: string) => {
@@ -160,19 +185,45 @@ export default function MusicPlayer() {
     setQuery(q); setCompact(false); void runSearch(q, true);
   };
   const listen = () => {
-    if (listening) { try { recRef.current?.stop(); } catch { /* ignore */ } return; }
+    if (listening) { wantRef.current = false; setListening(false); try { recRef.current?.stop(); } catch { /* ignore */ } setMsg({ text: "Microphone off.", ok: true }); return; }
+    wantRef.current = true; restartsRef.current = [];
+    startRef.current();
+  };
+  // The mic stays on until the person turns it off; the browser ends each session after a few seconds, so restart quietly
+  startRef.current = () => {
     const SR = (("SpeechRecognition" in window ? (window as any).SpeechRecognition : (window as any).webkitSpeechRecognition)) as (new () => any) | undefined;
-    if (!SR) { setMsg({ text: "Voice input is not supported in this browser. Chrome and Edge support it." }); return; }
+    if (!SR) { wantRef.current = false; setMsg({ text: "Voice input is not supported in this browser. Chrome and Edge support it." }); return; }
     try {
       const r = new SR(); recRef.current = r;
-      r.lang = "en-US"; r.interimResults = false; r.maxAlternatives = 1; r.continuous = false;
-      r.onstart = () => { setListening(true); setMsg({ text: "Listening... say an artist, a song or a kind of music.", ok: true }); };
-      r.onresult = (e: any) => { const said = String(e.results?.[0]?.[0]?.transcript ?? "").trim(); if (said) { setMsg({ text: `Heard: "${said.slice(0, 80)}"`, ok: true }); handleSpoken(said); } };
-      r.onerror = (e: any) => setMsg({ text: e?.error === "not-allowed" || e?.error === "service-not-allowed" ? "The microphone is blocked. Allow it for this site in your browser, then try again." : e?.error === "no-speech" ? "I did not hear anything. Try again." : "Voice input hit a problem. You can type instead." });
-      r.onend = () => setListening(false);
+      r.lang = "en-US"; r.interimResults = false; r.maxAlternatives = 1; r.continuous = true;
+      r.onstart = () => { setListening(true); setMsg((m) => (m && /^(Heard|Searching|\d+ results)/.test(m.text) ? m : { text: "Listening... it stays on until you tap the mic again.", ok: true })); };
+      r.onresult = (e: any) => {
+        const last = e.results?.[e.results.length - 1]; if (!last?.isFinal) return;
+        const said = String(last[0]?.transcript ?? "").trim(); if (!said) return;
+        const t = said.toLowerCase().replace(/[.,!?]/g, "").trim();
+        // While a song is playing the mic can hear it, so only act on clear commands
+        const isCmd = /^(pause|stop|resume|continue|next|skip|previous|back|play|find|search|put on|listen to|songs? by|nexus)\b/.test(t) && t.split(" ").length <= 12;
+        if (playingRef.current && !isCmd) return;
+        setMsg({ text: `Heard: "${said.slice(0, 80)}"`, ok: true }); handleSpokenRef.current(said);
+      };
+      r.onerror = (e: any) => {
+        const err = e?.error;
+        if (err === "no-speech" || err === "aborted") return;
+        wantRef.current = false; setListening(false);
+        setMsg({ text: err === "not-allowed" || err === "service-not-allowed" ? "The microphone is blocked. Allow it for this site in your browser, then try again." : err === "audio-capture" ? "No microphone was found." : "Voice input hit a problem. You can type instead." });
+      };
+      r.onend = () => {
+        if (!wantRef.current) { setListening(false); return; }
+        const now = Date.now(); restartsRef.current = restartsRef.current.filter((x) => now - x < 8000); restartsRef.current.push(now);
+        if (restartsRef.current.length > 8) { wantRef.current = false; setListening(false); setMsg({ text: "Voice input kept stopping, so I turned it off. Tap the mic to try again." }); return; }
+        setTimeout(() => { if (wantRef.current) startRef.current(); else setListening(false); }, 300);
+      };
       r.start();
-    } catch { setListening(false); setMsg({ text: "Could not start the microphone. You can type instead." }); }
+    } catch { wantRef.current = false; setListening(false); setMsg({ text: "Could not start the microphone. You can type instead." }); }
   };
+  const handleSpokenRef = useRef(handleSpoken); handleSpokenRef.current = handleSpoken;
+  useEffect(() => { playingRef.current = started && playing; (window as any).__nexusMusicPlaying = started && playing; }, [started, playing]);
+  useEffect(() => () => { wantRef.current = false; (window as any).__nexusMusicPlaying = false; }, []);
   useEffect(() => () => { try { recRef.current?.abort(); } catch { /* ignore */ } }, []);
 
   const cur = queue[idx];
@@ -223,7 +274,7 @@ export default function MusicPlayer() {
                   {canListen && <button type="button" className={`nx-music-mic${listening ? " live" : ""}`} onClick={listen} aria-label={listening ? "Stop listening" : "Speak to search for music"} aria-pressed={listening} title="Speak">{listening ? "●" : "🎤"}</button>}
                   <button type="submit" disabled={busy}>{busy ? "..." : "Search"}</button>
                 </form>
-                {msg && <p className={`nx-music-msg${msg.ok ? " ok" : ""}`} role="status">{msg.text}</p>}
+                {msg && <p className={`nx-music-msg${msg.ok ? " ok" : ""}`} role="status">{msg.text}{msg.href && <> <a className="nx-music-link" href={msg.href} target="_blank" rel="noopener noreferrer">{msg.hrefText}</a></>}</p>}
                 {queue.length > 0 && (
                   <ul className="nx-music-list">
                     {queue.map((t, i) => (

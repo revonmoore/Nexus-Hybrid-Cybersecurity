@@ -14,6 +14,7 @@ export type SiteAction =
   | { type: "theme"; id: string; label: string }
   | { type: "music"; op: "play" | "pause" | "change" }
   | { type: "music-search"; query: string }
+  | { type: "music-player"; op: "open" | "close" }
   | { type: "video"; op: "play" | "stop" }
   | { type: "products"; query: string; maxPrice: number | null }
   | { type: "navigate"; page: PageId; label: string }
@@ -124,6 +125,12 @@ function parseClause(c: string): SiteAction | null {
   const t = c.match(/\b(?:switch|change|set|use|apply)\b.*\b(aurora|cyber|void|inferno|neon|crimson|cosmic|neon city|neoncity|cyberpunk|wing|star ?fox|galactic|star wars|arrakis|dune|grimdark|warhammer|armored|iron man|gotham|batman|dark knight)\b.*\btheme\b|\b(aurora|cyber|void|inferno|neon|crimson|cosmic|neon city|neoncity|cyberpunk|wing|star ?fox|galactic|star wars|arrakis|dune|grimdark|warhammer|armored|iron man|gotham|batman|dark knight) theme\b/);
   if (t) { const id = THEMES[(t[1] || t[2]).replace("starfox","star fox")]; return { type: "theme", id, label: id + " theme" }; }
 
+  // open or close the floating music player itself
+  const mp = c.match(/\b(open|show|launch|start|bring up|pull up|display|turn on|close|hide|turn off)\b.{0,25}\b(music player|youtube player|youtube music|jukebox|music box|music widget|music app)\b/);
+  const mp2 = !mp && c.match(/^(?:please\s+)?(open|show|launch|bring up|pull up)\s+(?:me\s+)?(?:the\s+|my\s+)?(?:music|songs)(?:\s+please)?$/);
+  if (mp2) return { type: "music-player", op: "open" };
+  if (mp) return { type: "music-player", op: /^(close|hide|turn off)$/.test(mp[1]!) ? "close" : "open" };
+
   // play an artist, band or song from YouTube in the music player
   const ms = parseMusicSearch(c);
   if (ms) return { type: "music-search", query: ms };
@@ -182,6 +189,7 @@ export function describeAction(a: SiteAction): string {
     case "background-image": return `background set to a ${a.label}`;
     case "text-size": return a.direction === "up" ? "text made larger" : "text made smaller";
     case "theme": return `switched to ${a.label}`;
+    case "music-player": return a.op === "open" ? "opening the music player" : "closing the music player";
     case "music-search": return `searching YouTube for "${a.query}"`;
     case "music": return a.op === "play" ? "music started" : a.op === "pause" ? "music paused" : "music changed";
     case "video": return a.op === "play" ? "video opened" : "video closed";

@@ -1399,6 +1399,9 @@ export default function NexusAI({ page, setPage, onThemeChange }: NexusAIProps) 
   const [speaking, setSpeaking] = useState(false);
   const [micError, setMicError] = useState<string | null>(null);
   const recognitionRef = useRef<SRInstance | null>(null);
+  const wantMicRef = useRef(false);                 // the person turned the mic on and has not turned it off
+  const micRestartsRef = useRef<number[]>([]);
+  const startListeningRef = useRef<() => void>(() => {});
   const voiceOutRef = useRef(false);
   const voiceTurnRef = useRef(false);
   const pendingLearnRef = useRef<{ said: string; t: number } | null>(null);
@@ -1774,13 +1777,14 @@ export default function NexusAI({ page, setPage, onThemeChange }: NexusAIProps) 
     utter.volume = 1.0;
     const voice = selectVoice();
     if (voice) utter.voice = voice;
-    utter.onstart = () => setSpeaking(true);
+    utter.onstart = () => { setSpeaking(true); try { if (wantMicRef.current) recognitionRef.current?.abort(); } catch { /* ignore */ } };   // pause the mic while I talk; it restarts afterwards
     utter.onend = () => setSpeaking(false);
     utter.onerror = () => setSpeaking(false);
     window.speechSynthesis.speak(utter);
   }, [ttsSupported, selectVoice]);
 
   const stopListening = useCallback(() => {
+    wantMicRef.current = false;
     try { recognitionRef.current?.stop(); } catch { /* ignore */ }
     setListening(false);
   }, []);
@@ -1822,6 +1826,7 @@ export default function NexusAI({ page, setPage, onThemeChange }: NexusAIProps) 
   const startListening = useCallback(() => {
     if (!micSupported) return;
     setMicError(null);
+    wantMicRef.current = true;
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const SR = ("SpeechRecognition" in window ? (window as any).SpeechRecognition : (window as any).webkitSpeechRecognition) as (new () => SRInstance) | undefined;
     if (!SR) { setMicError("Voice recognition is not supported in this browser."); return; }
@@ -1839,10 +1844,13 @@ export default function NexusAI({ page, setPage, onThemeChange }: NexusAIProps) 
     const finish = () => {
       if (handled) return;
       if (silenceTimer) { clearTimeout(silenceTimer); silenceTimer = null; }
+      if ((window as any).speechSynthesis?.speaking) { handled = true; setInput(""); return; }   // never treat my own voice as a question
       const primary = [...finals.map((f) => f[0] ?? ""), interim].join(" ").replace(/\s+/g, " ").trim();
       if (!primary) return;
       handled = true;
       try { recognition.stop(); } catch { /* ignore */ }
+      // While music is playing the mic can hear the song; only act on clear commands then
+      if ((window as any).__nexusMusicPlaying && !/^(hey |ok |okay )?(nexus|pause|stop|next|previous|play|find|search|put on|open|go|take|show)\b/i.test(primary)) { setInput(""); return; }
       const lastAlts = finals.length ? finals[finals.length - 1]!.slice(1) : [];
       const head = finals.slice(0, -1).map((f) => f[0] ?? "").join(" ");
       const alts = lastAlts.map((a) => [head, a].join(" ").trim()).filter(Boolean);
@@ -1852,6 +1860,7 @@ export default function NexusAI({ page, setPage, onThemeChange }: NexusAIProps) 
     };
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     recognition.onresult = (e: any) => {
+      if ((window as any).speechSynthesis?.speaking) return;
       finals = []; interim = "";
       for (let i = 0; i < e.results.length; i++) {
         const r = e.results[i];
@@ -1865,8 +1874,10 @@ export default function NexusAI({ page, setPage, onThemeChange }: NexusAIProps) 
     };
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     recognition.onerror = (e: any) => {
-      setListening(false);
       const err: string = e?.error ?? "";
+      if (err === "no-speech" || err === "aborted") return;      // stay on: onend restarts quietly
+      wantMicRef.current = false;
+      setListening(false);
       if (err === "not-allowed" || err === "service-not-allowed") {
         setMicError("Microphone permission denied. Text chat remains fully available.");
       } else if (err === "no-speech") {
@@ -1877,7 +1888,21 @@ export default function NexusAI({ page, setPage, onThemeChange }: NexusAIProps) 
         setMicError("Voice recognition unavailable. Text chat still works.");
       }
     };
-    recognition.onend = () => { finish(); setListening(false); };
+    recognition.onend = () => {
+      finish();
+      if (!wantMicRef.current) { setListening(false); return; }
+      // The browser ends a session after a few seconds; keep the mic on until the person turns it off
+      const now = Date.now();
+      micRestartsRef.current = micRestartsRef.current.filter((t) => now - t < 8000);
+      micRestartsRef.current.push(now);
+      if (micRestartsRef.current.length > 8) { wantMicRef.current = false; setListening(false); setMicError("Voice input kept stopping, so I turned it off. Tap the mic to try again."); return; }
+      const again = () => {
+        if (!wantMicRef.current) { setListening(false); return; }
+        if ((window as any).speechSynthesis?.speaking) { setTimeout(again, 400); return; }   // do not listen to my own voice
+        startListeningRef.current();
+      };
+      setTimeout(again, 350);
+    };
     recognitionRef.current = recognition;
     try {
       recognition.start();
@@ -1887,6 +1912,7 @@ export default function NexusAI({ page, setPage, onThemeChange }: NexusAIProps) 
       setMicError("Could not start voice recognition.");
     }
   }, [micSupported]);
+  startListeningRef.current = startListening;
 
   // Keep speakRef current so the auto-speak effect always calls the latest speakText
   speakRef.current = speakText;
