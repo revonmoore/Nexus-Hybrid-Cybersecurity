@@ -1,10 +1,34 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import "./platform.css";
+import { asset } from "./base";
 import { sim, useSim, refresh, NODES, KINDS, PROTOS, type Pkt, type Alert, type Proto, type Kind } from "./trafficSim";
 
 const fmt = (n: number) => Math.round(n).toLocaleString();
 const SEV: Record<string, string> = { low: "LOW", med: "MED", high: "HIGH", crit: "CRIT" };
 const cssv = (n: string, fb: string) => getComputedStyle(document.documentElement).getPropertyValue(n).trim() || fb;
+
+/* ---------- World map data: country outlines (Natural Earth, 1:110m) ----------
+   Read from public/data/countries-110m.json (TopoJSON). Each outline is turned into 3D points on a unit sphere once,
+   so the globe only has to rotate them every frame. If the file is missing the globe simply shows its grid. */
+interface Topo { transform: { scale: number[]; translate: number[] }; arcs: number[][][]; objects: { countries: { geometries: { type: string; arcs: any }[] } } }
+function decodeCountries(t: Topo): Float32Array[] {
+  const { scale, translate } = t.transform;
+  const arcs = t.arcs.map((arc) => { let x = 0, y = 0; return arc.map((d) => { x += d[0]!; y += d[1]!; return [x * scale[0]! + translate[0]!, y * scale[1]! + translate[1]!]; }); });
+  const arcPts = (i: number) => (i >= 0 ? arcs[i]! : arcs[~i]!.slice().reverse());
+  const rings: Float32Array[] = [];
+  const addRing = (idx: number[]) => {
+    const pts: number[][] = [];
+    idx.forEach((ai, k) => { const a = arcPts(ai); pts.push(...(k ? a.slice(1) : a)); });
+    const out = new Float32Array(pts.length * 3);
+    pts.forEach((q, i) => { const la = q[1]! * Math.PI / 180, lo = q[0]! * Math.PI / 180; out[i * 3] = Math.cos(la) * Math.sin(lo); out[i * 3 + 1] = Math.sin(la); out[i * 3 + 2] = Math.cos(la) * Math.cos(lo); });
+    rings.push(out);
+  };
+  for (const g of t.objects.countries.geometries) {
+    const polys: number[][][] = g.type === "Polygon" ? [g.arcs] : g.type === "MultiPolygon" ? g.arcs : [];
+    for (const poly of polys) for (const ring of poly) addRing(ring);
+  }
+  return rings;
+}
 
 /* ---------- Globe: draggable, rotating, live flow arcs ---------- */
 export function Globe({ sel, onSel }: { sel: number | null; onSel: (n: number | null) => void }) {
@@ -21,6 +45,8 @@ export function Globe({ sel, onSel }: { sel: number | null; onSel: (n: number | 
       return { x: cx + x * R, y: cy - y * R, z };
     };
     const resize = () => { const r = c.getBoundingClientRect(); c.width = r.width * devicePixelRatio; c.height = r.height * devicePixelRatio; };
+    let land: Float32Array[] = []; let alive = true;
+    fetch(asset("data/countries-110m.json")).then((r) => (r.ok ? r.json() : null)).then((t) => { if (alive && t && t.arcs) land = decodeCountries(t as Topo); }).catch(() => { /* no map file: keep the grid only */ });
     resize(); window.addEventListener("resize", resize);
     const draw = () => {
       if (frame++ % 60 === 0) { pc = cssv("--primary", "#0ff"); ac = cssv("--accent-purple", "#f0f"); rc = cssv("--accent-red", "#f44"); }
@@ -35,6 +61,34 @@ export function Globe({ sel, onSel }: { sel: number | null; onSel: (n: number | 
       for (let la = -60; la <= 60; la += 30) { ctx.beginPath(); let on = false; for (let lo = -180; lo <= 180; lo += 6) { const p = proj(vec(la, lo), R, cx, cy, r0); if (p.z > 0) { on ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y); on = true; } else on = false; } ctx.stroke(); }
       for (let lo = -180; lo < 180; lo += 30) { ctx.beginPath(); let on = false; for (let la = -90; la <= 90; la += 6) { const p = proj(vec(la, lo), R, cx, cy, r0); if (p.z > 0) { on ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y); on = true; } else on = false; } ctx.stroke(); }
       ctx.globalAlpha = 1;
+      if (land.length) {
+        const cr = Math.cos(r0), sr = Math.sin(r0), ct = Math.cos(tilt), stt = Math.sin(tilt);
+        // land fill: points on the far side are pushed to the edge of the disc so shapes close up correctly at the horizon
+        ctx.beginPath();
+        for (const ring of land) {
+          for (let i = 0; i < ring.length; i += 3) {
+            const vx = ring[i]!, vy = ring[i + 1]!, vz = ring[i + 2]!;
+            const x = vx * cr - vz * sr, z0 = vx * sr + vz * cr, y = vy * ct - z0 * stt, z = vy * stt + z0 * ct;
+            let px = x, py = y;
+            if (z < 0) { const d = Math.hypot(x, y) || 1; px = x / d; py = y / d; }
+            if (i === 0) ctx.moveTo(cx + px * R, cy - py * R); else ctx.lineTo(cx + px * R, cy - py * R);
+          }
+          ctx.closePath();
+        }
+        ctx.fillStyle = pc; ctx.globalAlpha = 0.13; ctx.fill();
+        // coastlines and country borders: only the visible side
+        ctx.beginPath();
+        for (const ring of land) {
+          let on = false;
+          for (let i = 0; i < ring.length; i += 3) {
+            const vx = ring[i]!, vy = ring[i + 1]!, vz = ring[i + 2]!;
+            const x = vx * cr - vz * sr, z0 = vx * sr + vz * cr, y = vy * ct - z0 * stt, z = vy * stt + z0 * ct;
+            if (z > 0) { if (on) ctx.lineTo(cx + x * R, cy - y * R); else ctx.moveTo(cx + x * R, cy - y * R); on = true; } else on = false;
+          }
+        }
+        ctx.strokeStyle = pc; ctx.globalAlpha = 0.5; ctx.lineWidth = 0.9 * dpr; ctx.lineJoin = "round"; ctx.stroke();
+        ctx.globalAlpha = 1;
+      }
       const pts = NODES.map((n) => proj(vec(n.lat, n.lon), R, cx, cy, r0));
       // live flows from the packet stream
       const now = sim.simT; const recent = sim.pkts.filter((p) => now - p.t < 3.2).slice(-46);
@@ -59,7 +113,7 @@ export function Globe({ sel, onSel }: { sel: number | null; onSel: (n: number | 
       raf = requestAnimationFrame(draw);
     };
     raf = requestAnimationFrame(draw);
-    return () => { cancelAnimationFrame(raf); window.removeEventListener("resize", resize); };
+    return () => { alive = false; cancelAnimationFrame(raf); window.removeEventListener("resize", resize); };
   }, [sel]);
 
   const hit = (e: React.MouseEvent) => {
