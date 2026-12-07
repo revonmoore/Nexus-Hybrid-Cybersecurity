@@ -165,7 +165,18 @@ export default function SiteControlHost({ setPage, onThemeChange }: {
           else m.start(m.styleIdx);
           break;
         }
+        case "mic":
+          if (a.target === "player") {
+            if (a.op === "on") window.dispatchEvent(new CustomEvent("nexus-music-open", { detail: { op: "open" } }));
+            window.dispatchEvent(new CustomEvent("nexus-music-mic", { detail: { op: a.op } }));
+          } else window.dispatchEvent(new CustomEvent("nexus-chat-mic", { detail: { op: a.op } }));
+          break;
+        case "music-ctl":
+          if (a.op === "pause" || a.op === "stop") musicRef.current.stop();   // also quiets the older tone generator
+          window.dispatchEvent(new CustomEvent("nexus-music-ctl", { detail: { op: a.op } }));
+          break;
         case "music-player":
+          if (a.op === "close") musicRef.current.stop();      // also quiets the older tone generator
           window.dispatchEvent(new CustomEvent("nexus-music-open", { detail: { op: a.op } }));
           break;
         case "music-search":

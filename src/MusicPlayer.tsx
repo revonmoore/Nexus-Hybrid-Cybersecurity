@@ -184,15 +184,69 @@ export default function MusicPlayer() {
     setIdx(to); setStarted(true); setPlaying(true); setNonce((n) => n + 1);
   };
   stepRef.current = step;
+
+  // Controls shared by the buttons' voice commands, the chat and spoken requests
+  const volRef = useRef(100);
+  const doControl = (op: string) => {
+    switch (op) {
+      case "pause": if (started) { send("pauseVideo"); setPlaying(false); } break;
+      case "resume": if (started) { send("playVideo"); setPlaying(true); } break;
+      case "stop": if (started) { setStarted(false); setPlaying(false); setMsg({ text: "Stopped. Pick a song to play again.", ok: true }); } break;
+      case "mute": send("mute"); setMsg({ text: "Music muted.", ok: true }); break;
+      case "unmute": send("unMute"); setMsg({ text: "Music unmuted.", ok: true }); break;
+      case "volume-up": case "volume-down": {
+        volRef.current = Math.max(0, Math.min(100, volRef.current + (op === "volume-up" ? 20 : -20)));
+        send("unMute"); send("setVolume", [volRef.current]); setMsg({ text: `Music volume ${volRef.current}%.`, ok: true }); break; }
+      case "next": step(1); break;
+      case "previous": step(-1); break;
+      case "cancel-search": searchSeq.current++; setBusy(false); setMsg({ text: "Search cancelled.", ok: true }); break;
+    }
+  };
+  const ctlRef = useRef(doControl); ctlRef.current = doControl;
+  const micOnRef = useRef<() => void>(() => {}); const micOffRef = useRef<() => void>(() => {});
+  useEffect(() => {
+    const onCtl = (e: Event) => ctlRef.current(String((e as CustomEvent).detail?.op ?? ""));
+    window.addEventListener("nexus-music-ctl", onCtl);
+    return () => window.removeEventListener("nexus-music-ctl", onCtl);
+  }, []);
+  const micOn = () => { wantRef.current = true; restartsRef.current = []; if (!recRef.current || !listening) startRef.current(); };
+  useEffect(() => {
+    const onMic = (e: Event) => {
+      const op = (e as CustomEvent).detail?.op;
+      if (op === "on") { setOpen(true); setCompact(false); setTimeout(() => micOnRef.current(), 300); }
+      else if (op === "off") micOffRef.current();
+    };
+    window.addEventListener("nexus-music-mic", onMic);
+    return () => window.removeEventListener("nexus-music-mic", onMic);
+  }, []);
+  const micOff = () => { wantRef.current = false; setListening(false); try { recRef.current?.stop(); } catch { /* ignore */ } setMsg({ text: "Microphone off. Tap the mic to turn it back on.", ok: true }); };
+  micOnRef.current = micOn; micOffRef.current = micOff;
   const close = () => { wantRef.current = false; try { recRef.current?.abort(); } catch { /* ignore */ } setListening(false); setOpen(false); setStarted(false); setPlaying(false); };
 
   // Voice: say an artist, a song or a kind of music ("jazz", "songs by Queen"), or "pause", "next", "previous"
   const handleSpoken = (said: string) => {
     const t = said.toLowerCase().trim().replace(/[.,!?]/g, "");
-    if (/^(pause|stop|stop music|pause music|be quiet)$/.test(t)) { if (started) { send("pauseVideo"); setPlaying(false); } return; }
-    if (/^(resume|continue|keep playing|play|unpause)$/.test(t)) { if (started) { send("playVideo"); setPlaying(true); } return; }
-    if (/^(next|next song|skip|skip this|next track)$/.test(t)) { step(1); return; }
-    if (/^(previous|previous song|go back|last song|back)$/.test(t)) { step(-1); return; }
+    if (/^(stop listening|mic off|microphone off|turn off (the )?(mic|microphone)|stop (the )?mic|stop (the )?microphone)$/.test(t)) { micOff(); return; }
+    // Shut the player down completely (also turns off its microphone). These are strict commands and are never searched for.
+    if (/^(please )?(close|exit|quit|dismiss|leave|shut down|shut it down|shut off|shut it off|turn off|turn it off|switch off|switch it off|power off|go away|done|goodbye|bye|that is all|thats all|that's all)( (the |this )?(music )?(player|music|youtube|everything|it|window|box))?( please)?$/.test(t)
+      || /\b(close|exit|quit|dismiss|shut down|shut off|turn off|switch off|power off)\b.{0,20}\b(player|music|youtube)\b/.test(t)) { close(); return; }
+    if (/^(pause|pause music|be quiet)$/.test(t)) { doControl("pause"); return; }
+    if (/^(stop|stop music|stop playing)$/.test(t)) { doControl("stop"); return; }
+    if (/^(resume|continue|keep playing|play|unpause)$/.test(t)) { doControl("resume"); return; }
+    if (/^(next|next song|skip|skip this|next track)$/.test(t)) { doControl("next"); return; }
+    if (/^(previous|previous song|go back|last song|back)$/.test(t)) { doControl("previous"); return; }
+    if (/^(mute|mute music|silence)$/.test(t)) { doControl("mute"); return; }
+    if (/^(unmute|unmute music)$/.test(t)) { doControl("unmute"); return; }
+    if (/^(louder|volume up|turn it up|turn the volume up)$/.test(t)) { doControl("volume-up"); return; }
+    if (/^(quieter|softer|volume down|turn it down|turn the volume down)$/.test(t)) { doControl("volume-down"); return; }
+    if (/^(cancel|cancel search|stop searching|never mind|nevermind)$/.test(t)) { doControl("cancel-search"); return; }
+    const ctlAct = parseSiteCommands(said).actions.find((a) => a.type === "music-ctl") as { op: string } | undefined;
+    if (ctlAct) { doControl(ctlAct.op); return; }
+    if (parseSiteCommands(said).actions.some((a) => a.type === "music-player" && a.op === "close")) { close(); return; }
+    // A command word is never a song name: do not search for it
+    if (/^(stop|pause|mute|unmute|close|exit|quit|shut|turn|switch|cancel|resume|skip|next|previous|volume|louder|quieter|mic|microphone|listening|dismiss|leave|power|end)\b/.test(t)) {
+      setMsg({ text: "I heard a command but could not match it. Try \"pause\", \"next song\", \"mute\" or \"close the player\"." }); return;
+    }
     const act = parseSiteCommands(said).actions.find((a) => a.type === "music-search") as { query: string } | undefined;
     const q = cleanQuery(act ? act.query : t.replace(/^(please\s+)?(play|find|search for|put on|i want to hear|listen to)\s+/, "").replace(/^(some|any)\s+/, ""));
     if (q.length < 2) { setMsg({ text: "I did not catch that. Try saying an artist, a song, or a kind of music." }); return; }
@@ -216,7 +270,7 @@ export default function MusicPlayer() {
         const said = String(last[0]?.transcript ?? "").trim(); if (!said) return;
         const t = said.toLowerCase().replace(/[.,!?]/g, "").trim();
         // While a song is playing the mic can hear it, so only act on clear commands
-        const isCmd = /^(pause|stop|resume|continue|next|skip|previous|back|play|find|search|put on|listen to|songs? by|nexus)\b/.test(t) && t.split(" ").length <= 12;
+        const isCmd = /^(pause|stop|resume|continue|next|skip|previous|back|play|find|search|put on|listen to|songs? by|nexus|mute|unmute|louder|quieter|volume|turn|cancel|never mind|nevermind|mic|microphone|close|exit|quit|shut|switch|dismiss|leave|done|goodbye|bye|power|that)\b/.test(t) && t.split(" ").length <= 12;
         if (playingRef.current && !isCmd) return;
         setMsg({ text: `Heard: "${said.slice(0, 80)}"`, ok: true }); handleSpokenRef.current(said);
       };

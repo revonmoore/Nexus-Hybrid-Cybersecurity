@@ -1792,6 +1792,29 @@ export default function NexusAI({ page, setPage, onThemeChange }: NexusAIProps) 
   // Voice commands: work out what the person wants from ordinary speech, then act (redirect, chat controls)
   // or hand the sentence to the normal assistant as a question.
   const handleVoice = (said: string, alts: string[] = []) => {
+    const lt = said.toLowerCase().replace(/[.,!?]/g, "").trim();
+    // "stop listening" / "turn off the mic": switch the microphone off (it cannot be switched on by voice, because it is not listening then)
+    if (/^(stop listening|mic off|microphone off|turn off (the )?(mic|microphone)|stop (the )?mic|stop (the )?microphone)$/.test(lt)) {
+      addMsg({ id: uid(), role: "user", text: said, time: ts() });
+      stopListening();
+      addMsg({ id: uid(), role: "ai", text: "Microphone off. Tap the mic button to turn it back on.", time: ts() });
+      return;
+    }
+    // pause / resume my own spoken reply
+    if (window.speechSynthesis?.speaking && /^(pause|hold on|wait)$/.test(lt)) { window.speechSynthesis.pause(); addMsg({ id: uid(), role: "user", text: said, time: ts() }); addMsg({ id: uid(), role: "ai", text: "Paused. Say resume to continue, or stop to end it.", time: ts() }); return; }
+    if (window.speechSynthesis?.paused && /^(resume|continue|go on|keep going|unpause)$/.test(lt)) { window.speechSynthesis.resume(); return; }
+    // short music commands while a song is playing and I am not talking
+    if (!window.speechSynthesis?.speaking && (window as any).__nexusMusicPlaying) {
+      const bare: Record<string, string> = { pause: "pause", stop: "stop", "stop music": "stop", "turn off": "close", "turn it off": "close", "switch off": "close", "shut off": "close", "shut down": "close", "shut it down": "close", exit: "close", quit: "close", close: "close", "close it": "close", "close the player": "close", "exit the player": "close", off: "close", next: "next", "next song": "next", skip: "next", previous: "previous", "previous song": "previous", resume: "resume", louder: "volume-up", "volume up": "volume-up", quieter: "volume-down", "volume down": "volume-down" };
+      const op = bare[lt];
+      if (op) {
+        addMsg({ id: uid(), role: "user", text: said, time: ts() });
+        if (op === "close") window.dispatchEvent(new CustomEvent("nexus-music-open", { detail: { op: "close" } }));
+        else window.dispatchEvent(new CustomEvent("nexus-music-ctl", { detail: { op } }));
+        addMsg({ id: uid(), role: "ai", text: ({ close: "Music player closed.", pause: "Paused the music.", stop: "Stopped the music.", next: "Next song.", previous: "Previous song.", resume: "Resuming.", "volume-up": "Turning it up.", "volume-down": "Turning it down." } as Record<string, string>)[op] ?? "Done.", time: ts() });
+        return;
+      }
+    }
     // Site commands (music, theme, colours, products) are handled by the normal path
     const isSiteCmd = parseSiteCommands(said).actions.length > 0;
     const v = isSiteCmd ? null : voiceIntentBest([said, ...alts], pageRef.current);
@@ -1850,7 +1873,7 @@ export default function NexusAI({ page, setPage, onThemeChange }: NexusAIProps) 
       handled = true;
       try { recognition.stop(); } catch { /* ignore */ }
       // While music is playing the mic can hear the song; only act on clear commands then
-      if ((window as any).__nexusMusicPlaying && !/^(hey |ok |okay )?(nexus|pause|stop|next|previous|play|find|search|put on|open|go|take|show)\b/i.test(primary)) { setInput(""); return; }
+      if ((window as any).__nexusMusicPlaying && !/^(hey |ok |okay )?(nexus|pause|stop|next|previous|play|find|search|put on|open|go|take|show|mute|unmute|louder|quieter|resume|cancel|turn|volume|mic|microphone|close|exit|quit|shut|switch|dismiss|leave)\b/i.test(primary)) { setInput(""); return; }
       const lastAlts = finals.length ? finals[finals.length - 1]!.slice(1) : [];
       const head = finals.slice(0, -1).map((f) => f[0] ?? "").join(" ");
       const alts = lastAlts.map((a) => [head, a].join(" ").trim()).filter(Boolean);
@@ -1913,6 +1936,13 @@ export default function NexusAI({ page, setPage, onThemeChange }: NexusAIProps) 
     }
   }, [micSupported]);
   startListeningRef.current = startListening;
+  // Typed or spoken "turn on the microphone" / "turn off the microphone", and hand-over when the music player's mic takes the microphone
+  useEffect(() => {
+    const onChatMic = (e: Event) => { const op = (e as CustomEvent).detail?.op; if (op === "on") startListeningRef.current(); else if (op === "off") stopListening(); };
+    const onPlayerMic = (e: Event) => { if ((e as CustomEvent).detail?.op === "on") stopListening(); };     // only one thing can listen at a time
+    window.addEventListener("nexus-chat-mic", onChatMic); window.addEventListener("nexus-music-mic", onPlayerMic);
+    return () => { window.removeEventListener("nexus-chat-mic", onChatMic); window.removeEventListener("nexus-music-mic", onPlayerMic); };
+  }, [stopListening]);
 
   // Keep speakRef current so the auto-speak effect always calls the latest speakText
   speakRef.current = speakText;

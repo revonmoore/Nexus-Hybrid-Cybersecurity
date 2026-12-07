@@ -15,6 +15,8 @@ export type SiteAction =
   | { type: "music"; op: "play" | "pause" | "change" }
   | { type: "music-search"; query: string }
   | { type: "music-player"; op: "open" | "close" }
+  | { type: "mic"; target: "chat" | "player"; op: "on" | "off" }
+  | { type: "music-ctl"; op: "pause" | "resume" | "stop" | "mute" | "unmute" | "next" | "previous" | "cancel-search" | "volume-up" | "volume-down" }
   | { type: "video"; op: "play" | "stop" }
   | { type: "products"; query: string; maxPrice: number | null }
   | { type: "navigate"; page: PageId; label: string }
@@ -101,7 +103,35 @@ function parseMusicSearch(c: string): string | null {
   return null;
 }
 
+// Controls for the YouTube music player: "pause the music", "mute the song", "skip this song", "stop searching", "turn the music down"
+type MusicCtl = Extract<SiteAction, { type: "music-ctl" }>["op"];
+function parseMusicCtl(c: string): MusicCtl | null {
+  if (/\b(stop|cancel|quit|abort|end)\b.{0,15}\b(search|searching|searches)\b/.test(c)) return "cancel-search";
+  if (!/\b(music|song|songs|track|player|youtube|playing)\b/.test(c)) return null;
+  if (/\bunmute\b/.test(c)) return "unmute";
+  if (/\b(mute|silence)\b/.test(c)) return "mute";
+  if (/\blouder\b|\b(volume|turn|make)\b.*\b(up|higher)\b/.test(c)) return "volume-up";
+  if (/\bquieter\b|\bsofter\b|\b(volume|turn|make)\b.*\b(down|lower)\b/.test(c)) return "volume-down";
+  if (/\b(next|skip)\b/.test(c)) return "next";
+  if (/\b(previous|go back|last (song|track))\b/.test(c)) return "previous";
+  if (/\b(resume|unpause|continue|keep playing)\b/.test(c)) return "resume";
+  if (/\bpause\b/.test(c)) return "pause";
+  if (/\b(stop|end)\b/.test(c)) return "stop";
+  return null;
+}
+
+// "turn on the mic", "turn on the microphone for the music player", "stop listening", "turn off the mic"
+function parseMic(c: string): { target: "chat" | "player"; op: "on" | "off" } | null {
+  if (!(/\b(mic|microphone|mike|voice input)\b/.test(c) || /\blistening\b(?!\s+to)/.test(c))) return null;
+  const off = /\b(turn off|switch off|shut off|stop|disable|close|kill|end|mute)\b/.test(c);
+  const on = /\b(turn on|switch on|start|enable|activate|open|use|begin|fire up)\b/.test(c);
+  if (!off && !on) return null;
+  return { target: /\b(music|player|song|songs|youtube)\b/.test(c) ? "player" : "chat", op: off && !on ? "off" : "on" };
+}
+
 function parseClause(c: string): SiteAction | null {
+  const mic = parseMic(c);
+  if (mic) return { type: "mic", ...mic };
   // reset
   if (/\b(restore|reset|revert|undo)\b.*\b(appearance|original|default|website|site|look|everything|settings)\b/.test(c) || /\bback to (normal|default|original)\b/.test(c)) return { type: "reset" };
 
@@ -126,10 +156,14 @@ function parseClause(c: string): SiteAction | null {
   if (t) { const id = THEMES[(t[1] || t[2]).replace("starfox","star fox")]; return { type: "theme", id, label: id + " theme" }; }
 
   // open or close the floating music player itself
-  const mp = c.match(/\b(open|show|launch|start|bring up|pull up|display|turn on|close|hide|turn off)\b.{0,25}\b(music player|youtube player|youtube music|jukebox|music box|music widget|music app)\b/);
+  // Shutting it down completely (these never become a song search): close, exit, quit, shut down, turn off, switch off, dismiss
+  if (/\b(close|hide|turn off|switch off|power off|shut down|shut off|shut|exit|quit|leave|dismiss|kill|end|get rid of)\b.{0,20}\b(music player|youtube player|youtube music|jukebox|music box|music widget|music app|player|music|songs?)\b/.test(c) && !/\b(open|start|turn on)\b/.test(c)) return { type: "music-player", op: "close" };
+  const mp = c.match(/\b(open|show|launch|start|bring up|pull up|display|turn on)\b.{0,25}\b(music player|youtube player|youtube music|jukebox|music box|music widget|music app)\b/);
   const mp2 = !mp && c.match(/^(?:please\s+)?(open|show|launch|bring up|pull up)\s+(?:me\s+)?(?:the\s+|my\s+)?(?:music|songs)(?:\s+please)?$/);
-  if (mp2) return { type: "music-player", op: "open" };
-  if (mp) return { type: "music-player", op: /^(close|hide|turn off)$/.test(mp[1]!) ? "close" : "open" };
+  if (mp2 || mp) return { type: "music-player", op: "open" };
+
+  const ctl = parseMusicCtl(c);
+  if (ctl) return { type: "music-ctl", op: ctl };
 
   // play an artist, band or song from YouTube in the music player
   const ms = parseMusicSearch(c);
@@ -189,6 +223,8 @@ export function describeAction(a: SiteAction): string {
     case "background-image": return `background set to a ${a.label}`;
     case "text-size": return a.direction === "up" ? "text made larger" : "text made smaller";
     case "theme": return `switched to ${a.label}`;
+    case "mic": return `turning the microphone ${a.op}${a.target === "player" ? " for the music player" : ""}`;
+    case "music-ctl": return ({ pause: "pausing the music", resume: "resuming the music", stop: "stopping the music", mute: "muting the music", unmute: "unmuting the music", next: "skipping to the next song", previous: "going back a song", "cancel-search": "cancelling the search", "volume-up": "turning the music up", "volume-down": "turning the music down" } as Record<string, string>)[a.op] ?? "controlling the music";
     case "music-player": return a.op === "open" ? "opening the music player" : "closing the music player";
     case "music-search": return `searching YouTube for "${a.query}"`;
     case "music": return a.op === "play" ? "music started" : a.op === "pause" ? "music paused" : "music changed";
