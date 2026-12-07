@@ -13,6 +13,10 @@ module.exports = function createNocRoutes({ pool, requireAuth, writeRoles, audit
   // Optional auth: reads are public for infrastructure status (same as /api/devices); tickets, queues and errors need a signed-in user.
   const authed = (req, res) => new Promise((resolve) => requireAuth(req, res, (e) => resolve(!e && !!req.user)));
 
+  // Network Operations is administrator-only: every route here needs a signed-in SuperAdmin.
+  // (Analysts and other roles are refused, and signed-out visitors get 401 from requireAuth.)
+  router.use(requireAuth, (req, res, next) => (req.user && req.user.role === 'SuperAdmin' ? next() : bad(res, 'Administrator access required', 403)));
+
   /* One call returns everything the NOC screen needs. Restricted sections are null unless signed in. */
   router.get('/snapshot', requireAuth, wrap(async (req, res) => {
     const [sites] = await pool.query('SELECT site_id, code, name, city, country, latitude, longitude, is_hq FROM noc_sites ORDER BY site_id');

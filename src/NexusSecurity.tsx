@@ -412,6 +412,23 @@ export const TESTS: { id: string; group: string; name: string; desc: string; wei
     run: c => c.headers?.get("strict-transport-security") ? { level: "pass", detail: "Strict-Transport-Security present" } : { level: local() ? "info" : "warn", detail: "Not sent over local HTTP. Required once deployed on HTTPS", rec: "Serve over HTTPS so helmet's HSTS applies." } },
   { id: "powered", group: "Server", name: "Server fingerprint hidden", weight: 5, desc: "X-Powered-By is not exposed",
     run: c => !c.headers ? { level: "warn", detail: "Could not read the API response" } : c.headers.get("x-powered-by") ? { level: "warn", detail: `Exposes ${c.headers.get("x-powered-by")}`, rec: "Call app.disable('x-powered-by')." } : { level: "pass", detail: "Framework name not exposed" } },
+  { id: "waf", group: "Server", name: "Server firewall (WAF)", weight: 10, desc: "The server itself recognises attack payloads and lets normal text through",
+    run: async () => {
+      const probe = async (text: string): Promise<string | null> => {
+        const r = await fetch("/api/security/inspect", { method: "POST", credentials: "include", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text }) });
+        if (!r.ok) throw new Error(String(r.status));
+        const d = await r.json(); return typeof d.rule === "string" ? d.rule : null;
+      };
+      try {
+        const bad = ["' UNION SELECT 1,2 --", "<script>alert(1)</script>", "../../etc/passwd", "x'; DROP TABLE users"];
+        const hits = await Promise.all(bad.map(probe));
+        const clean = await Promise.all(["How does a firewall work?", "Alice O'Brien"].map(probe));
+        const caught = hits.filter(Boolean).length; const falsePos = clean.filter(Boolean).length;
+        return caught === bad.length && falsePos === 0
+          ? { level: "pass", detail: `Server flagged ${caught}/${bad.length} attack payloads (${[...new Set(hits)].join(", ")}) and allowed normal text. Test text is not stored and cannot trigger a ban` }
+          : { level: "warn", detail: `Server flagged ${caught}/${bad.length} payloads${falsePos ? ` and wrongly flagged ${falsePos} normal text` : ""}`, rec: "review the rules in server/hardening.cjs." };
+      } catch { return { level: "warn", detail: "The server firewall test endpoint did not answer", rec: "Check that the API is running and the hardening layer is mounted." }; }
+    } },
   { id: "inj", group: "Browser defenses", name: "Injection filter", weight: 15, desc: "Script, event-handler, iframe and encoded payloads are caught; normal text is allowed",
     run: () => {
       const bad = ["<script>alert(1)</script>", "<img src=x onerror=alert(1)>", "<iframe src=//evil.test>", "javascript:alert(1)", "jav&#x09;ascript:alert(1)"];
@@ -449,7 +466,7 @@ export const TESTS: { id: string; group: string; name: string; desc: string; wei
       } catch { return { level: "info", detail: "Session could not be read" }; }
     } },
   { id: "log", group: "Connection and session", name: "Event log", weight: 5, desc: "Security events are being recorded",
-    run: () => ({ level: "pass", detail: "Recording security events for this session" }) },
+    run: c => Array.isArray(getSecurityEvents()) && c.sec ? { level: "pass", detail: `Browser event store active; server log reachable (${c.sec.length} security records)` } : { level: "warn", detail: c.sec ? "Browser event store is not available" : "The server security log could not be read", rec: "Check that the API and database are running." } },
   { id: "dev", group: "Network", name: "Device health", weight: 10, desc: "Monitored devices are not offline or degraded",
     run: c => {
       if (!c.devices) return { level: "info", detail: "Device list not available (sign in to include it)" };
@@ -767,6 +784,7 @@ export default function NexusSecurity({ activeTheme: _activeTheme }: NexusSecuri
               cursor: "pointer",
               display: "flex", alignItems: "center", justifyContent: "center",
               position: "relative",
+              ["--ns" as string]: statusColor,
               boxShadow: `0 0 0 1px rgba(0,0,0,0.6), 0 0 22px ${statusColor}30`,
             }}
           >
@@ -799,7 +817,7 @@ export default function NexusSecurity({ activeTheme: _activeTheme }: NexusSecuri
         }}>
           <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
             {/* Animated shield */}
-            <div style={{ position: "relative", width: 32, height: 32, display: "flex", alignItems: "center", justifyContent: "center" }}>
+            <div style={{ position: "relative", width: 32, height: 32, display: "flex", alignItems: "center", justifyContent: "center", ["--ns" as string]: statusColor }}>
               <span className="nexus-sec-scan-ring" style={{
                 position: "absolute", inset: -3,
                 borderRadius: "50%",

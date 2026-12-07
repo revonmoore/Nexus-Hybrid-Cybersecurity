@@ -146,7 +146,7 @@ export default function MonitorHome({ go, ops = false }: { go: (id: string) => v
         const ms = performance.now() - t0;
         const ct = r.headers.get("content-type") || "";
         const isJson = ct.includes("json");
-        if (r.status === 401 && s.path.startsWith("/api")) out.push({ ...s, ms, level: "ok", note: "Responding (sign-in required, as designed)" });
+        if ((r.status === 401 || r.status === 403) && s.path.startsWith("/api")) out.push({ ...s, ms, level: "ok", note: r.status === 403 ? "Responding (admin only, as designed)" : "Responding (sign-in required, as designed)" });
         else if (r.ok && (!s.json || isJson)) out.push({ ...s, ms, level: ms > 800 ? "warn" : "ok", note: ms > 800 ? "Slow response" : "Responding" });
         else out.push({ ...s, ms, level: soft ? "na" : "bad", note: soft ? "Starts when the API is running" : `Unexpected reply (${r.status})` });
       } catch {
