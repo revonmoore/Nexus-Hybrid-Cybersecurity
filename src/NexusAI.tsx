@@ -8,6 +8,8 @@ import { toolReply, closestReply, compareReply, quizGrade, quizQuestion } from "
 import { Streamed, FRESH } from "./AiRich";
 import { voiceControl, voiceIntent, voiceIntentBest, learnPhrase, pageByLabel, looksLikeGoTo, MAIN_CHOICES } from "./AiVoice";
 import { guideReply, followUpReply, pageTips, WELCOME_CHIPS } from "./AiGuide";
+import { humanize } from "./AiHuman";
+import { siteReply, siteHint } from "./AiSite";
 import { screenQuestion, inScope, offTopicReply, normalizeQuery, buildVocab, norm as normQ } from "./AiGuard";
 import { ALL_KNOW, knowledgeReply, KNOW_WORDS } from "./AiKnowledge2";
 export type Page = "home" | "about" | "tech" | "cyber" | "network" | "database" | "threat" | "architecture" | "botnet" | "ddos" | "xss" | "avatar" | "models" | "monitor" | "platform" | "paper" | "film";
@@ -907,16 +909,28 @@ const VOCAB = buildVocab(KNOW_WORDS);
 function getReply(raw: string, page: Page, lastTopicKey: string | null): Reply {
   const sc = screenQuestion(raw);
   if (sc) return { text: sc.text, suggestions: sc.suggestions, topicKey: "guard" };
-  const r = getReplyCore(raw, page, lastTopicKey);
-  if (!isFallbackReply(r)) return r;
-  const n = normalizeQuery(raw, VOCAB);
+  // everyday phrasing: small talk, "i dont get it", "explain like im 5", "what does X mean"
+  const hz = humanize(raw, !!lastTopicKey);
+  if (hz.reply) return { text: hz.reply.text, suggestions: hz.reply.suggestions, topicKey: "human" };
+  // a general answer gets one line pointing at the matching game on this site, so a concept and a game are never confused
+  const withHint = (r: Reply): Reply => {
+    const tk = String(r.topicKey ?? "");
+    if (isFallbackReply(r) || r.navButton || tk === "guard" || tk === "site" || tk.startsWith("guide") || tk === "human") return r;
+    const hint = siteHint(raw);
+    if (!hint || r.text.includes(hint.line)) return r;
+    return { ...r, text: r.text + "\n\n" + hint.line, suggestions: [hint.chip, ...(r.suggestions ?? []).filter((x) => x !== hint.chip)].slice(0, 4) };
+  };
+  let r = getReplyCore(hz.q, page, lastTopicKey);
+  if (isFallbackReply(r) && hz.q !== raw) r = getReplyCore(raw, page, lastTopicKey);
+  if (!isFallbackReply(r)) return withHint(r);
+  const n = normalizeQuery(hz.q !== raw ? hz.q : raw, VOCAB);
   if (n && n !== normQ(raw)) {
     const sc2 = screenQuestion(n);
     if (sc2) return { text: sc2.text, suggestions: sc2.suggestions, topicKey: "guard" };
     const r2 = getReplyCore(n, page, lastTopicKey);
-    if (!isFallbackReply(r2)) return r2;
+    if (!isFallbackReply(r2)) return withHint(r2);
   }
-  if (normQ(raw).split(" ").length >= 3 && !inScope(raw, KNOW_WORDS) && !inScope(n, KNOW_WORDS)) {
+  if (normQ(raw).split(" ").length >= 3 && !inScope(raw, KNOW_WORDS) && !inScope(n, KNOW_WORDS) && !inScope(hz.q, KNOW_WORDS)) {
     const o = offTopicReply();
     return { text: o.text, suggestions: o.suggestions, topicKey: "guard" };
   }
@@ -976,6 +990,10 @@ function getReplyCore(raw: string, page: Page, lastTopicKey: string | null): Rep
   if (q === "no" || q === "nope" || q === "no thanks") {
     return { text: "No problem. I am here whenever you have a question." };
   }
+
+  // Games and labs on this site (Firewall Siege, Bit Fighter, ...), kept apart from the general concepts they are named after
+  const site = siteReply(raw);
+  if (site) return { text: site.text, navButton: site.navButton, suggestions: site.suggestions, topicKey: "site" };
 
   // Site guide: menus, page descriptions, questions back and suggestions
   const guide = guideReply(raw, page);

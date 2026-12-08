@@ -43,6 +43,45 @@ const ip = () => `${Math.floor(rnd(11, 223))}.${Math.floor(rnd(0, 255))}.${Math.
 const lan = () => `10.0.${Math.floor(rnd(1, 20))}.${Math.floor(rnd(2, 250))}`;
 const EDGE = "203.0.113.10";
 
+
+/* Alert wording: the numbers are the detector's real measurements; the surrounding wording and the simulated
+   host / destination names vary from alert to alert so the queue reads like a real analyst feed. */
+const HOST_NAMES = ["web-01", "web-03", "app-04", "db-02", "files-01", "mail-02", "vpn-gw", "dev-ws-07", "hr-laptop-14", "pos-terminal-3", "cam-hub-02", "build-runner-5"];
+const SERVICES = ["the public web server", "the SSH bastion", "the VPN gateway", "the mail relay", "the customer portal", "the API gateway", "the file server"];
+const REMOTE = ["an unrecognised host in Eastern Europe", "a newly registered domain", "a VPS at a budget hosting provider", "an anonymising proxy", "a file-sharing service not on the allow-list", "an IP with no reverse DNS", "a host on a threat-intel watch list"];
+const hostOf = (ip: string) => { let h = 0; for (let i = 0; i < ip.length; i++) h = (h * 31 + ip.charCodeAt(i)) >>> 0; return HOST_NAMES[h % HOST_NAMES.length]!; };
+const oneOf = <T,>(a: T[]): T => a[Math.floor(Math.random() * a.length)]!;
+function phrase(kind: string, f: { src: string; n?: number; z?: number; pps?: number; base?: number; mean?: number; vari?: number; mb?: number }): string {
+  const host = hostOf(f.src);
+  switch (kind) {
+    case "ddos": return oneOf([
+      `Traffic jumped to ${Math.round(f.pps!).toLocaleString()} pkt/s, ${(f.pps! / Math.max(f.base!, 1)).toFixed(1)}x the usual ${Math.round(f.base!).toLocaleString()} (z = ${f.z!.toFixed(1)})`,
+      `Request flood against ${oneOf(SERVICES)}: ${Math.round(f.pps!).toLocaleString()} pkt/s versus a ${Math.round(f.base!).toLocaleString()} baseline`,
+      `Volume spike from many sources at once. ${Math.round(f.pps!).toLocaleString()} pkt/s is ${f.z!.toFixed(1)} standard deviations above normal`,
+      `Sudden surge in inbound packets (${Math.round(f.pps!).toLocaleString()} pkt/s). Baseline was ${Math.round(f.base!).toLocaleString()}, so this looks like a flood`]);
+    case "scan": return oneOf([
+      `${f.n} different ports probed in 10 s, looks like a port sweep of the edge`,
+      `One source touched ${f.n} ports in 10 s, mapping which services are open`,
+      `Reconnaissance: ${f.n} distinct ports tried within 10 s, none part of normal use`,
+      `Rapid port-by-port probing (${f.n} ports in 10 s) aimed at ${oneOf(SERVICES)}`]);
+    case "brute": return oneOf([
+      `${f.n} failed SSH logins in 10 s against ${oneOf(["root", "admin", "ubuntu", "deploy", "oracle", "pi"])}`,
+      `Repeated SSH password guesses: ${f.n} failures in 10 s from one address`,
+      `Possible credential stuffing on ${oneOf(["the SSH bastion", "the jump host", "the build server"])}: ${f.n} failed logins in 10 s`,
+      `${f.n} authentication failures in 10 s, too fast for a person typing`]);
+    case "beacon": return oneOf([
+      `${host} called out ${f.n} times at a steady ${f.mean!.toFixed(2)} s rhythm (variation ${f.vari!.toFixed(1)}%), typical of malware checking in`,
+      `Regular check-ins from ${host} to ${oneOf(REMOTE)}: ${f.n} calls, about every ${f.mean!.toFixed(1)} s`,
+      `Timing is too even to be human. ${f.n} outbound calls, ${f.mean!.toFixed(2)} s apart with only ${f.vari!.toFixed(1)}% variation`,
+      `Possible command-and-control: ${host} contacted ${oneOf(REMOTE)} ${f.n} times on a fixed timer`]);
+    case "exfil": return oneOf([
+      `${f.mb!.toFixed(1)} MB left ${host} in 10 s toward ${oneOf(REMOTE)}`,
+      `Unusually large upload from ${host}: ${f.mb!.toFixed(1)} MB outbound in 10 s`,
+      `Possible data theft. ${host} sent ${f.mb!.toFixed(1)} MB to ${oneOf(REMOTE)} in a short burst`,
+      `Bulk outbound transfer of ${f.mb!.toFixed(1)} MB from an internal host (${host}), well above its normal volume`]);
+  }
+  return "";
+}
 class Sim {
   zk = 4; ddosMag = 0; beaconJitter = 0.03; idsOn = true; edgeOn = true; fwProtos = new Set<Proto>(); fwPorts = new Set<number>(); fwBlocked = 0; falsePos = 0; dropRate = 0; hits: Record<string, number> = {};
   running = true; speed = 1; auto = false; random = true; simT = 0; id = 1; base = 11000;
@@ -139,17 +178,17 @@ class Sim {
     const z = (this.pps - this.mu) / Math.max(Math.sqrt(this.var2), 0.06 * this.mu);
     if (z > this.zk && this.simT - this.lastDdos > 15 && !this.alerts.some((a) => a.kind === "ddos" && a.status === "open")) {
       this.lastDdos = this.simT; const s = this.scen.find((x) => x.kind === "ddos"); if (!s) this.falsePos++;
-      this.raise("ddos", s?.srcs[0] ?? "many", s?.srcs ?? [], EDGE, `Traffic ${Math.round(this.pps).toLocaleString()} pkt/s vs baseline ${Math.round(this.mu).toLocaleString()} (z = ${z.toFixed(1)})`, s);
+      this.raise("ddos", s?.srcs[0] ?? "many", s?.srcs ?? [], EDGE, phrase("ddos", { src: "many", pps: this.pps, base: this.mu, z }), s);
     } else if (z < Math.min(3, this.zk)) { const d = normal - this.mu; this.mu += 0.04 * d; this.var2 += 0.04 * (d * d - this.var2); }
     for (const [src, w] of this.scanW) { while (w.length && this.simT - w[0]!.t > 10) w.shift(); const n = new Set(w.map((x) => x.p)).size;
-      if (n >= 12 && !this.open("scan", src)) this.raise("scan", src, [src], EDGE, `${n} distinct ports probed in 10 s`, sc("scan", src)); }
+      if (n >= 12 && !this.open("scan", src)) this.raise("scan", src, [src], EDGE, phrase("scan", { src, n }), sc("scan", src)); }
     for (const [src, w] of this.bruteW) { while (w.length && this.simT - w[0]! > 10) w.shift();
-      if (w.length >= 8 && !this.open("brute", src)) this.raise("brute", src, [src], EDGE, `${w.length} failed SSH logins in 10 s`, sc("brute", src)); }
+      if (w.length >= 8 && !this.open("brute", src)) this.raise("brute", src, [src], EDGE, phrase("brute", { src, n: w.length }), sc("brute", src)); }
     for (const [src, w] of this.beaconW) { if (w.length > 12) w.shift();
       if (w.length >= 7) { const iv = w.slice(1).map((x, i) => x - w[i]!); const m = iv.reduce((a, b) => a + b, 0) / iv.length; const sd = Math.sqrt(iv.reduce((a, b) => a + (b - m) ** 2, 0) / iv.length);
-        if (m > 1 && sd / m < 0.08 && !this.open("beacon", src)) this.raise("beacon", src, [src], "external", `${w.length} calls, mean interval ${m.toFixed(2)} s, variation ${(sd / m * 100).toFixed(1)}%`, sc("beacon", src)); } }
+        if (m > 1 && sd / m < 0.08 && !this.open("beacon", src)) this.raise("beacon", src, [src], "external", phrase("beacon", { src, n: w.length, mean: m, vari: sd / m * 100 }), sc("beacon", src)); } }
     for (const [src, w] of this.exfilW) { while (w.length && this.simT - w[0]!.t > 10) w.shift(); const b = w.reduce((a, x) => a + x.b, 0);
-      if (b > 5e6 && !this.open("exfil", src)) this.raise("exfil", src, [src], "external", `${(b / 1e6).toFixed(1)} MB outbound in 10 s from an internal host`, sc("exfil", src)); }
+      if (b > 5e6 && !this.open("exfil", src)) this.raise("exfil", src, [src], "external", phrase("exfil", { src, mb: b / 1e6 }), sc("exfil", src)); }
   }
   get thresholdPps() { return this.mu + this.zk * Math.max(Math.sqrt(this.var2), 0.06 * this.mu); }
   get avgMttd() { return this.mttd.length ? this.mttd.reduce((a, b) => a + b, 0) / this.mttd.length : 0; }

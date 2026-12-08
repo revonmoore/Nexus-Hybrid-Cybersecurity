@@ -1,0 +1,38 @@
+/* Site-wide breathing room between panels (Network Operations, monitor, labs, research pages, playground).
+   Only the gaps BETWEEN cards and the padding inside them change; small inner controls are left alone. */
+.nm-card::after,.nm-kpi::after,.noc-card::after,.nk::after{display:none!important}
+
+/* shared monitor / research pages */
+.nm-wrap{gap:26px}
+.nm-kpis{gap:18px}
+.nm-grid2,.nm-cmp,.nm-figgrid{gap:22px}
+.hud-sim-grid{gap:22px}
+.nm-card{padding-block:22px}
+
+/* Network Operations */
+.noc-body{gap:30px;margin-top:26px}
+.noc-head{margin-bottom:6px}
+.noc-main{gap:26px}
+.noc-card{padding:22px 24px}
+.noc-card h2,.kcol h3{margin-bottom:16px}
+.noc-row{gap:12px;margin-bottom:16px}
+.noc-kpis{gap:18px}.nk{padding:18px}
+.noc-grid2,.rt-two{gap:26px}
+.lvtiles{gap:16px}.lvtiles button{padding:16px}
+.kanban{gap:20px}.kcol{padding:16px}
+.rt-kpis,.ad-kpis,.ad-roles{gap:18px}.rt-kpis{margin-bottom:22px}
+.tk-grid{gap:20px 24px}
+.noc-rail{gap:8px}.noc-sites{margin-top:20px;padding:14px;gap:8px}
+
+/* labs, topology, playground, page header stats */
+.nt{gap:24px}
+.pg-stage{gap:22px}.pg-two{gap:18px}
+.ph-stats{gap:16px}
+.ds-stats,.xs-grid,.xg-cmp,.bm-tasks,.bm-cms,.bm-plan{gap:16px}
+.ar-flow,.xg-flow{gap:16px}
+
+@media(max-width:1000px){
+  .nm-wrap,.noc-main{gap:20px}.noc-body{gap:20px;margin-top:18px}
+  .noc-grid2,.rt-two,.nm-grid2,.nm-cmp,.nm-figgrid,.hud-sim-grid,.nt{gap:20px}
+  .noc-card{padding:18px}.kcol{padding:14px}
+}

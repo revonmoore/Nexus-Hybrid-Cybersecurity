@@ -2,6 +2,8 @@
 // All answers are general, educational and defensive.
 
 import { type Know, KNOW_CS, KNOW_NET } from "./AiKnowledge";
+import { KNOW_AI3 } from "./AiKnowledge3";
+import { KNOW_MORE4 } from "./AiKnowledge4";
 
 const k = (key: string, kw: string[], text: string, next?: string[]): Know => ({ key, kw, text, next });
 
@@ -52,7 +54,7 @@ export const KNOW_HW: Know[] = [
   k("power supply", ["power supply", "psu", "wattage", "power supply unit"], "The power supply converts mains power into the low voltages computers use. Pick one with enough wattage for the parts plus headroom, a good efficiency rating (80 Plus) and protections against surges and overloads. A poor one can damage other components."),
   k("nvme vs sata", ["nvme", "sata", "m 2", "m.2", "ssd types"], "SATA SSDs use the older SATA interface, limited to about 550 MB/s. NVMe SSDs use PCIe, often in the small M.2 form factor, and are several times faster. Both are far quicker than hard disks."),
   k("usb standards", ["usb", "usb c", "usb 3", "thunderbolt", "usb standards"], "USB is the common connector for peripherals. USB-C is the reversible plug shape; the speed depends on the standard behind it (USB 2.0 at 480 Mbps, USB 3.x at 5 to 20 Gbps, USB4 and Thunderbolt at 40 Gbps). Unknown USB drives can carry malware, so don't plug in ones you found."),
-  k("display connections", ["hdmi", "displayport", "vga", "dvi", "monitor connection", "refresh rate", "resolution"], "HDMI and DisplayPort are the common digital video connections; DisplayPort usually supports higher refresh rates for PC monitors. VGA and DVI are older. Resolution is the number of pixels and refresh rate is how many times per second the picture updates."),
+  k("display connections", ["display connections", "display connection", "display cable", "display cables", "hdmi", "displayport", "vga", "dvi", "monitor connection", "refresh rate", "resolution"], "HDMI and DisplayPort are the common digital video connections; DisplayPort usually supports higher refresh rates for PC monitors. VGA and DVI are older. Resolution is the number of pixels and refresh rate is how many times per second the picture updates."),
   k("sfp transceivers", ["sfp", "transceiver", "sfp+", "qsfp", "gbic"], "An SFP is a small hot-swappable module that plugs into a switch or router to provide a fiber or copper port. SFP supports up to 1 Gbps, SFP+ 10 Gbps and QSFP 40 Gbps or more. The module must match the cable type and distance."),
   k("server rack", ["rack", "server rack", "rack unit", "19 inch", "1u", "2u", "patch panel", "cable management"], "Servers and network gear mount in standard 19-inch racks. Height is measured in rack units (1U is 4.45 cm). Patch panels and tidy cable management make troubleshooting faster, and airflow should run front to back."),
   k("embedded systems", ["embedded", "embedded system", "embedded systems", "microcontroller", "arduino", "raspberry pi", "single board computer", "fpga", "firmware", "iot", "internet of things", "smart device", "smart home"], "An embedded system is a small computer built into a device, from a thermostat to a car. Microcontrollers (Arduino), single-board computers (Raspberry Pi) and FPGAs (reprogrammable hardware) are popular for learning. IoT devices connect them to networks, so change default passwords, update firmware and keep them on a separate network.", ["IoT security", "Safety protocols"]),
@@ -105,6 +107,7 @@ export const KNOW_SAFE: Know[] = [
   k("home network security", ["home network", "home network security", "secure my router", "secure my home wifi", "router security", "router settings", "secure router", "home wifi security", "guest network", "iot security", "secure my network"], "To secure a home network: change the router's default admin password and Wi-Fi password, use WPA3 or WPA2 with AES, update router firmware, turn off WPS and remote administration, put guests and smart-home devices on a separate guest network, and disable port forwarding you don't need.", ["Port forwarding", "Wi-Fi standards", "Safety protocols"]),
   k("social media privacy", ["social media privacy", "social media safety", "privacy settings", "oversharing", "digital footprint", "online privacy", "protect my privacy", "doxxing", "location sharing", "geotag", "geotagging"], "Protect your privacy online: set accounts to private, think before posting your location, school, workplace or travel dates, remove old posts and unused accounts, use different usernames and emails for different purposes, and review which apps have access to your accounts."),
   k("online shopping safety", ["online shopping", "online shopping safety", "shopping safety", "safe online shopping", "card safety", "credit card online", "fake store", "online payment safety", "marketplace scam", "online scam", "scams"], "Shop safely: stick to known stores, check the web address, use a credit card or a trusted payment service rather than bank transfers, be suspicious of prices that are too good to be true, turn on purchase alerts, and never pay by gift card or crypto to a stranger."),
+  k("social engineering", ["social engineering", "social engineer", "pretexting", "baiting", "tailgating attack"], "Social engineering manipulates people instead of breaking technology: an attacker builds trust or urgency to get a password, a code or physical access. Common forms are phishing emails, phone scams, pretexting (a made-up story), baiting (a tempting USB or download) and tailgating (following someone through a secure door). Defend with a pause-and-verify habit, MFA, and reporting anything odd.", ["What is phishing?", "What is two-factor authentication?"]),
   k("scam calls", ["scam call", "scam calls", "phone scam", "tech support scam", "fake tech support", "call from microsoft", "irs scam", "grandparent scam", "romance scam", "social engineering call", "robocall"], "Scam calls create fear or urgency: your account is locked, your computer has a virus, you owe money. Hang up, don't give codes or let anyone install remote-access software, and call the organisation back on a number from its official site. Real companies don't demand gift cards or crypto."),
   k("usb and removable media safety", ["usb safety", "usb drive safety", "unknown usb", "found usb", "usb drop", "removable media", "usb stick"], "Never plug in a USB drive you found or were given by a stranger: it can carry malware or pretend to be a keyboard. Disable autorun, scan drives before opening them, and encrypt drives that hold sensitive data."),
   k("remote work security", ["remote work", "work from home", "work from home security", "telework", "remote working security", "byod", "home office security", "secure remote work"], "Working remotely safely: use the company VPN and managed devices, lock your screen, keep work and personal use separate, secure your home Wi-Fi, use multi-factor authentication, and avoid conversations or screen shares where others can see or hear sensitive information."),
@@ -138,16 +141,23 @@ KNOW_OPS.push(k("threat hunting", ["threat hunting", "threat hunter", "proactive
 KNOW_OPS.push(k("osint", ["osint", "open source intelligence"], "OSINT (open-source intelligence) means gathering information from public sources such as news, public records, social media and technical registries. Defenders use it to understand threats and to see what an organization exposes about itself. Keep it ethical and legal, and only look at what is genuinely public.", ["What is threat hunting?", "What is social engineering?"]));
 KNOW_OPS.push(k("quantum computing", ["quantum computing", "quantum computer", "qubit", "qubits", "post quantum cryptography"], "Quantum computers use qubits, which can hold a blend of 0 and 1, to solve certain problems far faster than normal computers. They matter for security because a large enough machine could break some of today's public-key encryption, so standards bodies are rolling out post-quantum cryptography. Practical large quantum computers are still emerging.", ["What is encryption?", "What is hashing?"]));
 
-export const ALL_KNOW: Know[] = [...KNOW_SAFE, ...KNOW_SEC, ...KNOW_NET, ...KNOW_CS, ...KNOW_HW, ...KNOW_CLOUD, ...KNOW_OPS];
+const BASE_KNOW: Know[] = [...KNOW_SAFE, ...KNOW_SEC, ...KNOW_NET, ...KNOW_CS, ...KNOW_HW, ...KNOW_CLOUD, ...KNOW_OPS];
+const normPhrase = (s: string) => s.toLowerCase().replace(/[^\w\s]/g, " ").replace(/\s+/g, " ").trim();
+// the newer topics never take a phrase an older topic already answers, so nothing is shadowed
+const HAVE = new Set(BASE_KNOW.flatMap((e) => e.kw.map(normPhrase)));
+const EXTRA_KNOW: Know[] = [...KNOW_AI3, ...KNOW_MORE4].map((e) => ({ ...e, kw: e.kw.filter((w) => !HAVE.has(normPhrase(w))) })).filter((e) => e.kw.length > 0);
+export const ALL_KNOW: Know[] = [...BASE_KNOW, ...EXTRA_KNOW];
 
 // ---------- matching ----------
 
 const norm = (s: string) => s.toLowerCase().replace(/[^\w\s]/g, " ").replace(/\s+/g, " ").trim();
 const tokenRe = (t: string) => new RegExp("(?:^|\\s)" + t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "(?:s|es)?(?=\\s|$)");
 
+// filler words add nothing to how specific a phrase is, so "what is ai" does not outrank "ai agent"
+const FILLER = new Set(["what", "is", "a", "an", "the", "are", "how", "do", "does", "to", "of", "i", "me", "about", "tell", "explain", "vs", "and", "for", "in", "on", "my", "can", "you"]);
 const COMPILED = ALL_KNOW.map((e) => ({
   e,
-  kws: e.kw.map((p) => { const toks = norm(p).split(" ").filter(Boolean); return { toks, res: toks.map(tokenRe), score: toks.join("").length + (toks.length > 1 ? 4 : 0) }; }),
+  kws: e.kw.map((p) => { const toks = norm(p).split(" ").filter(Boolean); const sig = toks.filter((t) => !FILLER.has(t)); return { toks, res: toks.map(tokenRe), score: (sig.length ? sig : toks).join("").length + (sig.length > 1 ? 4 : 0) }; }),
 }));
 
 export const KNOW_WORDS: string[] = Array.from(new Set(ALL_KNOW.flatMap((e) => e.kw.flatMap((p) => norm(p).split(" ")))));
