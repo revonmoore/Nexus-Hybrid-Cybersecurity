@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import "./playground.css";
-import { grit, Embers } from "./gritfx";
+import { grit, Embers, orb } from "./gritfx";
 
 /* Interactive attack-and-defend simulation. It runs entirely in the visitor's browser: the packets, rates and
    detections below are generated and evaluated live by this component, and nothing here touches a real network. */
@@ -158,7 +158,7 @@ export default function Playground() {
         ctx.fillStyle = "#e9f1ff"; ctx.font = "700 12px Inter,system-ui,sans-serif"; ctx.textAlign = "center"; ctx.fillText(n.toUpperCase(), VX + 38, y + 4); }
       // packets (additive light so overlapping traffic burns bright)
       ctx.globalCompositeOperation = "lighter";
-      for (const p of pk) { const col = COL[p.kind]; ctx.strokeStyle = col; ctx.globalAlpha = 0.35; ctx.lineWidth = 2; ctx.beginPath(); const bx = place({ ...p, u: Math.max(0, p.u - 26) }); ctx.moveTo(bx[0], bx[1]); ctx.lineTo(p.px, p.py); ctx.stroke(); ctx.globalAlpha = 1; ctx.fillStyle = col; ctx.beginPath(); ctx.arc(p.px, p.py, p.kind === "dos" ? 3.6 : 4.8, 0, 7); ctx.fill();
+      for (const p of pk) { const col = COL[p.kind]; ctx.strokeStyle = col; ctx.globalAlpha = 0.35; ctx.lineWidth = 2; ctx.beginPath(); const bx = place({ ...p, u: Math.max(0, p.u - 26) }); ctx.moveTo(bx[0], bx[1]); ctx.lineTo(p.px, p.py); ctx.stroke(); ctx.globalAlpha = 1; orb(ctx, p.kind, p.px, p.py, p.kind === "dos" ? 3.2 : 4.4, col, clock);
         if (p.label && p.px < SX) { ctx.fillStyle = col; ctx.font = "600 11px ui-monospace,monospace"; ctx.textAlign = "left"; ctx.fillText(p.label, p.px + 8, p.py - 8); } }
       for (const q of sp) { ctx.globalAlpha = Math.max(0, q.life); ctx.fillStyle = q.c; ctx.fillRect(q.x, q.y, 2.5, 2.5); } ctx.globalAlpha = 1;
       ctx.globalCompositeOperation = "source-over";

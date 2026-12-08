@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Frame } from "./LabFrame";
-import { grit, Embers, Smoke } from "./gritfx";
+import { grit, Embers, Smoke, orb } from "./gritfx";
 
 const rnd = (n: number) => Math.floor(Math.random() * n);
 const shuf = <T,>(a: readonly T[]): T[] => { const b = [...a]; for (let i = b.length - 1; i > 0; i--) { const j = rnd(i + 1); [b[i], b[j]] = [b[j]!, b[i]!]; } return b; };
@@ -98,7 +98,7 @@ export function ArchGate() {
         ctx.strokeStyle = "rgba(233,241,255,.5)"; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.arc(VX + 30, 152, 11, 0, 7); ctx.stroke(); ctx.beginPath(); ctx.moveTo(VX + 30, 152); ctx.lineTo(VX + 30 + Math.cos(clock / 700) * 9, 152 + Math.sin(clock / 700) * 9); ctx.stroke();
         for (let k = 0; k < 4; k++) { ctx.fillStyle = Math.floor(clock / (260 + k * 90)) % 2 ? "#3dffa0" : "rgba(61,255,160,.22)"; ctx.fillRect(VX + 12 + k * 11, 246, 7, 4); } }
       ctx.font = "700 12px Inter,sans-serif"; ctx.fillStyle = "rgba(233,241,255,.6)"; ctx.textAlign = "left"; ctx.fillText("INTERNET", 8, 40);
-      for (const p of ps) { const col = ACOL[p.k]; ctx.strokeStyle = col; ctx.globalAlpha = 0.35; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(p.x - 30, p.y); ctx.lineTo(p.x, p.y); ctx.stroke(); ctx.globalAlpha = 1; ctx.fillStyle = col; ctx.beginPath(); ctx.arc(p.x, p.y, p.big ? 7 : 5, 0, 7); ctx.fill(); if (p.k !== "ok" && ALAB[p.k] && p.x < 740) { ctx.font = "600 11px ui-monospace,monospace"; ctx.textAlign = "left"; ctx.fillText(ALAB[p.k], p.x + 10, p.y - 10); } }
+      for (const p of ps) { const col = ACOL[p.k]; ctx.strokeStyle = col; ctx.globalAlpha = 0.35; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(p.x - 30, p.y); ctx.lineTo(p.x, p.y); ctx.stroke(); ctx.globalAlpha = 1; orb(ctx, ({ ok: "ok", sql: "sqli", xss: "xss", flood: "dos", cookie: "bot" } as const)[p.k], p.x, p.y, p.big ? 6 : 4.6, col, clock); ctx.fillStyle = col; if (p.k !== "ok" && ALAB[p.k] && p.x < 740) { ctx.font = "600 11px ui-monospace,monospace"; ctx.textAlign = "left"; ctx.fillText(ALAB[p.k], p.x + 10, p.y - 10); } }
       for (const q of sp) { ctx.globalAlpha = Math.max(0, q.l); ctx.fillStyle = q.c; ctx.fillRect(q.x, q.y, 3, 3); } ctx.globalAlpha = 1;
       for (const f of fx) { const a = 1 - (clock - f.t) / 1200; ctx.globalAlpha = a; ctx.fillStyle = f.c; ctx.font = "800 13px Inter,sans-serif"; ctx.textAlign = "center"; ctx.fillText(f.txt, f.x, f.y - 14 - (1 - a) * 18); } ctx.globalAlpha = 1; grit(ctx, 1000, 400, { grain: 0.11, scan: 0.06, vig: 0.55 }); };
     raf = requestAnimationFrame(frame); return () => { cancelAnimationFrame(raf); removeEventListener("resize", rs); io.disconnect(); };

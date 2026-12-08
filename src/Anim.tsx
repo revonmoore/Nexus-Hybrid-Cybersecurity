@@ -98,6 +98,9 @@ export function SigViz({ kind }: { kind: Kind }) {
   const T = (x: number, y: number, t: string, a: "start" | "middle" | "end" = "start", o = 0.65, c: string = P) => <text x={x} y={y} fontSize="9.2" fill={c} fillOpacity={o} textAnchor={a} letterSpacing=".6">{t}</text>;
   const chip = (x: number, y: number, w: number, t: string, c: string = P) => <g key={`${x}-${y}`}><rect x={x} y={y} width={w} height="14" rx="4" fill="#0b1226" stroke={c} strokeOpacity=".6" />{T(x + w / 2, y + 9.6, t, "middle", 0.9, c)}</g>;
   const dot = (x: number, y: number, c: string = G, d = 1.6) => <circle cx={x} cy={y} r="2.4" fill={c}>{m && <animate attributeName="opacity" values="1;.25;1" dur={`${d}s`} repeatCount="indefinite" />}</circle>;
+  const orbOk = (c: string) => <g><circle r="7.5" fill={c} fillOpacity=".16" /><circle r="3.4" fill={c} /><circle r="5.4" fill="none" stroke={c} strokeOpacity=".5" strokeWidth=".8" /><circle cx="-1" cy="-1" r="1.1" fill="#fff" fillOpacity=".9" /></g>;
+  const orbBad = (c: string) => <g><circle r="8" fill={c} fillOpacity=".18" /><g>{m && <animateTransform attributeName="transform" type="rotate" from="0" to="360" dur="1.4s" repeatCount="indefinite" />}<path d="M0,-6 L3.2,0 L0,6 L-3.2,0Z" fill={c} /></g><circle r="1.2" fill="#fff" /></g>;
+  const orbRing = (c: string) => <g><circle r="7" fill={c} fillOpacity=".1" /><circle r="3.6" fill="none" stroke={c} strokeWidth="1.5" /><circle r="1" fill={c} /></g>;
   const bar = (x: number, base: number, w: number, h0: number, h1: number, d: number, c: string = P) => <rect key={x} x={x} y={base - h0} width={w} height={h0} rx="1.5" fill={c} fillOpacity=".6">{m && <><animate attributeName="height" values={`${h0};${h1};${h0}`} dur={`${d}s`} repeatCount="indefinite" /><animate attributeName="y" values={`${base - h0};${base - h1};${base - h0}`} dur={`${d}s`} repeatCount="indefinite" /></>}</rect>;
   const corners = [[-72, 14, 1, 1], [312, 14, -1, 1], [-72, 146, 1, -1], [312, 146, -1, -1]].map(([x, y, sx, sy]) => <path key={`${x}${y}`} d={`M${x! + sx! * 9},${y} L${x},${y} L${x},${y! + sy! * 9}`} fill="none" stroke={P} strokeOpacity=".45" strokeWidth="1.2" />);
   const wingsFor = (): [React.ReactNode, React.ReactNode] => {
@@ -181,7 +184,7 @@ export function SigViz({ kind }: { kind: Kind }) {
   if (kind === "topo") { const N: [number, number][] = [[30, 80], [90, 80], [150, 40], [150, 120], [210, 80]]; const LB = ["SW", "RT", "ID", "FW", "SRV"]; const E = [[0, 1], [1, 2], [1, 3], [2, 4], [3, 4]]; return box(<>
     <defs><radialGradient id="tpg"><stop offset="0" stopColor="#3dffa0" stopOpacity=".35" /><stop offset="1" stopColor="#3dffa0" stopOpacity="0" /></radialGradient></defs>
     {Array.from({ length: 36 }, (_, k) => <circle key={"d" + k} cx={(k % 9) * 28 - 8} cy={Math.floor(k / 9) * 44 + 22} r=".9" fill={P} fillOpacity=".16" />)}
-    {E.map(([i, j], k) => <g key={k}><line x1={N[i!]![0]} y1={N[i!]![1]} x2={N[j!]![0]} y2={N[j!]![1]} stroke={P} strokeOpacity=".45" strokeWidth="1.6" strokeDasharray="1 3" />{m && [0, 0.9].map((o) => <circle key={o} r="3.2" fill="#fff"><animateMotion dur={`${2.4 + k * 0.4}s`} begin={`${o}s`} repeatCount="indefinite" path={`M${N[i!]![0]},${N[i!]![1]} L${N[j!]![0]},${N[j!]![1]}`} /></circle>)}</g>)}
+    {E.map(([i, j], k) => <g key={k}><line x1={N[i!]![0]} y1={N[i!]![1]} x2={N[j!]![0]} y2={N[j!]![1]} stroke={P} strokeOpacity=".45" strokeWidth="1.6" strokeDasharray="1 3" />{m && [0, 0.9].map((o) => <g key={o}><animateMotion dur={`${2.4 + k * 0.4}s`} begin={`${o}s`} repeatCount="indefinite" path={`M${N[i!]![0]},${N[i!]![1]} L${N[j!]![0]},${N[j!]![1]}`} />{o ? orbRing("#fff") : orbOk(G)}</g>)}</g>)}
     {N.map(([x, y], i) => <g key={i}><circle cx={x} cy={y} r="22" fill="url(#tpg)" />
       <circle cx={x} cy={y} r="9" fill="#0b1226" stroke={i === 3 ? "#ffd24a" : G} strokeWidth="2" />
       <path d={`M${x - 11},${y} h-4 M${x + 11},${y} h4 M${x},${y - 11} v-4 M${x},${y + 11} v4`} stroke={i === 3 ? "#ffd24a" : G} strokeOpacity=".7" strokeWidth="1" />
@@ -254,8 +257,8 @@ export function SigViz({ kind }: { kind: Kind }) {
       <circle cx="174" cy={y + 10} r="2.2" fill={i === 1 ? "#ffd24a" : G}>{m && <animate attributeName="opacity" values="1;.2;1" dur={`${1.2 + i * 0.35}s`} repeatCount="indefinite" />}</circle>
     </g>; })}
     <path d="M42,50 Q33,64 42,78" fill="none" stroke={G} strokeWidth="2.4" strokeLinecap="round" strokeOpacity=".35">{m && <animate attributeName="stroke-opacity" values=".3;.3;1;.3" keyTimes="0;.78;.82;1" dur="2.5s" repeatCount="indefinite" />}</path>
-    {m && <><circle r="4.5" fill={G}><animateMotion dur="5s" repeatCount="indefinite" path="M30,30 H120 V64 V98 V132 H250" keyPoints="0;.5;1" keyTimes="0;.5;1" calcMode="linear" /></circle>
-      <circle r="4.5" fill={R}><animateMotion dur="2.5s" repeatCount="indefinite" path="M-50,64 H40" keyTimes="0;1" keyPoints="0;1" calcMode="linear" /><animate attributeName="opacity" values="1;1;0;0" keyTimes="0;.8;.81;1" dur="2.5s" repeatCount="indefinite" /></circle>
+    {m && <><g><animateMotion dur="5s" repeatCount="indefinite" path="M30,30 H120 V64 V98 V132 H250" keyPoints="0;.5;1" keyTimes="0;.5;1" calcMode="linear" />{orbOk(G)}</g>
+      <g><animateMotion dur="2.5s" repeatCount="indefinite" path="M-50,64 H40" keyTimes="0;1" keyPoints="0;1" calcMode="linear" /><animate attributeName="opacity" values="1;1;0;0" keyTimes="0;.8;.81;1" dur="2.5s" repeatCount="indefinite" />{orbBad(R)}</g>
       <circle cx="42" cy="64" fill="none" stroke={G} strokeWidth="1.6"><animate attributeName="r" values="2;2;2;20" keyTimes="0;.8;.82;1" dur="2.5s" repeatCount="indefinite" /><animate attributeName="opacity" values="0;0;.9;0" keyTimes="0;.8;.82;1" dur="2.5s" repeatCount="indefinite" /></circle>
       <text x="6" y="56" fontSize="7.5" fontWeight="700" fill={G} fontFamily="ui-monospace,monospace" opacity="0">BLOCKED<animate attributeName="opacity" values="0;0;1;0" keyTimes="0;.8;.84;1" dur="2.5s" repeatCount="indefinite" /></text></>}
   </>);
@@ -288,7 +291,7 @@ export function SigViz({ kind }: { kind: Kind }) {
       {m && [0, 1].map((k) => <circle key={"w" + k} cx="120" cy="80" r="12" fill="none" stroke={R} strokeWidth="1.4"><animate attributeName="r" values="12;100" dur="3.8s" begin={`${k * 1.9}s`} repeatCount="indefinite" /><animate attributeName="opacity" values=".6;0" dur="3.8s" begin={`${k * 1.9}s`} repeatCount="indefinite" /></circle>)}
       {N.slice(1).map(([x, y], i) => <line key={i} x1="120" y1="80" x2={x} y2={y} stroke={N[i + 1]![2] ? R : P} strokeOpacity=".5" strokeDasharray="5 5">{m && <animate attributeName="stroke-dashoffset" values="0;-20" dur="1.6s" repeatCount="indefinite" />}</line>)}
       <circle cx="120" cy="80" r="26" fill="none" stroke={R} strokeOpacity=".4" strokeDasharray="3 5">{m && <animateTransform attributeName="transform" type="rotate" from="0 120 80" to="360 120 80" dur="9s" repeatCount="indefinite" />}</circle>
-      {m && N.slice(1).map(([x, y, bad], i) => <circle key={"c" + i} r="2.5" fill={bad ? R : "#fff"}><animateMotion dur={`${1.6 + (i % 3) * 0.4}s`} begin={`${(i * 0.35).toFixed(2)}s`} repeatCount="indefinite" path={`M120,80 L${x},${y}`} /></circle>)}
+      {m && N.slice(1).map(([x, y, bad], i) => <g key={"c" + i}><animateMotion dur={`${1.6 + (i % 3) * 0.4}s`} begin={`${(i * 0.35).toFixed(2)}s`} repeatCount="indefinite" path={`M120,80 L${x},${y}`} />{bad ? orbBad(R) : orbOk("#fff")}</g>)}
       {N.map(([x, y, bad], i) => <g key={i}><circle cx={x} cy={y} r={i === 0 ? 11 : 7} fill="#0b1226" stroke={bad ? R : P} strokeWidth="2" />{bad && m && <circle cx={x} cy={y} r="7" fill="none" stroke={R}><animate attributeName="r" values="7;22" dur="2.2s" begin={`${i * 0.3}s`} repeatCount="indefinite" /><animate attributeName="opacity" values=".7;0" dur="2.2s" begin={`${i * 0.3}s`} repeatCount="indefinite" /></circle>}{i === 0 ? <text x={x} y={y + 3} textAnchor="middle" fontSize="8" fontWeight="700" fill="#ff9aab">C2</text> : bad ? <text x={x} y={y + 3} textAnchor="middle" fontSize="8" fontWeight="700" fill="#ff9aab">!</text> : <circle cx={x} cy={y} r="2" fill={P} fillOpacity=".7" />}</g>)}
       <g>{m && <animateTransform attributeName="transform" type="rotate" from="0 120 80" to="-360 120 80" dur="14s" repeatCount="indefinite" />}<path d="M120,30 v8 M120,122 v8 M70,80 h8 M162,80 h8" stroke="#ff9aab" strokeOpacity=".8" strokeWidth="1.6" /></g>
       <circle cx="120" cy="80" r="11" fill="none" stroke="#fff" strokeOpacity=".35" strokeWidth="1" />
@@ -304,8 +307,8 @@ export function SigViz({ kind }: { kind: Kind }) {
       {D.map(([x, y], i) => (
         <g key={i}>
           <line x1={x} y1={y} x2="120" y2="80" stroke={P} strokeOpacity=".35" strokeWidth="1.5" />
-          {m && <circle r="3" fill={i === 2 ? "#ffd24a" : "#fff"}><animateMotion dur={`${2 + i * 0.5}s`} repeatCount="indefinite" path={`M${x},${y} L120,80`} /></circle>}
-          {m && <circle r="3" fill={G}><animateMotion dur={`${2.6 + i * 0.4}s`} begin={`-${i * 0.7}s`} repeatCount="indefinite" path={`M120,80 L${x},${y}`} /></circle>}
+          {m && <g><animateMotion dur={`${2 + i * 0.5}s`} repeatCount="indefinite" path={`M${x},${y} L120,80`} />{orbRing(i === 2 ? "#ffd24a" : "#fff")}</g>}
+          {m && <g><animateMotion dur={`${2.6 + i * 0.4}s`} begin={`-${i * 0.7}s`} repeatCount="indefinite" path={`M120,80 L${x},${y}`} />{orbOk(G)}</g>}
         </g>
       ))}
       <g transform="translate(36 34)"><rect x="-14" y="-10" width="28" height="18" rx="3" fill="#0b1226" stroke={P} strokeWidth="1.8" /><rect x="-18" y="10" width="36" height="3" rx="1.5" fill={P} /></g>
