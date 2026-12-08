@@ -36,7 +36,8 @@ type Page = "home" | "about" | "tech" | "cyber" | "network" | "database" | "moni
    Manages a fullscreen canvas with requestAnimationFrame.
 ══════════════════════════════════════════════════════ */
 function useAnimCanvas(
-  drawFn: (ctx: CanvasRenderingContext2D, w: number, h: number, t: number) => void
+  drawFn: (ctx: CanvasRenderingContext2D, w: number, h: number, t: number) => void,
+  animate = false
 ) {
   const ref = useRef<HTMLCanvasElement>(null);
   const fnRef = useRef(drawFn);
@@ -50,10 +51,17 @@ function useAnimCanvas(
     const resize = () => { el.width = window.innerWidth; el.height = window.innerHeight; };
     resize();
     window.addEventListener("resize", resize);
-    const loop = () => { fnRef.current(ctx, el.width, el.height, t++); }; /* single static frame: no continuous animation */
-    loop();
+    const still = () => { fnRef.current(ctx, el.width, el.height, t++); }; /* default: a single static frame */
+    if (!animate || window.matchMedia("(prefers-reduced-motion: reduce)").matches) { still(); return () => { window.removeEventListener("resize", resize); }; }
+    let last = 0;
+    const loop = (now: number) => {
+      raf = requestAnimationFrame(loop);
+      if (document.hidden || now - last < 33) return; // about 30 frames per second, paused in background tabs
+      last = now; still();
+    };
+    raf = requestAnimationFrame(loop);
     return () => { cancelAnimationFrame(raf); window.removeEventListener("resize", resize); };
-  }, []);
+  }, [animate]);
   return ref;
 }
 
@@ -108,6 +116,7 @@ type StarDot = { x: number; y: number; r: number; ph: number; spd: number; warm:
 
 function StarfieldBase() {
   const data = useRef<StarDot[]>([]);
+  const neb = useRef({ at: -9999, c1: "#00d2c8", c2: "#9b5de5", c3: "#ff5470" });
   const shoot = useRef<{ next: number; list: { x: number; y: number; vx: number; vy: number; born: number; life: number; len: number }[] }>({ next: 0, list: [] });
   const lastSize = useRef({ w: 0, h: 0 });
 
@@ -129,6 +138,26 @@ function StarfieldBase() {
     bg.addColorStop(1, "#010407");
     ctx.fillStyle = bg;
     ctx.fillRect(0, 0, w, h);
+    // Drifting nebula clouds in the current theme colours (slow, soft, behind the stars)
+    const tn = performance.now();
+    if (tn - neb.current.at > 2000) {
+      const cs = getComputedStyle(document.documentElement);
+      neb.current = { at: tn, c1: cs.getPropertyValue("--primary").trim() || "#00d2c8", c2: cs.getPropertyValue("--accent-purple").trim() || "#9b5de5", c3: cs.getPropertyValue("--accent-red").trim() || "#ff5470" };
+    }
+    const R = Math.max(w, h);
+    const clouds: [string, number, number, number, number, number, number][] = [
+      [neb.current.c1, 0.22, 0.28, 0.16, 0.12, 0.00021, 0.55],
+      [neb.current.c2, 0.78, 0.35, 0.18, 0.14, 0.00017, 0.60],
+      [neb.current.c3, 0.55, 0.78, 0.20, 0.10, 0.00013, 0.45],
+      [neb.current.c1, 0.90, 0.85, 0.12, 0.10, 0.00025, 0.35],
+    ];
+    clouds.forEach(([col, bx, by, ax, ay, sp, rad], i) => {
+      const cx = (bx + Math.sin(tn * sp + i * 2) * ax) * w, cy = (by + Math.cos(tn * sp * 0.8 + i) * ay) * h, r = rad * R;
+      const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, r);
+      g.addColorStop(0, col); g.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.globalAlpha = 0.11 + 0.04 * Math.sin(tn * sp * 1.7 + i); ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
+    });
+    ctx.globalAlpha = 1;
     // Shooting stars: one streaks across every few seconds
     const nowMs = performance.now();
     if (nowMs > shoot.current.next && shoot.current.list.length < 2) {
@@ -153,7 +182,7 @@ function StarfieldBase() {
       ctx.fillStyle = s.warm ? `rgba(255,228,180,${a * 0.65})` : `rgba(200,222,255,${a})`;
       ctx.fill();
     }
-  });
+  }, true);
 
   return <canvas ref={ref} style={{ position: "fixed", inset: 0, zIndex: 0, pointerEvents: "none" }} />;
 }
