@@ -99,3 +99,27 @@
 .ts-tip{min-height:3.2em;display:flex;align-items:center;justify-content:center;text-align:center;margin:10px 0 0;padding:8px 16px;border:1px solid rgba(255,209,102,.4);border-radius:8px;background:rgba(3,7,22,.7);color:#ffd166;font:700 14px var(--font-mono);line-height:1.45;transition:border-color .2s,color .2s,background .2s}
 .ts-tip.bad{border-color:#ff4d6d;color:#ff8aa0;background:rgba(255,77,109,.09)}
 .ts-tip.good{border-color:#3ddc97;color:#7dffc0;background:rgba(61,220,151,.07)}
+
+/* Threat Model quiz: live attack-path canvas, colour-coded scenario card, numbered answers */
+.tg-cv{display:block;width:100%;border-radius:16px;border:1px solid rgba(255,255,255,.1);margin-bottom:6px;background:#03060f;box-shadow:0 0 0 1px rgba(0,0,0,.6) inset,0 10px 36px rgba(0,0,0,.4)}
+.tg-top b.hot{color:#ffd166;text-shadow:0 0 12px rgba(255,209,102,.6)}
+.tg-card{border-left:4px solid var(--c,#ff4d6d)!important;background:linear-gradient(90deg,color-mix(in srgb,var(--c,#ff4d6d) 12%,#0a1020),#0a1020 65%)!important;margin-top:12px}
+.tg-card small{display:flex!important;align-items:center;gap:9px;color:var(--c,#ff9aab)!important}
+.tg-ico{width:24px;height:24px;overflow:visible;flex:none}
+.tg-opts .lb-btn{position:relative;padding-left:50px}
+.tg-opts .lb-btn::before{content:attr(data-k);position:absolute;left:13px;top:50%;translate:0 -50%;width:25px;height:25px;display:grid;place-items:center;border-radius:6px;background:rgba(255,255,255,.1);font:800 13px var(--font-mono)}
+
+/* Threat Model quiz: even vertical rhythm (top bar, map, key, question, answers, result) */
+.tg-top{margin-bottom:14px!important;align-items:baseline}
+.tg-cv{margin-bottom:0!important}
+.tg-cv+.orb-key{margin:14px 4px 20px;gap:10px 22px}
+.tg-card{margin:0 0 14px!important}
+.tg-opts{margin-bottom:16px}
+.tg-opts+.lb-out{margin:0 0 14px}
+.tg-opts~.ar-btns{margin-top:0}
+.orb-key+.tr-end{max-width:560px;margin:4px auto 6px;padding:26px 28px 30px;gap:12px;text-align:center;border:1px solid rgba(255,77,109,.35);border-radius:16px;background:linear-gradient(180deg,rgba(255,77,109,.08),rgba(10,16,32,.7))}
+.orb-key+.tr-end::before{content:"FINAL SCORE";font:700 13px var(--font-mono);letter-spacing:.2em;color:rgba(233,241,255,.65)}
+.orb-key+.tr-end b{font-size:56px;line-height:1;margin:0 0 4px}
+.orb-key+.tr-end span{line-height:1.5;max-width:42ch}
+.orb-key+.tr-end .lb-btn{margin-top:8px}
+@media(max-width:700px){.orb-key+.tr-end{padding:20px 16px 22px}.orb-key+.tr-end b{font-size:46px}}

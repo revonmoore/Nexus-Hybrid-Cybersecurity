@@ -1,7 +1,7 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { Frame } from "./LabFrame";
 import { grit, Embers, Smoke, orb, trail, type OrbKind } from "./gritfx";
-import { OrbKey } from "./OrbKey";
+import { OrbKey, Shape } from "./OrbKey";
 
 const rnd = (n: number) => Math.floor(Math.random() * n);
 const shuf = <T,>(a: readonly T[]): T[] => { const b = [...a]; for (let i = b.length - 1; i > 0; i--) { const j = rnd(i + 1); [b[i], b[j]] = [b[j]!, b[i]!]; } return b; };
@@ -25,28 +25,147 @@ const SCS: Sc[] = [
   { node: "api", cat: "Tampering", t: "An order total is changed in the request before it is sent.", ok: "Recompute and validate on the server", bad: ["Hide the price field", "Compress responses"], why: "The server calculates prices. The client only displays them." },
   { node: "admin", cat: "Spoofing", t: "A phishing email imitates the admin login page.", ok: "MFA + phishing awareness", bad: ["Query timeouts", "CDN caching"], why: "MFA blunts stolen passwords. Awareness stops the click." },
 ];
+const TG_COL: Record<string, string> = { S: "#ff4d6d", T: "#ffb020", R: "#d56bff", I: "#38e8d0", D: "#4cc9f0", E: "#7bf15a" };
+const TG_KIND: Record<string, OrbKind> = { S: "scan", T: "sqli", R: "bot", I: "ok", D: "dos", E: "xss" };
+const TG_KEY: [OrbKind, string, string][] = [["scan", "Spoofing", TG_COL.S!], ["sqli", "Tampering", TG_COL.T!], ["bot", "Repudiation", TG_COL.R!], ["ok", "Info disclosure", TG_COL.I!], ["dos", "Denial of service", TG_COL.D!], ["xss", "Elevation", TG_COL.E!]];
+const TW = 1000, TH = 400;
+type Pt = { x: number; y: number };
+const NP: Record<NodeId, Pt> = { browser: { x: 340, y: 84 }, admin: { x: 340, y: 316 }, api: { x: 620, y: 200 }, db: { x: 900, y: 200 } };
+const ATK: Pt = { x: 92, y: 200 };
+const tgPath = (n: NodeId): Pt[] => (n === "db" ? [ATK, NP.api, NP.db] : [ATK, NP[n]]);
+const along = (pts: Pt[], p: number) => {
+  const segs = pts.slice(1).map((q, k) => Math.hypot(q.x - pts[k]!.x, q.y - pts[k]!.y)); const tot = segs.reduce((a, b) => a + b, 0); let d = Math.max(0, Math.min(1, p)) * tot;
+  for (let k = 0; k < segs.length; k++) { if (d <= segs[k]! || k === segs.length - 1) { const f = segs[k]! ? d / segs[k]! : 0, a = pts[k]!, b = pts[k + 1]!; return { x: a.x + (b.x - a.x) * f, y: a.y + (b.y - a.y) * f, ang: Math.atan2(b.y - a.y, b.x - a.x) }; } d -= segs[k]!; }
+  return { x: pts[0]!.x, y: pts[0]!.y, ang: 0 };
+};
+type TgCur = { node: NodeId; k: string; t: number; T: number; st: "fly" | "rush" | "done"; ok: boolean; rt: number };
+type TgG = { cur: TgCur | null; shield: Partial<Record<NodeId, number>>; hurt: Partial<Record<NodeId, number>>; onTimeout: () => void };
+
+function drawNodeIcon(ctx: CanvasRenderingContext2D, id: NodeId, col: string, t: number) {
+  ctx.save(); ctx.strokeStyle = col; ctx.fillStyle = "rgba(10,18,40,.95)"; ctx.lineWidth = 2.2; ctx.lineJoin = "round";
+  if (id === "browser") {
+    ctx.beginPath(); ctx.roundRect(-26, -19, 52, 38, 5); ctx.fill(); ctx.stroke(); ctx.beginPath(); ctx.moveTo(-26, -9); ctx.lineTo(26, -9); ctx.stroke();
+    ctx.fillStyle = col; for (let i = 0; i < 3; i++) { ctx.beginPath(); ctx.arc(-19 + i * 8, -14, 1.9, 0, 7); ctx.fill(); } ctx.globalAlpha = 0.7; ctx.fillRect(-19, -2, 30, 3); ctx.fillRect(-19, 5, 38, 3); ctx.fillRect(-19, 12, 20, 3);
+  } else if (id === "admin") {
+    ctx.beginPath(); ctx.moveTo(0, -25); ctx.lineTo(23, -16); ctx.lineTo(21, 6); ctx.quadraticCurveTo(14, 20, 0, 26); ctx.quadraticCurveTo(-14, 20, -21, 6); ctx.lineTo(-23, -16); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = col; ctx.font = "800 17px 'JetBrains Mono',monospace"; ctx.textAlign = "center"; ctx.fillText(">_", 0, 6);
+  } else if (id === "api") {
+    ctx.save(); ctx.rotate(t * 0.5); ctx.beginPath(); for (let i = 0; i < 16; i++) { const a = (i / 16) * 6.2832, r = i % 2 ? 19 : 27; i ? ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r) : ctx.moveTo(Math.cos(a) * r, Math.sin(a) * r); } ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.restore();
+    ctx.beginPath(); ctx.arc(0, 0, 8, 0, 7); ctx.stroke(); ctx.fillStyle = col; ctx.beginPath(); ctx.arc(0, 0, 3, 0, 7); ctx.fill();
+  } else {
+    ctx.beginPath(); ctx.moveTo(-24, -14); ctx.lineTo(-24, 14); ctx.ellipse(0, 14, 24, 8, 0, Math.PI, 0, true); ctx.lineTo(24, -14); ctx.ellipse(0, -14, 24, 8, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.beginPath(); ctx.ellipse(0, 0, 24, 8, 0, 0, Math.PI); ctx.stroke(); ctx.globalAlpha = 0.6; ctx.beginPath(); ctx.ellipse(0, 14, 24, 8, 0, 0, Math.PI); ctx.stroke();
+  }
+  ctx.restore();
+}
+
 export function ThreatGame() {
-  const [deck, setDeck] = useState(() => shuf(SCS).slice(0, 8)); const [i, setI] = useState(0); const [lives, setLives] = useState(3); const [score, setScore] = useState(0);
-  const [opts, setOpts] = useState<string[]>([]); const [pickd, setPickd] = useState<string | null>(null); const [fly, setFly] = useState(false); const [ready, setReady] = useState(false);
-  const [shield, setShield] = useState<Record<string, boolean>>({}); const [hurt, setHurt] = useState<Record<string, boolean>>({});
+  const [deck, setDeck] = useState(() => shuf(SCS).slice(0, 8)); const [i, setI] = useState(0); const [lives, setLives] = useState(3); const [score, setScore] = useState(0); const [streak, setStreak] = useState(0);
+  const [opts, setOpts] = useState<string[]>([]); const [pickd, setPickd] = useState<string | null>(null);
+  const cv = useRef<HTMLCanvasElement>(null);
+  const g = useRef<TgG>({ cur: null, shield: {}, hurt: {}, onTimeout: () => {} });
   const sc = deck[i]; const over = lives <= 0 || i >= deck.length;
-  useEffect(() => { if (!sc || over) return; setOpts(shuf([sc.ok, ...sc.bad])); setPickd(null); setFly(false); setReady(false); const a = setTimeout(() => setFly(true), 60), b = setTimeout(() => setReady(true), 1000); return () => { clearTimeout(a); clearTimeout(b); }; }, [i, deck]); // eslint-disable-line
-  const choose = (o: string) => { if (!sc || pickd || !ready) return; setPickd(o); if (o === sc.ok) { setScore((s) => s + 100); setShield((h) => ({ ...h, [sc.node]: true })); } else { setLives((l) => l - 1); setHurt((h) => ({ ...h, [sc.node]: true })); } };
-  const restart = () => { setDeck(shuf(SCS).slice(0, 8)); setI(0); setLives(3); setScore(0); setShield({}); setHurt({}); };
-  const tgt = sc ? NODES[sc.node] : NODES.api;
+  useEffect(() => {
+    if (!sc || over) { g.current.cur = null; return; }
+    setOpts(shuf([sc.ok, ...sc.bad])); setPickd(null);
+    g.current.cur = { node: sc.node, k: sc.cat[0]!, t: 0, T: Math.max(9, 15 - i * 0.7), st: "fly", ok: false, rt: 0 };
+  }, [i, deck]); // eslint-disable-line
+  const choose = (o: string) => {
+    if (!sc || pickd) return; const cu = g.current.cur; const ok = o === sc.ok; setPickd(o);
+    if (o !== "__time" && cu && cu.st === "fly") { cu.st = "rush"; cu.ok = ok; cu.rt = 0; }
+    if (ok) { const tf = cu ? Math.max(0, 1 - cu.t / cu.T) : 0; setScore((s) => s + 100 + Math.round(50 * tf) + 25 * streak); setStreak((s) => s + 1); } else { setLives((l) => l - 1); setStreak(0); }
+  };
+  const chooseRef = useRef(choose); chooseRef.current = choose;
+  g.current.onTimeout = () => chooseRef.current("__time");
+  const restart = () => { setDeck(shuf(SCS).slice(0, 8)); setI(0); setLives(3); setScore(0); setStreak(0); g.current.shield = {}; g.current.hurt = {}; };
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => { const tg = e.target as HTMLElement | null; if (tg && /^(INPUT|TEXTAREA|SELECT)$/.test(tg.tagName)) return; const n = Number(e.key); if (n >= 1 && n <= 3) { const o = optsRef.current[n - 1]; if (o) chooseRef.current(o); } };
+    addEventListener("keydown", onKey); return () => removeEventListener("keydown", onKey);
+  }, []);
+  const optsRef = useRef<string[]>([]); optsRef.current = opts;
+
+  useEffect(() => {
+    const c = cv.current!; const ctx = c.getContext("2d")!; let k = fitCanvas(c, TW, TH); const rs = () => { k = fitCanvas(c, TW, TH); }; addEventListener("resize", rs);
+    let vis = true; const io = new IntersectionObserver(([e]) => { vis = !!e?.isIntersecting; }, { threshold: 0.1 }); io.observe(c);
+    let clock = 0, last = performance.now(), raf = 0, shake = 0;
+    let fx: { x: number; y: number; vx: number; vy: number; l: number; c: string }[] = [], rings: { x: number; y: number; c: string; l: number; m: number }[] = [], pops: { x: number; y: number; t: string; c: string; l: number }[] = [];
+    const burst = (x: number, y: number, col: string, n: number, sp = 220) => { for (let q = 0; q < n; q++) { const a = Math.random() * 6.28, v = 30 + Math.random() * sp; fx.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, l: 0.5 + Math.random() * 0.6, c: col }); } };
+    const em = new Embers(0, TW * 0.45, 40, TH, 12, "255,100,110"), em2 = new Embers(TW * 0.45, TW, 40, TH, 8, "90,240,225");
+    const ids: NodeId[] = ["browser", "admin", "api", "db"]; const smokes = Object.fromEntries(ids.map((n) => [n, new Smoke(8)])) as Record<NodeId, Smoke>; const cracks: Partial<Record<NodeId, number[][]>> = {};
+    const dust = Array.from({ length: 40 }, () => ({ x: Math.random() * TW, y: Math.random() * TH, v: 4 + Math.random() * 10, r: 0.6 + Math.random() * 1.4 }));
+    const WIND = 0.7;
+    const prog = (cu: TgCur) => { const base = cu.t < WIND ? 0 : Math.pow((cu.t - WIND) / (cu.T - WIND), 1.6) * 0.96; return cu.st === "fly" ? base : base + (1 - base) * Math.min(1, cu.rt / 0.38); };
+    const arrive = (cu: TgCur, ok: boolean) => {
+      const P = NP[cu.node], col = TG_COL[cu.k]!; const G = g.current;
+      if (ok) { G.shield[cu.node] = clock; delete G.hurt[cu.node]; rings.push({ x: P.x, y: P.y, c: "#3dffa0", l: 0.7, m: 0.7 }, { x: P.x, y: P.y, c: col, l: 0.5, m: 0.5 }); burst(P.x - 30, P.y, col, 26); burst(P.x, P.y, "#3dffa0", 18); pops.push({ x: P.x, y: P.y - 84, t: "BLOCKED", c: "#3dffa0", l: 1.2 }); }
+      else { G.hurt[cu.node] = clock; delete G.shield[cu.node]; cracks[cu.node] = Array.from({ length: 6 }, () => { const a = Math.random() * 6.28; return [Math.cos(a) * 6, Math.sin(a) * 6, Math.cos(a) * (22 + Math.random() * 28) + (Math.random() - 0.5) * 12, Math.sin(a) * (22 + Math.random() * 28) + (Math.random() - 0.5) * 12]; }); rings.push({ x: P.x, y: P.y, c: "#ff4d6d", l: 0.7, m: 0.7 }, { x: P.x, y: P.y, c: "#ffb020", l: 0.5, m: 0.5 }); burst(P.x, P.y, "#ff4d6d", 44, 300); burst(P.x, P.y, "#ffb020", 20, 200); shake = 0.6; pops.push({ x: P.x, y: P.y - 84, t: "BREACH", c: "#ff4d6d", l: 1.2 }); }
+    };
+    const frame = (now: number) => {
+      raf = requestAnimationFrame(frame); const dt = Math.min(0.05, (now - last) / 1000); last = now; if (!vis || document.hidden) return; clock += dt;
+      const G = g.current, cu = G.cur;
+      if (cu) { if (cu.st === "fly") { cu.t += dt; if (cu.t >= cu.T) { cu.st = "done"; arrive(cu, false); G.onTimeout(); } } else if (cu.st === "rush") { cu.rt += dt; if (cu.rt >= 0.38) { cu.st = "done"; arrive(cu, cu.ok); } } }
+      for (const f of fx) { f.x += f.vx * dt; f.y += f.vy * dt; f.vx *= 0.97; f.vy *= 0.97; f.l -= dt; } fx = fx.filter((f) => f.l > 0);
+      rings.forEach((r) => { r.l -= dt; }); rings = rings.filter((r) => r.l > 0); pops.forEach((p) => { p.y -= 26 * dt; p.l -= dt; }); pops = pops.filter((p) => p.l > 0); shake = Math.max(0, shake - dt);
+      em.step(dt); em2.step(dt); for (const d of dust) { d.x += d.v * dt; if (d.x > TW) d.x = 0; } for (const n of ids) smokes[n].step(dt, NP[n].x, NP[n].y - 30, G.hurt[n] !== undefined);
+      // ---- draw ----
+      ctx.setTransform(k, 0, 0, k, 0, 0); ctx.save(); if (shake > 0) ctx.translate((Math.random() - 0.5) * 10 * shake, (Math.random() - 0.5) * 10 * shake);
+      const bg = ctx.createLinearGradient(0, 0, TW, 0); bg.addColorStop(0, "#1a0610"); bg.addColorStop(0.4, "#090e24"); bg.addColorStop(1, "#04121a"); ctx.fillStyle = bg; ctx.fillRect(-20, -20, TW + 40, TH + 40);
+      const g1 = ctx.createRadialGradient(ATK.x, ATK.y, 0, ATK.x, ATK.y, 340); g1.addColorStop(0, "rgba(255,40,80,.2)"); g1.addColorStop(1, "rgba(255,40,80,0)"); ctx.fillStyle = g1; ctx.fillRect(0, 0, TW, TH);
+      const g2 = ctx.createRadialGradient(NP.db.x, NP.db.y, 0, NP.db.x, NP.db.y, 340); g2.addColorStop(0, "rgba(40,255,220,.13)"); g2.addColorStop(1, "rgba(40,255,220,0)"); ctx.fillStyle = g2; ctx.fillRect(0, 0, TW, TH);
+      ctx.strokeStyle = "rgba(138,164,208,.07)"; ctx.lineWidth = 1; for (let x = 0; x < TW; x += 40) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, TH); ctx.stroke(); } for (let y = 0; y < TH; y += 40) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(TW, y); ctx.stroke(); }
+      ctx.fillStyle = "rgba(190,215,255,.35)"; for (const d of dust) ctx.fillRect(d.x, d.y, d.r, d.r); em.draw(ctx); em2.draw(ctx);
+      ctx.font = "700 12px 'JetBrains Mono',monospace"; ctx.textAlign = "left"; ctx.fillStyle = "rgba(255,120,140,.55)"; ctx.fillText("THE INTERNET", 18, 24); ctx.fillStyle = "rgba(100,230,220,.6)"; ctx.fillText("YOUR APPLICATION", 470, 24);
+      // architecture links with data flowing
+      ctx.save(); ctx.setLineDash([8, 10]); ctx.lineDashOffset = -clock * 28; ctx.strokeStyle = "rgba(120,170,230,.38)"; ctx.lineWidth = 2; for (const [a, b] of [["browser", "api"], ["admin", "api"], ["api", "db"]] as [NodeId, NodeId][]) { ctx.beginPath(); ctx.moveTo(NP[a].x, NP[a].y); ctx.lineTo(NP[b].x, NP[b].y); ctx.stroke(); } ctx.restore();
+      // attack route
+      if (cu && cu.st !== "done") { const pts = tgPath(cu.node); ctx.save(); ctx.setLineDash([10, 8]); ctx.lineDashOffset = -clock * 60; ctx.strokeStyle = "rgba(255,77,109,.55)"; ctx.lineWidth = 2.4; ctx.shadowColor = "#ff4d6d"; ctx.shadowBlur = 8; ctx.beginPath(); pts.forEach((q, n) => (n ? ctx.lineTo(q.x, q.y) : ctx.moveTo(q.x, q.y))); ctx.stroke(); ctx.restore(); }
+      // attacker
+      ctx.save(); ctx.translate(ATK.x, ATK.y);
+      for (let n = 0; n < 3; n++) { const p = (clock * 0.5 + n / 3) % 1; ctx.strokeStyle = "#ff4d6d"; ctx.globalAlpha = (1 - p) * 0.35; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(0, 0, 24 + p * 64, 0, 7); ctx.stroke(); } ctx.globalAlpha = 1;
+      ctx.translate(Math.random() < 0.04 ? (Math.random() - 0.5) * 8 : 0, 0); ctx.shadowColor = "#ff4d6d"; ctx.shadowBlur = 18; ctx.fillStyle = "rgba(24,4,12,.97)"; ctx.strokeStyle = "#ff4d6d"; ctx.lineWidth = 2.6; ctx.lineJoin = "round";
+      ctx.beginPath(); ctx.moveTo(0, -42); ctx.quadraticCurveTo(34, -32, 36, 10); ctx.lineTo(20, 40); ctx.lineTo(-20, 40); ctx.lineTo(-36, 10); ctx.quadraticCurveTo(-34, -32, 0, -42); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.shadowBlur = 0;
+      ctx.fillStyle = "#000"; ctx.beginPath(); ctx.ellipse(0, -4, 17, 21, 0, 0, 7); ctx.fill(); ctx.fillStyle = "#ff4d6d"; ctx.shadowColor = "#ff4d6d"; ctx.shadowBlur = 12; for (const s of [-1, 1]) { ctx.beginPath(); ctx.moveTo(s * 12, -9); ctx.lineTo(s * 3, -5); ctx.lineTo(s * 12, -2); ctx.closePath(); ctx.fill(); } ctx.shadowBlur = 0;
+      ctx.fillStyle = "#ffb3c0"; ctx.font = "800 14px 'JetBrains Mono',monospace"; ctx.textAlign = "center"; ctx.fillText("ATTACKER", 0, 68); ctx.restore();
+      // nodes
+      for (const id of ids) {
+        const P = NP[id]; const isT = !!cu && cu.node === id && cu.st !== "done"; const sh = G.shield[id] !== undefined, hu = G.hurt[id] !== undefined; const col = hu ? "#ff3b5c" : sh ? "#3dffa0" : isT ? "#ff4d6d" : "#8fb4e8";
+        smokes[id].draw(ctx); ctx.save(); ctx.translate(P.x, P.y);
+        ctx.beginPath(); for (let n = 0; n < 6; n++) { const a = (Math.PI / 3) * n + Math.PI / 6; ctx.lineTo(Math.cos(a) * 48, Math.sin(a) * 48); } ctx.closePath(); ctx.fillStyle = hu ? "rgba(44,6,16,.96)" : "rgba(6,11,28,.96)"; ctx.shadowColor = col; ctx.shadowBlur = isT ? 28 : sh ? 22 : 8; ctx.fill(); ctx.shadowBlur = 0; ctx.lineWidth = 2.6; ctx.strokeStyle = col; ctx.stroke();
+        drawNodeIcon(ctx, id, col, clock);
+        if (sh) { ctx.save(); ctx.rotate(clock * 0.4); ctx.setLineDash([12, 9]); ctx.strokeStyle = "#3dffa0"; ctx.globalAlpha = 0.6; ctx.lineWidth = 2; ctx.beginPath(); for (let n = 0; n < 6; n++) { const a = (Math.PI / 3) * n; ctx.lineTo(Math.cos(a) * 60, Math.sin(a) * 60); } ctx.closePath(); ctx.stroke(); ctx.restore(); ctx.fillStyle = "rgba(61,255,160,.06)"; ctx.beginPath(); ctx.arc(0, 0, 58, 0, 7); ctx.fill(); }
+        if (hu) { ctx.save(); ctx.beginPath(); for (let n = 0; n < 6; n++) { const a = (Math.PI / 3) * n + Math.PI / 6; ctx.lineTo(Math.cos(a) * 48, Math.sin(a) * 48); } ctx.closePath(); ctx.clip(); ctx.fillStyle = "rgba(255,40,60,.16)"; ctx.fillRect(-50, -50, 100, 100); ctx.lineCap = "round"; ctx.strokeStyle = "rgba(255,255,255,.75)"; ctx.shadowColor = "#ff3b5c"; ctx.shadowBlur = 5; ctx.lineWidth = 1.3; for (const q of cracks[id] ?? []) { ctx.beginPath(); ctx.moveTo(q[0]!, q[1]!); ctx.lineTo(q[2]! * 0.55 + 4, q[3]! * 0.55 - 3); ctx.lineTo(q[2]!, q[3]!); ctx.stroke(); } if (Math.random() < 0.08) { ctx.fillStyle = "rgba(255,255,255,.14)"; ctx.fillRect(-50, -50 + Math.random() * 100, 100, 3); } ctx.restore(); }
+        if (isT && cu) {
+          const frac = Math.max(0, 1 - cu.t / cu.T), tc = frac > 0.5 ? "#38e8d0" : frac > 0.25 ? "#ffb020" : "#ff4d6d";
+          ctx.save(); ctx.rotate(clock * 0.6); ctx.strokeStyle = "#ff4d6d"; ctx.lineWidth = 3; for (let n = 0; n < 4; n++) { ctx.rotate(Math.PI / 2); ctx.beginPath(); ctx.moveTo(-58, -32); ctx.lineTo(-58, -58); ctx.lineTo(-32, -58); ctx.stroke(); } ctx.restore();
+          ctx.strokeStyle = "rgba(255,255,255,.1)"; ctx.lineWidth = 5; ctx.beginPath(); ctx.arc(0, 0, 70, 0, 7); ctx.stroke(); ctx.strokeStyle = tc; ctx.shadowColor = tc; ctx.shadowBlur = 10; ctx.beginPath(); ctx.arc(0, 0, 70, -Math.PI / 2, -Math.PI / 2 + 6.2832 * frac); ctx.stroke(); ctx.shadowBlur = 0;
+        }
+        ctx.fillStyle = hu ? "#ff9aab" : "#e4eeff"; ctx.font = "700 15px 'JetBrains Mono',monospace"; ctx.textAlign = "center"; ctx.fillText(id === "admin" ? "Admin panel" : id === "api" ? "API" : id === "db" ? "Database" : "Browser", 0, 74); ctx.restore();
+      }
+      // the incoming attack
+      if (cu && cu.st !== "done") {
+        const kd = TG_KIND[cu.k]!, col = TG_COL[cu.k]!;
+        if (cu.t < WIND) { const f = cu.t / WIND; orb(ctx, kd, ATK.x + 54, ATK.y - 4, 3 + 10 * f, col, clock * 1000, 0); }
+        else { const pts = tgPath(cu.node), p = prog(cu), pt = along(pts, p), bk = along(pts, Math.max(0, p - 0.1)); trail(ctx, kd, bk.x, bk.y, pt.x, pt.y, col, clock * 1000); orb(ctx, kd, pt.x, pt.y, 10 + 4 * p, col, clock * 1000, pt.ang); }
+      }
+      for (const f of fx) { ctx.globalAlpha = Math.max(0, Math.min(1, f.l * 1.6)); ctx.fillStyle = f.c; const s = 2 + f.l * 3; ctx.fillRect(f.x - s / 2, f.y - s / 2, s, s); } ctx.globalAlpha = 1;
+      for (const r of rings) { const p = 1 - r.l / r.m; ctx.strokeStyle = r.c; ctx.globalAlpha = (1 - p) * 0.8; ctx.lineWidth = 4 * (1 - p) + 1; ctx.beginPath(); ctx.arc(r.x, r.y, 10 + p * 90, 0, 7); ctx.stroke(); } ctx.globalAlpha = 1;
+      for (const p of pops) { ctx.globalAlpha = Math.min(1, p.l * 2); ctx.fillStyle = p.c; ctx.font = "800 20px 'JetBrains Mono',monospace"; ctx.textAlign = "center"; ctx.shadowColor = p.c; ctx.shadowBlur = 10; ctx.fillText(p.t, p.x, p.y); ctx.shadowBlur = 0; } ctx.globalAlpha = 1;
+      ctx.restore(); grit(ctx, TW, TH, { grain: 0.07, scan: 0.07, vig: 0.5 });
+    };
+    raf = requestAnimationFrame(frame);
+    return () => { cancelAnimationFrame(raf); removeEventListener("resize", rs); io.disconnect(); };
+  }, []);
+
+  const col = sc ? TG_COL[sc.cat[0]!]! : "#ff4d6d"; const kd = sc ? TG_KIND[sc.cat[0]!]! : "scan";
   return (
     <Frame eyebrow="Threat modeling game" title="An attacker is coming for your app. Pick the right defense." note={null}>
-      <div className="tg-top"><span>Score <b>{score}</b></span><span>Round <b>{Math.min(i + 1, deck.length)}/{deck.length}</b></span><span className="tg-lives" aria-label={`${lives} lives`}>{"♥".repeat(Math.max(0, lives))}<i>{"♥".repeat(3 - Math.max(0, lives))}</i></span></div>
-      <div className="tg-map">
-        <svg viewBox="0 0 100 100" preserveAspectRatio="none" className="tg-lines"><g stroke="rgba(255,255,255,.18)" strokeWidth=".4" fill="none"><path d="M34,20 L62,50 L90,50 M34,80 L62,50" /></g></svg>
-        <div className="tg-atk" style={{ left: fly && !over ? tgt.x + "%" : "6%", top: fly && !over ? tgt.y + "%" : "50%", opacity: pickd ? 0 : 1 }}>💀</div>
-        <div className="tg-src" style={{ left: "6%", top: "50%" }}><b>Attacker</b></div>
-        {(Object.entries(NODES) as [NodeId, (typeof NODES)[NodeId]][]).map(([k, n]) => <div key={k} className={"tg-node" + (shield[k] ? " sh" : "") + (hurt[k] ? " hu" : "") + (sc?.node === k && !pickd && !over ? " tgt" : "")} style={{ left: n.x + "%", top: n.y + "%" }}><span>{n.i}</span><b>{n.n}</b>{shield[k] && <em>🛡️</em>}{hurt[k] && <em>💥</em>}</div>)}
-      </div>
-      {over ? <div className="tr-end"><b>{score}</b><span>{lives <= 0 ? "Breached. Your app fell." : score >= 700 ? "Fortress. Excellent threat modeling." : "Survived. Review the ones you missed."}</span><button className="lb-btn" onClick={restart}>New game (new threats)</button></div> : sc && <>
-        <div className="tg-card"><small>{sc.cat} · attacking the {NODES[sc.node].n}</small><p>{sc.t}</p></div>
-        <div className="tg-opts">{opts.map((o) => <button key={o} className={"lb-btn" + (pickd ? (o === sc.ok ? " ok" : o === pickd ? " red" : " ghost") : "")} disabled={!ready} onClick={() => choose(o)}>{o}</button>)}</div>
-        {pickd && <><p className={"lb-out big " + (pickd === sc.ok ? "good" : "bad")}>{pickd === sc.ok ? "Blocked! " : "Breach! "}{sc.why}</p><div className="ar-btns"><button className="lb-btn" onClick={() => setI(i + 1)}>{i + 1 >= deck.length ? "Finish" : "Next threat"}</button></div></>}</>}
+      <div className="tg-top"><span>Score <b>{score}</b></span><span>Streak <b className={streak > 2 ? "hot" : ""}>{streak}</b></span><span>Round <b>{Math.min(i + 1, deck.length)}/{deck.length}</b></span><span className="tg-lives" aria-label={`${lives} lives`}>{"♥".repeat(Math.max(0, lives))}<i>{"♥".repeat(3 - Math.max(0, lives))}</i></span></div>
+      <canvas ref={cv} className="tg-cv" aria-label="The attacker's route to your app" />
+      <OrbKey items={TG_KEY} />
+      {over ? <div className="tr-end"><b>{score}</b><span>{lives <= 0 ? "Breached. Your app fell." : score >= 900 ? "Fortress. Excellent threat modeling." : "Survived. Review the ones you missed."}</span><button className="lb-btn" onClick={restart}>New game (new threats)</button></div> : sc && <>
+        <div className="tg-card" style={{ "--c": col } as CSSProperties}><small><svg className="tg-ico" viewBox="-12 -12 24 24" aria-hidden="true"><Shape k={kd} c={col} /></svg>{sc.cat} · attacking the {NODES[sc.node].n}</small><p>{sc.t}</p></div>
+        <div className="tg-opts">{opts.map((o, n) => <button key={o} data-k={n + 1} className={"lb-btn" + (pickd ? (o === sc.ok ? " ok" : o === pickd ? " red" : " ghost") : "")} onClick={() => choose(o)}>{o}</button>)}</div>
+        {pickd && <><p className={"lb-out big " + (pickd === sc.ok ? "good" : "bad")}>{pickd === sc.ok ? "Blocked! " : pickd === "__time" ? "Too slow! " : "Breach! "}{sc.why}</p><div className="ar-btns"><button className="lb-btn" onClick={() => setI(i + 1)}>{i + 1 >= deck.length ? "Finish" : "Next threat"}</button></div></>}</>}
     </Frame>
   );
 }
