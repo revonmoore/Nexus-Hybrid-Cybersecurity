@@ -7,6 +7,9 @@ import AdminConsole from "./components/DatabaseCenter";
 import { asset } from "./base";
 import { TicketsView, TicketDetails } from "./NocTickets";
 import { decodeCountries, drawLand, type Topo } from "./worldmap";
+import { orb, grit, type OrbKind } from "./gritfx";
+import { OrbKey, Shape, LvIcon, LV_KIND } from "./OrbKey";
+import "./nocart.css";
 
 const lc = (n: number) => LEVELS[Math.min(5, Math.max(1, n)) - 1]!.color;
 const ln = (n: number) => LEVELS[Math.min(5, Math.max(1, n)) - 1]!.name;
@@ -34,7 +37,7 @@ function useNoc() {
 function useTick(ms = 1000) { const [, f] = useState(0); useEffect(() => { const t = setInterval(() => f((x) => x + 1), ms); return () => clearInterval(t); }, [ms]); }
 
 /* ---------- small pieces ---------- */
-const Lvl = ({ n }: { n: number }) => <span className="lv" style={{ ["--c" as string]: lc(n) }}>L{n} {ln(n)}</span>;
+const Lvl = ({ n }: { n: number }) => <span className="lv" style={{ ["--c" as string]: lc(n) }}><LvIcon n={n} s={14} />L{n} {ln(n)}</span>;
 function Spark({ v, color = "var(--primary)" }: { v: number[]; color?: string }) {
   if (v.length < 2) return <svg className="spark" viewBox="0 0 100 24" />;
   const p = v.map((x, i) => `${i ? "L" : "M"}${(i / (v.length - 1)) * 100},${24 - (x / 100) * 22}`).join(" ");
@@ -48,6 +51,12 @@ function Gauge({ level }: { level: number }) {
       <div className="gauge-h">GLOBAL THREAT LEVEL · LAST HOUR</div>
     </div>
   );
+}
+const siteKind = (h: { off: number; hot: number }): OrbKind => (h.off > 0 || h.hot >= 5 ? "dos" : h.hot >= 4 ? "bot" : h.hot === 3 ? "xss" : "ok");
+const LevelKey = () => <OrbKey items={LEVELS.map((l) => [LV_KIND[l.n]!, `L${l.n} ${l.name}`, l.color] as [OrbKind, string, string])} />;
+const compact = (n: number) => (n > 999 ? (n / 1000).toFixed(1) + "k" : String(n));
+function TopoBack({ W, H }: { W: number; H: number }) {
+  return <><defs><pattern id="tg" width="32" height="32" patternUnits="userSpaceOnUse"><path d="M32 0H0V32" fill="none" stroke="var(--primary)" strokeOpacity=".1" /></pattern><radialGradient id="tv" cx="50%" cy="50%" r="72%"><stop offset="55%" stopColor="#000" stopOpacity="0" /><stop offset="100%" stopColor="#000" stopOpacity=".65" /></radialGradient></defs><rect width={W} height={H} fill="url(#tg)" /><rect width={W} height={H} fill="url(#tv)" /></>;
 }
 const siteHealth = (s: Site, devs: Dev[], evs: Ev[]) => { const d = devs.filter((x) => x.site_id === s.site_id); const off = d.filter((x) => x.status === "Offline").length; const hot = Math.max(0, ...evs.filter((e) => e.site_id === s.site_id && e.status === "open").map((e) => e.level)); return { off, hot, color: off > 0 || hot >= 5 ? "#ff3b5c" : hot >= 4 ? "#ff8a2a" : hot === 3 ? "#ffd24a" : "#3dffa0" }; };
 
@@ -71,6 +80,21 @@ function SiteGlobe({ snap, site, onSite }: { snap: Snap; site: number | null; on
       for (let lo = -180; lo < 180; lo += 30) { ctx.beginPath(); let on = false; for (let la = -90; la <= 90; la += 6) { const p = P(V(la, lo), R, cx, cy); if (p.z > 0) { on ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y); on = true; } else on = false; } ctx.stroke(); }
       ctx.globalAlpha = 1;
       drawLand(ctx, land, st.current.rot, tilt, R, cx, cy, pc, dpr);
+      // orbit rings, tick ring and one satellite per threat level that has unresolved events (higher levels orbit faster)
+      const Ro = Math.min(R * 1.5, w * 0.46), tl = -0.32, oc = Math.cos(tl), os = Math.sin(tl);
+      const orbPt = (a: number, k: number) => { const ex = Math.cos(a) * Ro * k, ey = Math.sin(a) * Ro * 0.3 * k; return { x: cx + ex * oc - ey * os, y: cy + ex * os + ey * oc, z: Math.sin(a) }; };
+      ctx.save(); ctx.strokeStyle = pc; ctx.lineWidth = dpr; ctx.setLineDash([3 * dpr, 7 * dpr]); ctx.lineDashOffset = -now / 80;
+      for (const k of [1, 0.78]) { ctx.globalAlpha = k === 1 ? 0.32 : 0.18; ctx.beginPath(); for (let i = 0; i <= 90; i++) { const q = orbPt((i / 90) * 6.2832, k); i ? ctx.lineTo(q.x, q.y) : ctx.moveTo(q.x, q.y); } ctx.stroke(); }
+      ctx.restore();
+      ctx.save(); ctx.translate(cx, cy); ctx.rotate(still ? 0 : now / 14000); ctx.strokeStyle = pc; ctx.globalAlpha = 0.38; ctx.lineWidth = dpr;
+      for (let i = 0; i < 72; i++) { const a = (i / 72) * 6.2832, r1 = R * 1.07, r2 = R * (i % 6 === 0 ? 1.13 : 1.1); ctx.beginPath(); ctx.moveTo(Math.cos(a) * r1, Math.sin(a) * r1); ctx.lineTo(Math.cos(a) * r2, Math.sin(a) * r2); ctx.stroke(); }
+      ctx.restore();
+      s.by_level.filter((b) => b.n > 0 && b.level >= 1 && b.level <= 5).forEach((b) => {
+        const L = b.level; const a = L * 1.37 + (still ? 0 : now / (9000 - L * 1100)); const q = orbPt(a, L % 2 ? 1 : 0.78);
+        if (q.z < 0 && Math.hypot(q.x - cx, q.y - cy) < R) return; const col = lc(L); ctx.globalAlpha = q.z < 0 ? 0.55 : 1;
+        orb(ctx, LV_KIND[L]!, q.x, q.y, (2.4 + L * 0.5) * dpr * (q.z < 0 ? 0.8 : 1), col, now, a + 1.57);
+        ctx.fillStyle = col; ctx.font = `700 ${12 * dpr}px JetBrains Mono, monospace`; ctx.fillText(`L${L} · ${compact(b.n)}`, q.x + (11 + L * 1.6) * dpr, q.y + 4 * dpr); ctx.globalAlpha = 1;
+      });
       const devSite = new Map(s.devices.map((d) => [d.device_id, d])); const byId = new Map(s.sites.map((x) => [x.site_id, x]));
       const seen = new Set<string>();
       s.links.forEach((l, li) => { const a = devSite.get(l.a), b = devSite.get(l.b); if (!a?.site_id || !b?.site_id || a.site_id === b.site_id) return; const k = [a.site_id, b.site_id].sort().join("-"); if (seen.has(k)) return; seen.add(k);
@@ -81,9 +105,10 @@ function SiteGlobe({ snap, site, onSite }: { snap: Snap; site: number | null; on
         if (!down) for (let n = 0; n < 2; n++) { const f = ((now / 2600 + li * 0.173 + n * 0.5) % 1); const q = pt(f); if (q.z > 0) { ctx.fillStyle = "#fff"; ctx.shadowColor = pc; ctx.shadowBlur = 8 * dpr; ctx.beginPath(); ctx.arc(q.x, q.y, 2.2 * dpr, 0, 7); ctx.fill(); ctx.shadowBlur = 0; } } });
       s.sites.forEach((x, i) => { const p = P(V(x.latitude, x.longitude), R, cx, cy); if (p.z <= 0) return; const hl = siteHealth(x, s.devices, s.events); const pulse = (Math.sin(now / 420 + i) + 1) / 2;
         ctx.strokeStyle = hl.color; ctx.globalAlpha = 0.55 - pulse * 0.35; ctx.lineWidth = dpr; ctx.beginPath(); ctx.arc(p.x, p.y, (7 + pulse * 10) * dpr, 0, 7); ctx.stroke(); ctx.globalAlpha = 1;
-        ctx.fillStyle = hl.color; ctx.beginPath(); ctx.arc(p.x, p.y, (x.is_hq ? 6 : 4.5) * dpr, 0, 7); ctx.fill();
+        orb(ctx, siteKind(hl), p.x, p.y, (x.is_hq ? 5.2 : 4) * dpr, hl.color, now);
         if (selRef.current === x.site_id) { ctx.strokeStyle = "#fff"; ctx.lineWidth = 2 * dpr; ctx.strokeRect(p.x - 11 * dpr, p.y - 11 * dpr, 22 * dpr, 22 * dpr); }
         ctx.fillStyle = "#fff"; ctx.globalAlpha = 0.85; ctx.font = `${14 * dpr}px JetBrains Mono, monospace`; ctx.fillText(x.code, p.x + 10 * dpr, p.y - 8 * dpr); ctx.globalAlpha = 1; });
+      grit(ctx, w, h, { grain: 0.06, scan: 0.08, vig: 0.5 });
       raf = requestAnimationFrame(draw);
     };
     raf = requestAnimationFrame(draw); return () => { alive = false; cancelAnimationFrame(raf); window.removeEventListener("resize", rs); };
@@ -109,11 +134,11 @@ function Topology({ snap, site, onSite, onDev }: { snap: Snap; site: number | nu
     const H = 460, cx = W / 2, cy = H / 2; const pos = new Map<number, { x: number; y: number }>(); snap.sites.forEach((s, i) => { const a = (i / snap.sites.length) * Math.PI * 2 - Math.PI / 2; pos.set(s.site_id, { x: cx + Math.cos(a) * 340, y: cy + Math.sin(a) * 175 }); });
     const dm = new Map(devs.map((d) => [d.device_id, d])); const drawn = new Set<string>();
     return (
-      <svg viewBox={`0 0 ${W} ${H}`} className="topo">
+      <svg viewBox={`0 0 ${W} ${H}`} className="topo"><TopoBack W={W} H={H} />
         {snap.links.map((l) => { const a = dm.get(l.a), b = dm.get(l.b); if (!a?.site_id || !b?.site_id || a.site_id === b.site_id) return null; const k = [a.site_id, b.site_id].sort().join("-"); if (drawn.has(k)) return null; drawn.add(k); const p = pos.get(a.site_id)!, q = pos.get(b.site_id)!; const down = a.status === "Offline" || b.status === "Offline";
           return <g key={l.link_id}><line x1={p.x} y1={p.y} x2={q.x} y2={q.y} className={"tl" + (down ? " down" : "")} /><text x={(p.x + q.x) / 2} y={(p.y + q.y) / 2 - 4} className="tt">{l.label}</text></g>; })}
         {snap.sites.map((s) => { const p = pos.get(s.site_id)!; const h = siteHealth(s, devs, snap.events); const n = devs.filter((d) => d.site_id === s.site_id).length;
-          return <g key={s.site_id} className="tn" transform={`translate(${p.x},${p.y})`} onClick={() => onSite(s.site_id)}><circle r="26" fill="rgba(3,7,22,.9)" stroke={h.color} strokeWidth="2" /><circle r="34" fill="none" stroke={h.color} strokeOpacity=".3" className="ring" /><text y="4" className="tc">{s.code}</text><text y="48" className="tl2">{s.city}</text><text y="62" className="tt">{n} devices{h.off ? ` · ${h.off} down` : ""}</text></g>; })}
+          return <g key={s.site_id} className="tn" transform={`translate(${p.x},${p.y})`} onClick={() => onSite(s.site_id)}><circle r="26" fill="rgba(3,7,22,.9)" stroke={h.color} strokeWidth="2" /><circle r="34" fill="none" stroke={h.color} strokeOpacity=".3" className="ring" /><circle r="42" fill="none" stroke={h.color} strokeOpacity=".55" strokeDasharray="2 9" className="spin" /><text y="4" className="tc">{s.code}</text><text y="48" className="tl2">{s.city}</text><text y="62" className="tt">{n} devices{h.off ? ` · ${h.off} down` : ""}</text></g>; })}
       </svg>
     );
   }
@@ -124,10 +149,10 @@ function Topology({ snap, site, onSite, onDev }: { snap: Snap; site: number | nu
   lines.forEach((l, li) => l.ds.forEach((d, i) => pos.set(d.device_id, { x: 210 + ((i + 0.5) / 6) * (W - 230), y: 50 + li * 86 })));
   const ids = new Set(sd.map((d) => d.device_id)); const dm = new Map(devs.map((d) => [d.device_id, d]));
   return (
-    <svg viewBox={`0 0 ${W} ${H}`} className="topo">
+    <svg viewBox={`0 0 ${W} ${H}`} className="topo"><TopoBack W={W} H={H} />
       {snap.links.filter((l) => ids.has(l.a) && ids.has(l.b)).map((l) => { const p = pos.get(l.a)!, q = pos.get(l.b)!; const down = dm.get(l.a)!.status === "Offline" || dm.get(l.b)!.status === "Offline"; return <line key={l.link_id} x1={p.x} y1={p.y} x2={q.x} y2={q.y} className={"tl" + (down ? " down" : "")} />; })}
       {sd.map((d) => { const p = pos.get(d.device_id)!; const col = ST[d.status] ?? ST.Unknown!; const lvl = openBy.get(d.device_id) ?? 0; const icon = d.hardware_type === "Router" ? "◈" : d.hardware_type === "Firewall" ? "▣" : d.hardware_type === "Switch" ? "☰" : d.hardware_type === "Server" ? "▤" : "◉";
-        return <g key={d.device_id} className="tn" transform={`translate(${p.x},${p.y})`} onClick={() => onDev(d)}><rect x="-26" y="-20" width="52" height="40" rx="6" fill="rgba(3,7,22,.92)" stroke={col} strokeWidth="2" className={d.status === "Offline" ? "blink" : ""} /><text y="6" className="ti" fill={col}>{icon}</text><text y="38" className="tl2"><title>{d.hostname}</title>{(() => { const n = d.hostname.replace(/^(nexus-)?(test-)?/i, "").replace(/^[a-z]+-(?=\d)/i, "") || d.hostname; return n.length > 13 ? n.slice(0, 12) + "…" : n; })()}</text>{lvl > 0 && <g transform="translate(24,-18)"><circle r="9" fill={lc(lvl)} /><text y="3.5" className="tb">{lvl}</text></g>}</g>; })}
+        return <g key={d.device_id} className="tn" transform={`translate(${p.x},${p.y})`} onClick={() => onDev(d)}><rect x="-26" y="-20" width="52" height="40" rx="6" fill="rgba(3,7,22,.92)" stroke={col} strokeWidth="2" className={d.status === "Offline" ? "blink" : ""} /><path d="M-29,-13 v-10 h10 M29,-13 v-10 h-10 M-29,13 v10 h10 M29,13 v10 h-10" stroke={col} strokeWidth="2" fill="none" opacity=".75" /><text y="6" className="ti" fill={col}>{icon}</text><text y="38" className="tl2"><title>{d.hostname}</title>{(() => { const n = d.hostname.replace(/^(nexus-)?(test-)?/i, "").replace(/^[a-z]+-(?=\d)/i, "") || d.hostname; return n.length > 13 ? n.slice(0, 12) + "…" : n; })()}</text>{lvl > 0 && <g transform="translate(26,-20) scale(1.1)"><title>{`Level ${lvl} threat`}</title><Shape k={LV_KIND[lvl]!} c={lc(lvl)} /></g>}</g>; })}
       {lines.map((l, li) => l.first ? <text key={li} x="8" y={54 + li * 86} className="tt side">{["WAN", "FIREWALL", "CORE", "ACCESS", "SERVERS"][l.ti]}</text> : null)}
     </svg>
   );
@@ -166,7 +191,7 @@ export default function NocCenter() {
 
   return (
     <div className="noc">
-      <header className="noc-head">
+      <header className="noc-head"><span className="noc-radar" aria-hidden="true" />
         <div className="noc-brand"><span className="noc-logo">⬡</span><div><b>NEXUS NETWORK OPERATIONS CENTER</b><small>{snap.sites.length} sites · {snap.devices.length} devices · {site === null ? "global view" : snap.sites.find((s) => s.site_id === site)?.name}</small></div></div>
         <div className={"noc-mode " + (demo ? "demo" : "live")}><i />LIVE · MySQL</div>
         <div className="noc-clock">{now.toUTCString().slice(17, 25)} UTC</div>
@@ -187,11 +212,11 @@ export default function NocCenter() {
               <div className="nk"><span>TRAFFIC (SAMPLED)</span><b>{bps(devs.reduce((a, d) => a + (d.bandwidth_in_bps ?? 0), 0))}</b><small>inbound, all devices</small></div>
             </div>
             <div className="noc-grid2">
-              <section className="noc-card"><h2>Global network</h2><SiteGlobe snap={snap} site={site} onSite={setSite} /><div className="noc-hint">{snap.sites.length ? "DRAG TO ROTATE · CLICK A SITE TO FILTER EVERYTHING · RED = OUTAGE OR LEVEL 5" : `NO SITES REGISTERED YET · SITES APPEAR ON THE GLOBE ONCE ADDED · ${snap.devices.length} DEVICES ARE LISTED UNDER TOPOLOGY`}</div></section>
+              <section className="noc-card"><h2>Global network</h2><SiteGlobe snap={snap} site={site} onSite={setSite} /><div className="noc-hint">{snap.sites.length ? "DRAG TO ROTATE · CLICK A SITE TO FILTER EVERYTHING · RED = OUTAGE OR LEVEL 5" : `NO SITES REGISTERED YET · SITES APPEAR ON THE GLOBE ONCE ADDED · ${snap.devices.length} DEVICES ARE LISTED UNDER TOPOLOGY`}</div><LevelKey /></section>
               <section className="noc-card"><h2>Threat levels <small>unresolved</small></h2>
-                <div className="lvbars">{LEVELS.slice().reverse().map((l) => { const n = snap.by_level.find((b) => b.level === l.n)?.n ?? 0; const max = Math.max(1, ...snap.by_level.map((b) => b.n)); return <button key={l.n} onClick={() => { setLvFilter(l.n); setTab("threats"); }} style={{ ["--c" as string]: l.color }}><b>{l.n}</b><span>{l.name}</span><i><u style={{ width: (n / max) * 100 + "%" }} /></i><em>{n}</em></button>; })}</div>
+                <div className="lvbars">{LEVELS.slice().reverse().map((l) => { const n = snap.by_level.find((b) => b.level === l.n)?.n ?? 0; const max = Math.max(1, ...snap.by_level.map((b) => b.n)); return <button key={l.n} onClick={() => { setLvFilter(l.n); setTab("threats"); }} style={{ ["--c" as string]: l.color }}><b><LvIcon n={l.n} s={22} /></b><span>L{l.n} {l.name}</span><i><u style={{ width: (n / max) * 100 + "%" }} /></i><em>{n}</em></button>; })}</div>
                 <h2 style={{ marginTop: 14 }}>Live events</h2>
-                <div className="evfeed">{evs.slice(0, 7).map((e) => <div key={e.event_id} className="evrow" style={{ ["--c" as string]: lc(e.level) }}><b>{e.level}</b><span>{e.message}</span><em>{siteName(e.site_id)} · {ago(e.created_at)}</em></div>)}{!evs.length && <div className="noc-empty">No events.</div>}</div></section>
+                <div className="evfeed">{evs.slice(0, 7).map((e) => <div key={e.event_id} className="evrow" style={{ ["--c" as string]: lc(e.level) }}><b title={`Level ${e.level}`}><LvIcon n={e.level} s={18} /></b><span>{e.message}</span><em>{siteName(e.site_id)} · {ago(e.created_at)}</em></div>)}{!evs.length && <div className="noc-empty">No events.</div>}</div></section>
             </div>
           </>}
 
@@ -201,7 +226,7 @@ export default function NocCenter() {
             <Topology snap={snap} site={site} onSite={setSite} onDev={setDev} /><div className="noc-hint">{site === null ? (snap.sites.length ? "CLICK A SITE TO DRILL IN · LINE LABELS ARE LINK CAPACITY" : "NO SITES REGISTERED YET · EVERY DISCOVERED DEVICE IS SHOWN BY ROLE · CLICK A DEVICE FOR DETAILS") : "CLICK A DEVICE FOR DETAILS · BADGE = HIGHEST OPEN THREAT LEVEL · RED BLINK = OFFLINE"}</div></section>}
 
           {tab === "threats" && <>
-            <div className="lvtiles">{LEVELS.map((l) => { const n = snap.by_level.find((b) => b.level === l.n)?.n ?? 0; return <button key={l.n} className={lvFilter === l.n ? "on" : ""} style={{ ["--c" as string]: l.color }} onClick={() => setLvFilter(lvFilter === l.n ? null : l.n)}><b>{l.n}</b><span>{l.name}</span><small>{l.hint}</small><em>{n}</em></button>; })}</div>
+            <div className="lvtiles">{LEVELS.map((l) => { const n = snap.by_level.find((b) => b.level === l.n)?.n ?? 0; return <button key={l.n} className={lvFilter === l.n ? "on" : ""} style={{ ["--c" as string]: l.color }} onClick={() => setLvFilter(lvFilter === l.n ? null : l.n)}><LvIcon n={l.n} s={24} /><b>{l.n}</b><span>{l.name}</span><small>{l.hint}</small><em>{n}</em></button>; })}</div>
             <section className="noc-card"><div className="noc-row"><h2>Event stream</h2><div className="nseg"><button className={evStatus === "open" ? "on" : ""} onClick={() => setEvStatus("open")}>Open</button><button className={evStatus === "all" ? "on" : ""} onClick={() => setEvStatus("all")}>All</button></div></div>
               <div className="ntable"><div className="nth ev"><span>LEVEL</span><span>SITE</span><span>CATEGORY</span><span>MESSAGE</span><span>AGE</span><span>ACTIONS</span></div>
                 {evs.filter((e) => (lvFilter === null || e.level === lvFilter) && (evStatus === "all" || e.status === "open")).slice(0, 40).map((e) => <div key={e.event_id} className="ntr ev"><span><Lvl n={e.level} /></span><span>{siteName(e.site_id)}</span><span>{e.category}</span><span title={e.message}>{e.message}</span><span>{ago(e.created_at)}</span>
@@ -227,7 +252,7 @@ export default function NocCenter() {
       {dev && <aside className="drawer"><button className="x" onClick={() => setDev(null)}>✕</button>{(() => { const d = snap.devices.find((x) => x.device_id === dev.device_id) ?? dev; const de = snap.events.filter((e) => e.device_id === d.device_id).slice(0, 5); return <>
         <h2>{d.hostname}</h2><div className="dst" style={{ color: ST[d.status] }}>● {d.status}</div>
         <div className="pf-kv"><span>IP</span><b>{d.ip_address}</b><span>Type</span><b>{d.hardware_type}</b><span>Role</span><b>{d.role || "—"}</b><span>Site</span><b>{siteName(d.site_id)} · rack {d.rack || "—"}</b><span>OS</span><b>{d.os_version || "—"}</b><span>Criticality</span><b>{d.criticality ?? "—"}/5</b><span>Ports</span><b>{d.ports_total ? `${d.ports_used}/${d.ports_total} used` : "—"}</b><span>Traffic</span><b>{bps(d.bandwidth_in_bps)} in · {bps(d.bandwidth_out_bps)} out</b><span>Source</span><b>{d.source}</b></div>
-        <h3>CPU history</h3><Spark v={hist.get(d.device_id) ?? []} /><h3>Recent events</h3>{de.length ? de.map((e) => <div key={e.event_id} className="evrow" style={{ ["--c" as string]: lc(e.level) }}><b>{e.level}</b><span>{e.message}</span><em>{ago(e.created_at)}</em></div>) : <div className="noc-empty">None.</div>}
+        <h3>CPU history</h3><Spark v={hist.get(d.device_id) ?? []} /><h3>Recent events</h3>{de.length ? de.map((e) => <div key={e.event_id} className="evrow" style={{ ["--c" as string]: lc(e.level) }}><b title={`Level ${e.level}`}><LvIcon n={e.level} s={18} /></b><span>{e.message}</span><em>{ago(e.created_at)}</em></div>) : <div className="noc-empty">None.</div>}
         <div className="noc-row" style={{ marginTop: 14 }}>{lock(<button className="nbtn" onClick={() => act((a) => a.enqueue("device.probe", 3, { device_id: d.device_id }))}>Queue probe</button>)}{lock(<button className="nbtn ghost" onClick={() => act((a) => a.createTicket(`Investigate ${d.hostname}`, `Manual ticket for ${d.hostname} (${d.ip_address}).`, Math.max(2, d.criticality ? d.criticality - 1 : 2), d.device_id))}>Open ticket</button>)}</div></>; })()}</aside>}
       {sel && <TicketDrawer t={sel} snap={snap} canWrite={canWrite} act={act} close={() => setTicket(null)} />}
     </div>

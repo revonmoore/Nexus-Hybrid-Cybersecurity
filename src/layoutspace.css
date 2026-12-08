@@ -85,3 +85,17 @@
   .nt-hud.tl{left:8px}.nt-hud.tr{right:8px}
   .mx-from{flex-wrap:wrap}.mx-from>div{flex:1 1 150px;min-width:0}.mx-from b{overflow-wrap:anywhere}.mx-hbtn{margin-left:58px}
 }
+
+/* Firewall Siege: control keys wear the same silhouette as their threats */
+.ts-ctl button{position:relative;overflow:hidden;transition:translate .12s,box-shadow .2s,scale .1s}
+.ts-ctl button:hover{translate:0 -3px;box-shadow:0 0 24px color-mix(in srgb,var(--c) 45%,transparent)}
+.ts-ctl button:active{scale:.96}
+.ts-ctl button.cool{filter:saturate(.45) brightness(.8)}
+.ts-ctl button::after{content:"";position:absolute;left:0;right:0;bottom:0;height:4px;background:repeating-linear-gradient(90deg,var(--c) 0 8px,transparent 8px 12px);opacity:.6;pointer-events:none}
+.ts-shape{position:absolute;top:9px;right:12px;width:26px;height:26px;overflow:visible;pointer-events:none}
+@media(max-width:560px){.ts-shape{width:20px;height:20px;top:7px;right:8px}}
+
+/* Firewall Siege: the hint line lives below the canvas so it never covers the game */
+.ts-tip{min-height:3.2em;display:flex;align-items:center;justify-content:center;text-align:center;margin:10px 0 0;padding:8px 16px;border:1px solid rgba(255,209,102,.4);border-radius:8px;background:rgba(3,7,22,.7);color:#ffd166;font:700 14px var(--font-mono);line-height:1.45;transition:border-color .2s,color .2s,background .2s}
+.ts-tip.bad{border-color:#ff4d6d;color:#ff8aa0;background:rgba(255,77,109,.09)}
+.ts-tip.good{border-color:#3ddc97;color:#7dffc0;background:rgba(61,220,151,.07)}
