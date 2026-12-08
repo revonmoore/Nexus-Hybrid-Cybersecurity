@@ -31,7 +31,7 @@ const TG_KEY: [OrbKind, string, string][] = [["scan", "Spoofing", TG_COL.S!], ["
 const TW = 1000, TH = 400;
 type Pt = { x: number; y: number };
 const NP: Record<NodeId, Pt> = { browser: { x: 340, y: 84 }, admin: { x: 340, y: 316 }, api: { x: 620, y: 200 }, db: { x: 900, y: 200 } };
-const ATK: Pt = { x: 92, y: 200 };
+const ATK: Pt = { x: 92, y: 165 };
 const tgPath = (n: NodeId): Pt[] => (n === "db" ? [ATK, NP.api, NP.db] : [ATK, NP[n]]);
 const along = (pts: Pt[], p: number) => {
   const segs = pts.slice(1).map((q, k) => Math.hypot(q.x - pts[k]!.x, q.y - pts[k]!.y)); const tot = segs.reduce((a, b) => a + b, 0); let d = Math.max(0, Math.min(1, p)) * tot;
@@ -79,10 +79,11 @@ export function ThreatGame() {
   g.current.onTimeout = () => chooseRef.current("__time");
   const restart = () => { setDeck(shuf(SCS).slice(0, 8)); setI(0); setLives(3); setScore(0); setStreak(0); g.current.shield = {}; g.current.hurt = {}; };
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => { const tg = e.target as HTMLElement | null; if (tg && /^(INPUT|TEXTAREA|SELECT)$/.test(tg.tagName)) return; const n = Number(e.key); if (n >= 1 && n <= 3) { const o = optsRef.current[n - 1]; if (o) chooseRef.current(o); } };
+    const onKey = (e: KeyboardEvent) => { const tg = e.target as HTMLElement | null; if (tg && /^(INPUT|TEXTAREA|SELECT)$/.test(tg.tagName)) return; if (e.key === "Enter" && tg?.tagName !== "BUTTON") { nextRef.current(); return; } const n = Number(e.key); if (n >= 1 && n <= 3) { const o = optsRef.current[n - 1]; if (o) chooseRef.current(o); } };
     addEventListener("keydown", onKey); return () => removeEventListener("keydown", onKey);
   }, []);
   const optsRef = useRef<string[]>([]); optsRef.current = opts;
+  const nextRef = useRef(() => {}); nextRef.current = () => { if (pickd) setI(i + 1); };
 
   useEffect(() => {
     const c = cv.current!; const ctx = c.getContext("2d")!; let k = fitCanvas(c, TW, TH); const rs = () => { k = fitCanvas(c, TW, TH); }; addEventListener("resize", rs);
@@ -160,12 +161,15 @@ export function ThreatGame() {
   return (
     <Frame eyebrow="Threat modeling game" title="An attacker is coming for your app. Pick the right defense." note={null}>
       <div className="tg-top"><span>Score <b>{score}</b></span><span>Streak <b className={streak > 2 ? "hot" : ""}>{streak}</b></span><span>Round <b>{Math.min(i + 1, deck.length)}/{deck.length}</b></span><span className="tg-lives" aria-label={`${lives} lives`}>{"♥".repeat(Math.max(0, lives))}<i>{"♥".repeat(3 - Math.max(0, lives))}</i></span></div>
-      <canvas ref={cv} className="tg-cv" aria-label="The attacker's route to your app" />
+      <div className="tg-stage">
+        <canvas ref={cv} className="tg-cv" aria-label="The attacker's route to your app" />
+        {pickd && sc && !over && <div className="tg-dock"><p className={"lb-out " + (pickd === sc.ok ? "good" : "bad")}>{pickd === sc.ok ? "Blocked! " : pickd === "__time" ? "Too slow! " : "Breach! "}{sc.why}</p><button className="lb-btn" onClick={() => nextRef.current()}>{i + 1 >= deck.length ? "Finish" : "Next threat"} <kbd>Enter</kbd></button></div>}
+      </div>
       <OrbKey items={TG_KEY} />
       {over ? <div className="tr-end"><b>{score}</b><span>{lives <= 0 ? "Breached. Your app fell." : score >= 900 ? "Fortress. Excellent threat modeling." : "Survived. Review the ones you missed."}</span><button className="lb-btn" onClick={restart}>New game (new threats)</button></div> : sc && <>
         <div className="tg-card" style={{ "--c": col } as CSSProperties}><small><svg className="tg-ico" viewBox="-12 -12 24 24" aria-hidden="true"><Shape k={kd} c={col} /></svg>{sc.cat} · attacking the {NODES[sc.node].n}</small><p>{sc.t}</p></div>
         <div className="tg-opts">{opts.map((o, n) => <button key={o} data-k={n + 1} className={"lb-btn" + (pickd ? (o === sc.ok ? " ok" : o === pickd ? " red" : " ghost") : "")} onClick={() => choose(o)}>{o}</button>)}</div>
-        {pickd && <><p className={"lb-out big " + (pickd === sc.ok ? "good" : "bad")}>{pickd === sc.ok ? "Blocked! " : pickd === "__time" ? "Too slow! " : "Breach! "}{sc.why}</p><div className="ar-btns"><button className="lb-btn" onClick={() => setI(i + 1)}>{i + 1 >= deck.length ? "Finish" : "Next threat"}</button></div></>}</>}
+</>}
     </Frame>
   );
 }

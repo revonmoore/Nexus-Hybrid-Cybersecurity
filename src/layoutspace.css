@@ -123,3 +123,14 @@
 .orb-key+.tr-end span{line-height:1.5;max-width:42ch}
 .orb-key+.tr-end .lb-btn{margin-top:8px}
 @media(max-width:700px){.orb-key+.tr-end{padding:20px 16px 22px}.orb-key+.tr-end b{font-size:46px}}
+
+/* Threat Model quiz: result + Next threat button sit on the stage under the attacker, so no scrolling */
+.tg-stage{position:relative}
+.tg-dock{position:absolute;left:12px;bottom:12px;width:min(27%,300px);padding:12px 14px;border-radius:12px;background:rgba(5,9,22,.88);border:1px solid rgba(255,255,255,.14);backdrop-filter:blur(8px);box-shadow:0 8px 26px rgba(0,0,0,.5);animation:nmIn .3s both}
+.tg-dock .lb-out{margin:0 0 10px;font-size:14px;line-height:1.45}
+.tg-dock .lb-btn{width:100%;min-height:0;padding:9px 12px;display:flex;justify-content:center;align-items:center;gap:8px}
+.tg-dock kbd{font:700 11px var(--font-mono);padding:2px 6px;border-radius:5px;background:rgba(255,255,255,.14);color:inherit}
+@media(max-width:760px){.tg-dock{position:static;width:auto;margin-top:10px}}
+
+/* Threat Model quiz: the shape key sits between the map and the question with even gaps */
+.tg-stage+.orb-key{margin:16px 4px 18px;gap:10px 22px}
