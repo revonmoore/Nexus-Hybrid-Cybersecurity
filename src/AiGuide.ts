@@ -161,7 +161,7 @@ export const SECTIONS: Sec[] = [
     tryIt: "Read the report after you have seen the Botnet Detection results.",
     ask: "Want to see the results the paper is based on first?",
     next: ["Take me to Botnet Detection", "Take me to Model Comparison"],
-    keys: ["research paper", "the paper", "paper page", "overleaf"],
+    keys: ["research paper", "the paper", "paper page", "overleaf", "research paper page", "the research", "paper", "about the paper"],
   },
   {
     id: "film", label: "The Last Lantern Film", group: "Top bar",
@@ -170,7 +170,7 @@ export const SECTIONS: Sec[] = [
     tryIt: "Press play. It is a short watch.",
     ask: "Want to see how the rest of the site is built after the film?",
     next: ["Where should I start?", "Take me to Home"],
-    keys: ["last lantern", "the last lantern", "lantern", "film page", "short film"],
+    keys: ["last lantern", "the last lantern", "lantern", "film page", "short film", "the film", "film", "movie", "animated film", "about the film", "the animation"],
   },
 ];
 
