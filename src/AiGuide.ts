@@ -8,6 +8,8 @@ export type GuideOut = {
   text: string;
   suggestions?: string[];
   navButton?: { label: string; page: Page };
+  sectionId?: string;   // set when the reply describes one page, so a "yes" to its question can be answered
+  rerun?: string;       // ask the assistant this question next (used to start a quiz, or an attack/defend choice)
 };
 
 type Group = "Top bar" | "Profile" | "Security Operations";
@@ -284,6 +286,7 @@ function sectionAnswer(s: Sec): GuideOut {
     text,
     navButton: { label: "OPEN " + s.label.toUpperCase(), page: s.id },
     suggestions: s.next,
+    sectionId: s.id,
   };
 }
 
@@ -433,6 +436,82 @@ function accessReply(q: string): GuideOut | null {
 }
 
 // ---------- entry point ----------
+
+
+// ---------- answers to the question each page description ends with ----------
+
+type Fu = { yes?: string; alts?: [RegExp, string][]; nav?: Page; chips?: string[]; rerun?: string; rerunAlts?: [RegExp, string][] };
+const DETECTORS =
+  "The Live Console runs five detectors on the packet stream. Each one tells you exactly why it fired:\n\n" +
+  "• DDoS flood: compares packets per second with a rolling baseline of normal traffic, and raises an alert when the rate is several standard deviations above it (a z-score)\n" +
+  "• Port scan: one source touching 12 or more different ports within 10 seconds\n" +
+  "• SSH brute force: 8 or more failed SSH logins from one source within 10 seconds\n" +
+  "• Botnet beacon: an internal machine calling out at a very regular rhythm (7 or more calls, timing varying by less than 8%), which is how malware checks in with its controller\n" +
+  "• Data exfiltration: more than 5 MB leaving an internal host in 10 seconds\n\n" +
+  "Every alert gets a level (low, medium, high or critical). You can Block the source, Rate-limit a flood, Acknowledge it, or mark it a False positive. Turn on Auto-mitigate and the console blocks sources for you.";
+const FOLLOW: Record<string, Fu> = {
+  home: {
+    yes: "Two good places to start on the Home page:\n\n• The playground: pick an attack, launch it, and watch the firewall decide what to let through and what to block\n• The security controls: every request passes through several layers (security headers, input checks, rate limiting, and database queries that never mix in user text). The Secure Architecture page lets you step through them.",
+    alts: [[/\b(playground|attack|try|launch)\b/, "In the playground, choose an attack type and launch it. You will see the traffic arrive, which packets the firewall lets through, and which it blocks. Try a few different attacks and compare the results."], [/\b(control|controls|security|protect|work)\b/, "Every request to NEXUS is checked in layers: secure headers and a content security policy in the browser, input checks and rate limiting in the API, and database queries that keep user text separate from the SQL. The Secure Architecture page walks through each layer."]],
+    chips: ["Take me to Secure Architecture", "Take me to Live Console"],
+  },
+  platform: { yes: DETECTORS, alts: [[/\b(detector|detectors|look|looking|detect|alert|alerts|rules)\b/, DETECTORS]], nav: "platform", chips: ["What is a DDoS attack?", "Take me to DoS/DDoS Detection", "Where should I start?"] },
+  monitor: { yes: "The connection test is on the Network Monitor page. It measures your real latency, jitter and packet loss from your own browser, then draws them as a live graph. I can't run it from the chat, but one click on the page starts it. If a value crosses its limit, the monitor raises an alert.", nav: "monitor", chips: ["What is jitter?", "What is packet loss?", "Take me to Live Console"] },
+  database: {
+    yes: "Both answers:\n\n• If you are an administrator: sign in at the top right, then open Network Operations. It has Overview, Traffic, Security and Admin tools tabs, with a blocklist, tickets and an event queue.\n• If you are just curious how it is protected: the page is hidden from everyone who is not signed in as an administrator, and the server checks the sign-in on every request as well, so typing the address does not get you in.",
+    alts: [[/\b(admin|administrator)\b/, "As an administrator, sign in at the top right and open Network Operations. Start on the Security tab to see the blocklist and open threats, then Tickets and Queues for the workflow."], [/\b(curious|protect|protected|secure|security)\b/, "The page is hidden unless you are signed in as an administrator, and the server checks your session on every request, so guessing the address does not help. Sessions use a random token in a cookie, passwords are hashed, and admin actions are written to an audit log."]],
+    chips: ["How is the site protected?", "Take me to Secure Architecture"],
+  },
+  about: {
+    yes: "Here are both:\n\n• Technical side: Botnet Detection (models tested on 176,038 real network flows) and Model Comparison\n• Hands-on projects: the Live Console, the DoS/DDoS Defend the server game, and the XSS Security Lab",
+    alts: [[/\b(technical|research|data|models?)\b/, "The technical side is Botnet Detection, where Isolation Forest and One-Class SVM learn normal traffic and are tested on 176,038 real flows, followed by Model Comparison with ROC and precision-recall curves."], [/\b(hands on|projects?|labs?|games?|build)\b/, "The hands-on projects are the Live Console (block and rate-limit incidents), the Defend the server game on DoS/DDoS Detection, and the XSS Security Lab."]],
+    nav: "botnet", chips: ["Take me to Botnet Detection", "Take me to Live Console", "I want hands-on labs"],
+  },
+  tech: {
+    yes: "Pick one and I will point you to it:\n\n• Networking: Network Monitor and Live Console\n• Cloud and infrastructure: the Secure Architecture layers (hosting, API, database)\n• Security: the whole Security Operations menu",
+    alts: [[/\b(network|networking)\b/, "For networking, open the Network Monitor (real latency, jitter and packet loss from your browser) and the Live Console (a packet stream you can filter and inspect)."], [/\b(cloud|infrastructure|hosting|systems)\b/, "For cloud and infrastructure, Secure Architecture shows each layer of this site (browser, hosting, API and database) and the control at each one."], [/\b(security|cyber|cybersecurity)\b/, "For security, the Security Operations menu holds Threat Modeling, Secure Architecture, Botnet Detection, DoS/DDoS Detection, Model Comparison and the XSS Security Lab."]],
+    chips: ["Take me to Network Monitor", "Take me to Secure Architecture", "Security Operations menu"],
+  },
+  cyber: { yes: "Starting a quick quiz.", rerun: "quiz me" },
+  threat: {
+    yes: "STRIDE is a checklist of six ways something can be attacked:\n\n• S: Spoofing (pretending to be someone else)\n• T: Tampering (changing data or code)\n• R: Repudiation (denying you did something, when nothing was logged)\n• I: Information disclosure (data leaking out)\n• D: Denial of service (making it unavailable)\n• E: Elevation of privilege (gaining more access than allowed)\n\nThe page walks each asset of this site through all six.",
+    nav: "threat", chips: ["Take me to Secure Architecture", "What is a DDoS attack?"],
+  },
+  architecture: {
+    yes: "Here is what checks a request at each layer of NEXUS:\n\n• Browser: a content security policy that blocks injected scripts, plus input checks\n• Hosting: security headers on every page\n• API: secure headers (Helmet), a 64 KB request size limit, rate limiting, origin checks and a sign-in check on protected routes\n• Database: queries use placeholders, so user text is never run as SQL, and passwords are stored hashed\n\nThe page lets you step through them one by one.",
+    nav: "architecture", chips: ["Take me to Threat Modeling", "Take me to XSS Security Lab"],
+  },
+  botnet: {
+    yes: "In plain English: a botnet is a group of infected machines that obey one controller. The detector never sees a labelled botnet while learning. It studies only normal traffic, then flags flows that look unlike it. Isolation Forest does this by seeing how easily a flow can be separated from the rest, and One-Class SVM draws a boundary around normal. They were then tested on 176,038 real flows that include botnet traffic.",
+    nav: "botnet", chips: ["Take me to Model Comparison", "What is a botnet?"],
+  },
+  ddos: { yes: "Which would you like: attacking or defending?", chips: ["I prefer attacking", "I prefer defending"], rerunAlts: [[/\b(attack|attacking)\b/, "i prefer attacking"], [/\b(defend|defending|defence|defense)\b/, "i prefer defending"]] },
+  models: { yes: "The models are tested on the same botnet traffic as on the Botnet Detection page: 176,038 real network flows. That page explains how the data was collected, how each detector learns normal traffic, and shows the infect-machines demo.", nav: "botnet", chips: ["Take me to Botnet Detection", "Take me to Research Paper"] },
+  xss: {
+    yes: "A blocklist lists known-bad strings, like the word script. Attackers get around it by changing case, adding encodings or using other tags, so the list is never finished. Escaping works the other way. It turns characters such as < > and quote marks into harmless text before the page shows them, so the browser can never read them as code, whatever the attacker types. That is why this lab treats escaping as the strong layer and uses validation, a content security policy and logging as extra layers.",
+    nav: "xss", chips: ["What is XSS?", "Take me to Secure Architecture"],
+  },
+  avatar: { yes: "Open the Digital Assistant page, upload a photo, and press create. Then you can talk to the digital person or give it commands.", nav: "avatar", chips: ["Take me to Digital Assistant"] },
+  paper: { yes: "The paper builds on the Botnet Detection results: Isolation Forest and One-Class SVM tested on 176,038 real flows. Read that page first, then the report makes more sense.", nav: "botnet", chips: ["Take me to Botnet Detection", "Take me to Research Paper"] },
+  film: { yes: "NEXUS is a React and TypeScript front end built with Vite, talking to an Express API backed by a MySQL database. The Secure Architecture page shows the security at each layer, and Threat Modeling shows the risks and the controls that cover them.", nav: "architecture", chips: ["Take me to Secure Architecture", "Take me to Threat Modeling"] },
+};
+
+const AFFIRM = /^(yes|yeah|yep|yup|sure|ok|okay|please|yes please|sure thing|go ahead|go on|do it|sounds good|definitely|absolutely|of course|why not|let s do it|let s go|tell me|tell me more|show me|i do|i would|i want to|i d like that|yes i do|yes i would|yes i want to)\b/;
+
+export function followUpReply(raw: string, id: string): GuideOut | null {
+  const f = FOLLOW[id]; if (!f) return null;
+  const q = norm(raw);
+  if (!q || q.split(" ").length > 14) return null;
+  const sec_ = sec(id as Page);
+  const done = (text: string, extra: Partial<GuideOut> = {}): GuideOut => ({
+    text, navButton: f.nav && sec_ ? { label: "OPEN " + (f.nav === id ? sec_.label : sec(f.nav)?.label ?? "").toUpperCase(), page: f.nav } : undefined, suggestions: f.chips, ...extra,
+  });
+  if (f.rerun && (AFFIRM.test(q))) return { text: f.yes!, rerun: f.rerun };
+  for (const [re, to] of f.rerunAlts ?? []) if (re.test(q)) return { text: "", rerun: to };
+  for (const [re, text] of f.alts ?? []) if (re.test(q) && !/^(no|nope|no thanks|not now)\b/.test(q)) return done(text);
+  if (AFFIRM.test(q) && f.yes) return done(f.yes);
+  return null;
+}
 
 export function guideReply(raw: string, page: Page): GuideOut | null {
   const q = norm(raw);

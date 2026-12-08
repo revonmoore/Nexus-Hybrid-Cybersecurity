@@ -302,9 +302,7 @@ export async function toolReply(raw: string): Promise<BrainOut | null> {
   if (/\bjoke\b/i.test(q)) return { text: JOKES[Math.floor(Math.random() * JOKES.length)]!, suggestions: ["Another joke", "Quiz me"] };
 
   if (/^(quiz me|another question|quiz|test me|ask me a question|another quiz)\b/i.test(q) || /\bquiz me\b/i.test(q)) {
-    const item = QUIZ[Math.floor(Math.random() * QUIZ.length)]!;
-    pendingQuiz = item;
-    return { text: "**Quick question:** " + item.q, suggestions: item.o };
+    return quizQuestion();
   }
 
   return null;
@@ -371,4 +369,11 @@ export function closestReply(raw: string, topics: BrainTopic[], compareOnly = fa
     topicKey: top.t.key,
     suggestions: [...sug, "Go deeper", "Quiz me"].slice(0, 4),
   };
+}
+
+/** Start a quiz question (used by "Quiz me" and by a "yes" to a page's quiz offer). */
+export function quizQuestion() {
+  const item = QUIZ[Math.floor(Math.random() * QUIZ.length)]!;
+  pendingQuiz = item;
+  return { text: "**Quick question:** " + item.q, suggestions: item.o };
 }

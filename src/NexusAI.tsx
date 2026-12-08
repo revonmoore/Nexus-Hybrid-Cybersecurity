@@ -4,10 +4,10 @@ import { createSystemActivity } from "./services/database";
 
 import { parseSiteCommands, describeAction } from "./siteCommands";
 import { sendSiteAction } from "./SiteControlHost";
-import { toolReply, closestReply, compareReply, quizGrade } from "./AiBrain";
+import { toolReply, closestReply, compareReply, quizGrade, quizQuestion } from "./AiBrain";
 import { Streamed, FRESH } from "./AiRich";
 import { voiceControl, voiceIntent, voiceIntentBest, learnPhrase, pageByLabel, looksLikeGoTo, MAIN_CHOICES } from "./AiVoice";
-import { guideReply, pageTips, WELCOME_CHIPS } from "./AiGuide";
+import { guideReply, followUpReply, pageTips, WELCOME_CHIPS } from "./AiGuide";
 import { screenQuestion, inScope, offTopicReply, normalizeQuery, buildVocab, norm as normQ } from "./AiGuard";
 import { ALL_KNOW, knowledgeReply, KNOW_WORDS } from "./AiKnowledge2";
 export type Page = "home" | "about" | "tech" | "cyber" | "network" | "database" | "threat" | "architecture" | "botnet" | "ddos" | "xss" | "avatar" | "models" | "monitor" | "platform" | "paper" | "film";
@@ -961,6 +961,15 @@ function getReplyCore(raw: string, page: Page, lastTopicKey: string | null): Rep
     const topic = TOPICS.find(t => t.key === lastTopicKey);
     if (topic) return { text: topic.text + "\n\nWant it at a different level?", topicKey: topic.key, suggestions: ["Go deeper", "Explain simply", "Give me an example"] };
   }
+  // A "yes" (or a specific answer) to the question a page description ended with
+  if (lastTopicKey && lastTopicKey.startsWith("guide:")) {
+    const fu = followUpReply(raw, lastTopicKey.slice(6));
+    if (fu) {
+      if (fu.rerun === "quiz me") { const qz = quizQuestion(); return { text: qz.text, suggestions: qz.suggestions }; }
+      if (fu.rerun) { const r = getReplyCore(fu.rerun, page, null); return fu.text && !r.text.startsWith(fu.text) ? { ...r, text: fu.text + "\n\n" + r.text } : r; }
+      return { text: fu.text, navButton: fu.navButton, suggestions: fu.suggestions, topicKey: "guide" };
+    }
+  }
   if (q === "yes" || q === "yeah" || q === "ok" || q === "okay" || q === "sure" || q === "yep") {
     return { text: "Great. What would you like to look at?", suggestions: ["Explore the website", "What is cybersecurity?", "What is Docker?"] };
   }
@@ -970,7 +979,7 @@ function getReplyCore(raw: string, page: Page, lastTopicKey: string | null): Rep
 
   // Site guide: menus, page descriptions, questions back and suggestions
   const guide = guideReply(raw, page);
-  if (guide) return { text: guide.text, navButton: guide.navButton, suggestions: guide.suggestions, topicKey: "guide" };
+  if (guide) return { text: guide.text, navButton: guide.navButton, suggestions: guide.suggestions, topicKey: guide.sectionId ? "guide:" + guide.sectionId : "guide" };
 
   // Clear chat
   if (has(q, "clear chat", "clear conversation", "start over", "reset chat", "delete chat", "erase chat")) {
