@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from "react";
+import { mini, type MiniShape } from "./gritfx";
+import { ShapeIcon } from "./OrbKey";
 
 /* Attack lab for the DoS/DDoS page: nine different ways to attack a server, each with its own traffic pattern,
    the resource it exhausts, the signal a detector sees, and the defenses that work against it. Everything is a
@@ -30,6 +32,7 @@ const ATK: Atk[] = [
   { id: "post", name: "Login / POST flood", layer: "Layer 7 (application)", col: "#d56bff", src: "many", vec: { bw: 30, conn: 40, cpu: 145, thr: 70 }, how: "Hammers sign-in or search endpoints that trigger expensive work such as password hashing or database queries.", signal: "Spike in POSTs to one endpoint, many failed logins, database CPU climbing.", best: "Per-client rate limits with a challenge or CAPTCHA on the endpoint.", eff: { waf: 0.82, rate: 0.62, scrub: 0.4 } },
   { id: "bot", name: "Botnet DDoS", layer: "Layer 7, distributed", col: "#ff4d6d", src: "many", vec: { bw: 120, conn: 110, cpu: 120, thr: 110 }, how: "Thousands of infected devices attack together, each at a modest rate. No single source looks suspicious, but together they swamp every resource.", signal: "Traffic from huge numbers of unrelated addresses, each under any simple limit, all at the same time.", best: "Edge scrubbing with behavior analysis. Per-IP limits barely help because each bot is quiet.", eff: { scrub: 0.8, waf: 0.7, rate: 0.2 } },
 ];
+const SHAPE: Record<string, MiniShape> = { syn: "dart", udp: "star", icmp: "ring", dns: "hex", ntp: "diamond", get: "tri", slow: "capsule", post: "plus", bot: "x" };
 const DCOL: Record<Def, string> = { rate: "#ffd166", syn: "#4cc9f0", timeout: "#7bf15a", scrub: "#9b8cff", waf: "#d56bff", filter: "#38e8d0" };
 const DSHORT: Record<Def, string> = { rate: "RATE", syn: "SYN", timeout: "TIMEOUT", scrub: "EDGE", waf: "WAF", filter: "FILTER" };
 const clamp = (n: number) => Math.max(0, Math.min(160, n));
@@ -109,7 +112,7 @@ export function AttackLab() {
       if (a && a.src !== "reflect") { ctx.strokeStyle = "rgba(255,255,255,.06)"; ctx.lineWidth = 1; att.forEach((s, i) => { if (i < (a.src === "single" ? 1 : 28)) { ctx.beginPath(); ctx.moveTo(s.x, s.y); ctx.lineTo(SX - 52, SY); ctx.stroke(); } }); }
       att.forEach((s, i) => { if (a && (a.src !== "single" || i === 0)) { ctx.fillStyle = a.col; ctx.globalAlpha = i < (a.src === "single" ? 1 : 28) ? 0.9 : 0; } else { ctx.fillStyle = "rgba(255,255,255,.2)"; ctx.globalAlpha = i < 4 ? 1 : 0; } ctx.beginPath(); ctx.arc(s.x, s.y, 5, 0, 7); ctx.fill(); }); ctx.globalAlpha = 1;
       if (a?.src === "reflect") refl.forEach((r) => { ctx.strokeStyle = "rgba(255,255,255,.5)"; ctx.lineWidth = 2; ctx.strokeRect(r.x - 9, r.y - 9, 18, 18); });
-      ctx.shadowBlur = 8; ps.forEach((p) => { ctx.shadowColor = p.col; ctx.fillStyle = p.col; const sz = p.big ? 7 : 3.5; ctx.fillRect(p.x - sz / 2, p.y - sz / 2, sz, sz); }); ctx.shadowBlur = 0;
+      ctx.shadowBlur = 8; ps.forEach((p) => { ctx.shadowColor = p.col; ctx.fillStyle = p.col; mini(ctx, SHAPE[a?.id ?? "syn"] ?? "dart", p.x, p.y, p.big ? 6.5 : 3.8, Math.atan2(p.vy, p.vx), clock); }); ctx.shadowBlur = 0;
       const worst = Math.max(m.bw, m.conn, m.cpu, m.thr); const col = worst >= 100 ? "#ff4d6d" : worst >= 70 ? "#ffb020" : "#3ddc97";
       ctx.save(); ctx.translate(SX, SY); ctx.strokeStyle = col; ctx.shadowColor = col; ctx.shadowBlur = 18 + (worst >= 100 ? Math.sin(clock * 20) * 8 : 0); ctx.lineWidth = 3; ctx.fillStyle = "rgba(8,12,30,.95)"; ctx.beginPath(); for (let i = 0; i < 6; i++) { const t = Math.PI / 3 * i + Math.PI / 6; ctx.lineTo(Math.cos(t) * 52, Math.sin(t) * 52); } ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.shadowBlur = 0; ctx.fillStyle = col; ctx.textAlign = "center"; ctx.font = "800 13px 'JetBrains Mono',monospace"; ctx.fillText(worst >= 100 ? "DOWN" : worst >= 70 ? "DEGRADED" : "ONLINE", 0, 5); ctx.restore();
       { // real users panel (right of server)
@@ -136,7 +139,7 @@ export function AttackLab() {
       <h2>Attack lab: nine ways to attack a server</h2>
       <div className="sub">Pick an attack and watch what it does to the server. Then turn on defenses and see which ones actually help. This is a local simulation: no traffic is sent anywhere.</div>
       <div className="dx-tabs">
-        {ATK.map((a) => <button key={a.id} className={"dx-tab" + (atk?.id === a.id && !mystery ? " on" : "")} style={{ "--c": a.col } as React.CSSProperties} onClick={() => launch(a)}>{a.name}</button>)}
+        {ATK.map((a) => <button key={a.id} className={"dx-tab" + (atk?.id === a.id && !mystery ? " on" : "")} style={{ "--c": a.col } as React.CSSProperties} onClick={() => launch(a)}><ShapeIcon shape={SHAPE[a.id] ?? "dart"} c={a.col} />{a.name}</button>)}
         <button className="dx-tab dx-sur" onClick={surprise}>Surprise attack: identify it</button>
         {atk && <button className="dx-tab" onClick={() => { setAtk(null); setMystery(false); setOn(new Set()); }}>Stop attack</button>}
       </div>

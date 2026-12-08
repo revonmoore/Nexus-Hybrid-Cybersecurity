@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Frame } from "./LabFrame";
-import { grit, Embers, Smoke, orb } from "./gritfx";
+import { grit, Embers, Smoke, orb, trail, type OrbKind } from "./gritfx";
+import { OrbKey } from "./OrbKey";
 
 const rnd = (n: number) => Math.floor(Math.random() * n);
 const shuf = <T,>(a: readonly T[]): T[] => { const b = [...a]; for (let i = b.length - 1; i > 0; i--) { const j = rnd(i + 1); [b[i], b[j]] = [b[j]!, b[i]!]; } return b; };
@@ -55,7 +56,8 @@ type AK = "ok" | "sql" | "xss" | "flood" | "cookie";
 const GATES = [{ id: "host", n: "Edge", d: "TLS · headers · CSP" }, { id: "api", n: "API", d: "validate · limit · auth" }, { id: "db", n: "Database", d: "parameterized · least privilege" }, { id: "br", n: "Browser", d: "output escaping" }];
 const GX = [250, 430, 610, 790], VX = 930;
 const STOPS: Record<AK, string[]> = { ok: [], sql: ["api", "db"], xss: ["api", "host", "br"], flood: ["api"], cookie: ["host", "api"] };
-const ACOL: Record<AK, string> = { ok: "#38e8d0", sql: "#ff4d6d", xss: "#d56bff", flood: "#ffb020", cookie: "#ff7a45" };
+const ACOL: Record<AK, string> = { ok: "#38e8d0", sql: "#ff4d6d", xss: "#d56bff", flood: "#ff3d8a", cookie: "#ff7a45" };
+const OMAP = { ok: "ok", sql: "sqli", xss: "xss", flood: "dos", cookie: "bot" } as const;
 const ALAB: Record<AK, string> = { ok: "", sql: "' OR 1=1--", xss: "<script>", flood: "", cookie: "stolen session" };
 const BTN2: [AK, string][] = [["sql", "SQL injection"], ["xss", "XSS script"], ["flood", "Request flood"], ["cookie", "Stolen session"]];
 export function ArchGate() {
@@ -98,7 +100,7 @@ export function ArchGate() {
         ctx.strokeStyle = "rgba(233,241,255,.5)"; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.arc(VX + 30, 152, 11, 0, 7); ctx.stroke(); ctx.beginPath(); ctx.moveTo(VX + 30, 152); ctx.lineTo(VX + 30 + Math.cos(clock / 700) * 9, 152 + Math.sin(clock / 700) * 9); ctx.stroke();
         for (let k = 0; k < 4; k++) { ctx.fillStyle = Math.floor(clock / (260 + k * 90)) % 2 ? "#3dffa0" : "rgba(61,255,160,.22)"; ctx.fillRect(VX + 12 + k * 11, 246, 7, 4); } }
       ctx.font = "700 12px Inter,sans-serif"; ctx.fillStyle = "rgba(233,241,255,.6)"; ctx.textAlign = "left"; ctx.fillText("INTERNET", 8, 40);
-      for (const p of ps) { const col = ACOL[p.k]; ctx.strokeStyle = col; ctx.globalAlpha = 0.35; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(p.x - 30, p.y); ctx.lineTo(p.x, p.y); ctx.stroke(); ctx.globalAlpha = 1; orb(ctx, ({ ok: "ok", sql: "sqli", xss: "xss", flood: "dos", cookie: "bot" } as const)[p.k], p.x, p.y, p.big ? 6 : 4.6, col, clock); ctx.fillStyle = col; if (p.k !== "ok" && ALAB[p.k] && p.x < 740) { ctx.font = "600 11px ui-monospace,monospace"; ctx.textAlign = "left"; ctx.fillText(ALAB[p.k], p.x + 10, p.y - 10); } }
+      for (const p of ps) { const col = ACOL[p.k]; trail(ctx, OMAP[p.k], p.x - 46, p.y, p.x, p.y, col, clock); orb(ctx, OMAP[p.k], p.x, p.y, p.big ? 7 : 5.2, col, clock); ctx.fillStyle = col; if (p.k !== "ok" && ALAB[p.k] && p.x < 740) { ctx.font = "600 11px ui-monospace,monospace"; ctx.textAlign = "left"; ctx.fillText(ALAB[p.k], p.x + 10, p.y - 10); } }
       for (const q of sp) { ctx.globalAlpha = Math.max(0, q.l); ctx.fillStyle = q.c; ctx.fillRect(q.x, q.y, 3, 3); } ctx.globalAlpha = 1;
       for (const f of fx) { const a = 1 - (clock - f.t) / 1200; ctx.globalAlpha = a; ctx.fillStyle = f.c; ctx.font = "800 13px Inter,sans-serif"; ctx.textAlign = "center"; ctx.fillText(f.txt, f.x, f.y - 14 - (1 - a) * 18); } ctx.globalAlpha = 1; grit(ctx, 1000, 400, { grain: 0.11, scan: 0.06, vig: 0.55 }); };
     raf = requestAnimationFrame(frame); return () => { cancelAnimationFrame(raf); removeEventListener("resize", rs); io.disconnect(); };
@@ -108,6 +110,7 @@ export function ArchGate() {
     <Frame eyebrow="Live gauntlet" title="Traffic never stops. Switch gates off and watch what slips through." note={null}>
       <div className="ar-btns">{BTN2.map(([k, n]) => <button key={k} className="lb-btn red" onClick={() => fire.current(k)}>Send {n}</button>)}</div>
       <canvas ref={cv} className="ag-cv" onClick={clickCanvas} aria-label="Live traffic passing four defensive gates" />
+      <OrbKey items={[["ok", "Visitor", "#38e8d0"], ["sqli", "SQL injection", "#ff4d6d"], ["xss", "XSS script", "#d56bff"], ["dos", "Request flood", "#ff3d8a"], ["bot", "Stolen session", "#ff7a45"]]} />
       <div className="ds-stats ag-st"><div><small>Visitors served</small><b className="g">{st.served}</b></div><div><small>Attacks blocked</small><b className="y">{st.blocked}</b></div><div><small>Breaches</small><b className={st.breach ? "r" : "g"}>{st.breach}</b></div>
         <div className="ag-sw">{GATES.map((g) => <label key={g.id} className={"lb-sw" + (on[g.id] ? " on" : "")}><input type="checkbox" checked={on[g.id]} onChange={(e) => setOn({ ...on, [g.id]: e.target.checked })} /><i /><b>{g.n}</b></label>)}</div></div>
     </Frame>
@@ -115,6 +118,7 @@ export function ArchGate() {
 }
 
 /* ───────── DoS: defend the server, click attackers to ban them ───────── */
+const BK = ["sqli", "dos", "bot", "xss"] as const; const ORBC: Record<OrbKind, string> = { ok: "#38e8d0", sqli: "#ff4d6d", dos: "#ff3d8a", bot: "#ff7a45", xss: "#d56bff", scan: "#ffb020" };
 type Dot = { x: number; y: number; vx: number; vy: number; src: number; bad: boolean };
 const WAVES: { n: string; tip: string }[] = [{ n: "Spike", tip: "A short, brutal burst" }, { n: "Steady flood", tip: "Three loud sources. Ban them!" }, { n: "Botnet swarm", tip: "Many quiet sources. The limiter helps most" }, { n: "Pulse attack", tip: "On and off to dodge detection" }, { n: "Slow ramp", tip: "Starts gentle and keeps growing" }, { n: "Zero-day", tip: "Some attackers phase straight through the wall. Use your weapons" }, { n: "Siege", tip: "Everything hammers one wall section. Hold it!" }];
 export function DosGame() {
@@ -163,7 +167,7 @@ export function DosGame() {
         ctx.textAlign = "right"; ctx.fillText("PROTECTED ZONE", 984, 408); ctx.textAlign = "left";
         if (!ctl.current.run) { if (Math.random() < dt * 5) { const y = 30 + Math.random() * 360, bad = Math.random() < 0.28, v = 120 + Math.random() * 60, an = Math.atan2(SY - y, SX); amb.push({ x: -8, y, vx: Math.cos(an) * v, vy: Math.sin(an) * v, bad }); } } else amb = [];
         amb.forEach((d) => { d.x += d.vx * dt; d.y += d.vy * dt; }); amb = amb.filter((d) => d.x < LX);
-        amb.forEach((d) => { ctx.globalAlpha = 0.5; ctx.fillStyle = d.bad ? "#ff4d6d" : "#38e8d0"; ctx.beginPath(); ctx.arc(d.x, d.y, d.bad ? 5.5 : 4, 0, 7); ctx.fill(); }); ctx.globalAlpha = 1; }
+        amb.forEach((d) => { ctx.globalAlpha = 0.5; orb(ctx, d.bad ? "sqli" : "ok", d.x, d.y, d.bad ? 4.2 : 3.4, d.bad ? "#ff4d6d" : "#38e8d0", clock, Math.atan2(d.vy, d.vx)); }); ctx.globalAlpha = 1; }
       { // grit: limiter barrier, attacker glow, radar sweep
         if (ctl.current.lim) { const fl = 0.10 + 0.05 * Math.sin(clock * 9 + Math.sin(clock * 31)); const bg2 = ctx.createLinearGradient(LX - 26, 0, LX + 26, 0); bg2.addColorStop(0, "rgba(255,122,69,0)"); bg2.addColorStop(0.5, `rgba(255,122,69,${fl + 0.08})`); bg2.addColorStop(1, "rgba(255,122,69,0)"); ctx.fillStyle = bg2; ctx.fillRect(LX - 26, 24, 52, 386); }
         for (const d of dots) if (d.bad) { ctx.fillStyle = "rgba(255,77,109,.16)"; ctx.beginPath(); ctx.arc(d.x, d.y, 14, 0, 7); ctx.fill(); }
@@ -181,7 +185,7 @@ export function DosGame() {
       for (const z of tars) { const k = clock - z.t; ctx.save(); ctx.globalAlpha = Math.min(1, z.life - k); const g = ctx.createRadialGradient(z.x, z.y, 6, z.x, z.y, 95); g.addColorStop(0, "rgba(180,120,255,.42)"); g.addColorStop(1, "rgba(180,120,255,.05)"); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(z.x, z.y, 95, 0, 7); ctx.fill(); ctx.strokeStyle = "rgba(205,160,255,.8)"; ctx.lineWidth = 2; ctx.setLineDash([6, 6]); ctx.lineDashOffset = -clock * 30; ctx.beginPath(); ctx.arc(z.x, z.y, 95 * (0.93 + 0.05 * Math.sin(clock * 4)), 0, 7); ctx.stroke(); ctx.setLineDash([]); ctx.fillStyle = "#ecd9ff"; ctx.font = "800 12px ui-monospace,monospace"; ctx.textAlign = "center"; ctx.fillText("TARPIT", z.x, z.y + 4); ctx.restore(); }
       for (const l of lasers) { const k = clock - l.t; const al = k < 0.15 ? k / 0.15 : Math.max(0, 1 - (k - 0.9) / 0.5); ctx.save(); ctx.globalAlpha = al; const g = ctx.createLinearGradient(0, l.y - 28, 0, l.y + 28); g.addColorStop(0, "rgba(120,255,255,0)"); g.addColorStop(0.5, "rgba(150,255,255,.75)"); g.addColorStop(1, "rgba(120,255,255,0)"); ctx.fillStyle = g; ctx.fillRect(0, l.y - 28, 1000, 56); ctx.fillStyle = "#fff"; ctx.shadowColor = "#8ff"; ctx.shadowBlur = 16; ctx.fillRect(0, l.y - 1.5 + Math.sin(clock * 60), 1000, 3); ctx.restore(); }
       for (const h of honeys) { const k = clock - h.t; ctx.save(); ctx.globalAlpha = Math.min(1, h.life - k); ctx.strokeStyle = "rgba(255,200,80,.6)"; ctx.lineWidth = 1.5; ctx.setLineDash([4, 8]); ctx.beginPath(); ctx.arc(h.x, h.y, 170, 0, 7); ctx.stroke(); ctx.setLineDash([]); ctx.fillStyle = "#3a2a08"; ctx.strokeStyle = "#ffb020"; ctx.lineWidth = 2.5; ctx.shadowColor = "#ffb020"; ctx.shadowBlur = 12; ctx.beginPath(); ctx.arc(h.x, h.y, 14, 0, 7); ctx.fill(); ctx.stroke(); ctx.shadowBlur = 0; ctx.fillStyle = "#ffd24a"; ctx.font = "800 10px ui-monospace,monospace"; ctx.textAlign = "center"; ctx.fillText("HONEYPOT", h.x, h.y + 30); ctx.restore(); }
-      for (const d of dots) { ctx.fillStyle = d.bad ? "#ff4d6d" : "#38e8d0"; ctx.globalAlpha = 0.3; ctx.beginPath(); ctx.arc(d.x - d.vx * 0.04, d.y - d.vy * 0.04, d.bad ? 5 : 4, 0, 7); ctx.fill(); ctx.globalAlpha = 1; ctx.beginPath(); ctx.arc(d.x, d.y, d.bad ? 6 : 4.5, 0, 7); ctx.fill(); if (d.bad && d.x < LX - 20) { ctx.fillStyle = "rgba(255,200,210,.85)"; ctx.font = "600 12px ui-monospace,monospace"; ctx.textAlign = "left"; ctx.fillText("." + d.src, d.x + 8, d.y - 7); } }
+      for (const d of dots) { { const kd: OrbKind = d.bad ? BK[d.src % 4]! : "ok", cl = ORBC[kd]; trail(ctx, kd, d.x - d.vx * 0.09, d.y - d.vy * 0.09, d.x, d.y, cl, clock); orb(ctx, kd, d.x, d.y, d.bad ? 5 : 4.2, cl, clock, Math.atan2(d.vy, d.vx)); } if (d.bad && d.x < LX - 20) { ctx.fillStyle = "rgba(255,200,210,.85)"; ctx.font = "600 12px ui-monospace,monospace"; ctx.textAlign = "left"; ctx.fillText("." + d.src, d.x + 8, d.y - 7); } }
       for (const q of sp) { ctx.globalAlpha = Math.max(0, q.l); ctx.fillStyle = q.c; ctx.fillRect(q.x, q.y, 3, 3); } ctx.globalAlpha = 1;
       for (const r of rings) { const k = (clock - r.t); ctx.strokeStyle = `rgba(255,255,255,${1 - k})`; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(r.x, r.y, k * 900, 0, 7); ctx.stroke(); }
       { // grit overlays: wave banner, ban pop-ups, low-health vignette, scanlines
@@ -209,6 +213,7 @@ export function DosGame() {
           <div className="dg-key"><em><i className="r" />Attacker: click to ban</em><em><i className="t" />Visitor: let through</em><em><i className="d" />Wall: stops most attackers, slows everyone</em><em><i className="w" />Cracked wall: click it to repair</em></div>
           <button className="lb-btn dg-go" onClick={() => ctlReset()}>{"\u25B6"} Start defending</button></div>}
         {h.over && <div className="dg-ov bad"><b>SERVER DOWN</b><span>You scored {h.score}. Banned {h.banned} sources.</span></div>}</div>
+      <OrbKey items={[["ok", "Visitor: let through", "#38e8d0"], ["sqli", "Probe", "#ff4d6d"], ["dos", "Flood", "#ff3d8a"], ["bot", "Botnet", "#ff7a45"], ["xss", "Exploit", "#d56bff"]]} />
       <div className="ds-stats"><div><small>Server health</small><b className={h.health > 60 ? "g" : h.health > 30 ? "y" : "r"}>{h.health}%</b></div><div><small>Score</small><b>{h.score}</b></div><div><small>Wall integrity</small><b className={h.wall > 60 ? "g" : h.wall > 30 ? "y" : "r"}>{h.wall}%</b></div><div><small>Attackers on screen</small><b className="r">{h.rate}</b></div></div>
     </Frame>
   );

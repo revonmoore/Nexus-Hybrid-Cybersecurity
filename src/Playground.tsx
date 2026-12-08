@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import "./playground.css";
-import { grit, Embers, orb } from "./gritfx";
+import { grit, Embers, orb, trail } from "./gritfx";
+import { OrbKey } from "./OrbKey";
 
 /* Interactive attack-and-defend simulation. It runs entirely in the visitor's browser: the packets, rates and
    detections below are generated and evaluated live by this component, and nothing here touches a real network. */
@@ -14,7 +15,7 @@ type Hud = { rate: number; reach: number; blocked: number; health: number; down:
 const W = 1000, H = 520, CX = 70, FW = 430, SX = 700, SY = 260, VX = 880;
 const CLY = [60, 130, 200, 270, 340, 410, 480], ATT = [0, 2, 4, 6], USR = [1, 3, 5];
 const SVC: [string, number][] = [["web", 130], ["api", 260], ["db", 390]];
-const COL: Record<Kind, string> = { ok: "#38e8d0", dos: "#ff4d6d", scan: "#ffb020", sqli: "#ff4d6d", xss: "#d56bff", bot: "#ff7a45" };
+const COL: Record<Kind, string> = { ok: "#38e8d0", dos: "#ff3d8a", scan: "#ffb020", sqli: "#ff4d6d", xss: "#d56bff", bot: "#ff7a45" };
 const PAYLOAD = ["' OR 1=1--", "UNION SELECT *", "'; DROP TABLE", "admin'--"], XSSP = ["<script>", "onerror=alert", "<img src=x>", "javascript:"], PORTS = [21, 22, 23, 25, 53, 80, 110, 139, 443, 445, 3306, 3389, 5432, 8080];
 const BTN: [Kind | "all", string, string][] = [["dos", "Flood it", "DDoS"], ["scan", "Port scan", "recon"], ["sqli", "SQL injection", "WAF"], ["xss", "XSS payload", "WAF"], ["bot", "Botnet beacon", "C2"], ["all", "Everything", "chaos"]];
 
@@ -158,7 +159,7 @@ export default function Playground() {
         ctx.fillStyle = "#e9f1ff"; ctx.font = "700 12px Inter,system-ui,sans-serif"; ctx.textAlign = "center"; ctx.fillText(n.toUpperCase(), VX + 38, y + 4); }
       // packets (additive light so overlapping traffic burns bright)
       ctx.globalCompositeOperation = "lighter";
-      for (const p of pk) { const col = COL[p.kind]; ctx.strokeStyle = col; ctx.globalAlpha = 0.35; ctx.lineWidth = 2; ctx.beginPath(); const bx = place({ ...p, u: Math.max(0, p.u - 26) }); ctx.moveTo(bx[0], bx[1]); ctx.lineTo(p.px, p.py); ctx.stroke(); ctx.globalAlpha = 1; orb(ctx, p.kind, p.px, p.py, p.kind === "dos" ? 3.2 : 4.4, col, clock);
+      for (const p of pk) { const col = COL[p.kind]; { const bx = place({ ...p, u: Math.max(0, p.u - 38) }); trail(ctx, p.kind, bx[0], bx[1], p.px, p.py, col, clock); } orb(ctx, p.kind, p.px, p.py, p.kind === "dos" ? 3.4 : 4.6, col, clock);
         if (p.label && p.px < SX) { ctx.fillStyle = col; ctx.font = "600 11px ui-monospace,monospace"; ctx.textAlign = "left"; ctx.fillText(p.label, p.px + 8, p.py - 8); } }
       for (const q of sp) { ctx.globalAlpha = Math.max(0, q.life); ctx.fillStyle = q.c; ctx.fillRect(q.x, q.y, 2.5, 2.5); } ctx.globalAlpha = 1;
       ctx.globalCompositeOperation = "source-over";
@@ -196,6 +197,7 @@ export default function Playground() {
           <ul className="pg-log" aria-live="polite">{hud.log.map((l) => <li key={l.id} className={l.lv}>{l.msg}</li>)}</ul>
         </aside>
       </div>
+      <OrbKey items={[["ok", "Visitor", "#38e8d0"], ["dos", "Flood", "#ff3d8a"], ["scan", "Port scan", "#ffb020"], ["sqli", "SQL injection", "#ff4d6d"], ["xss", "XSS", "#d56bff"], ["bot", "Botnet beacon", "#ff7a45"]]} />
       <p className="pg-note">Simulation running in your browser. Nothing here touches a real network. Flip Defenses OFF and launch a flood to see what happens without protection.</p>
     </section>
   );

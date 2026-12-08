@@ -46,24 +46,52 @@ export class Smoke {
   draw(ctx: CanvasRenderingContext2D) { for (const q of this.p) { ctx.fillStyle = `rgba(70,76,92,${Math.max(0, q.l) * 0.32})`; ctx.beginPath(); ctx.arc(q.x, q.y, q.r, 0, 7); ctx.fill(); } }
 }
 
-/* Distinct "orb" per traffic type so colours also differ by shape: ok = round glowing orb, sqli = spinning diamond, xss = spinning triangle, scan = crosshair ring, dos = spark star, bot = hexagon */
+/* Traffic orbs: every type has its own silhouette, outline, motion and trail so they read apart even without colour.
+   ok = shaded sphere with orbiting satellite, sqli = forward-pointing dart, xss = warning triangle, scan = radar ring with sweep, dos = starburst, bot = hexagon with blinking core */
 export type OrbKind = "ok" | "dos" | "scan" | "sqli" | "xss" | "bot";
-export function orb(ctx: CanvasRenderingContext2D, kind: OrbKind, x: number, y: number, r: number, col: string, t: number) {
-  ctx.save(); ctx.translate(x, y);
-  const g = ctx.createRadialGradient(0, 0, 0, 0, 0, r * 3.4); g.addColorStop(0, col + "88"); g.addColorStop(1, col + "00"); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, r * 3.4, 0, 7); ctx.fill();
-  ctx.fillStyle = col; ctx.strokeStyle = col; ctx.lineWidth = 1.6;
+export function orb(ctx: CanvasRenderingContext2D, kind: OrbKind, x: number, y: number, r0: number, col: string, t: number, rot = 0) {
+  const r = r0 * 1.3; ctx.save(); ctx.translate(x, y);
+  ctx.globalCompositeOperation = "lighter"; const g = ctx.createRadialGradient(0, 0, 0, 0, 0, r * 3.6); g.addColorStop(0, col + "77"); g.addColorStop(1, col + "00"); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, r * 3.6, 0, 7); ctx.fill();
+  ctx.globalCompositeOperation = "source-over"; ctx.lineJoin = "round"; ctx.lineWidth = 1.4; ctx.strokeStyle = "rgba(255,255,255,.85)"; ctx.fillStyle = col;
   if (kind === "ok") {
-    ctx.beginPath(); ctx.arc(0, 0, r, 0, 7); ctx.fill(); ctx.globalAlpha = 0.5; ctx.beginPath(); ctx.arc(0, 0, r * 1.7 + Math.sin(t / 250) * 0.6, 0, 7); ctx.stroke(); ctx.globalAlpha = 0.9; ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.arc(-r * 0.3, -r * 0.3, r * 0.35, 0, 7); ctx.fill();
+    const s = ctx.createRadialGradient(-r * 0.35, -r * 0.35, 0, 0, 0, r); s.addColorStop(0, "#ffffff"); s.addColorStop(0.45, col); s.addColorStop(1, "rgba(0,50,50,.95)"); ctx.fillStyle = s; ctx.beginPath(); ctx.arc(0, 0, r, 0, 7); ctx.fill(); ctx.stroke();
+    const a = t / 300; ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.arc(Math.cos(a) * r * 1.9, Math.sin(a) * r * 1.9, r * 0.28, 0, 7); ctx.fill();
   } else if (kind === "sqli") {
-    ctx.rotate(t / 240); ctx.beginPath(); ctx.moveTo(0, -r * 1.7); ctx.lineTo(r * 0.85, 0); ctx.lineTo(0, r * 1.7); ctx.lineTo(-r * 0.85, 0); ctx.closePath(); ctx.fill(); ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.arc(0, 0, r * 0.35, 0, 7); ctx.fill();
+    ctx.rotate(rot); ctx.beginPath(); ctx.moveTo(r * 2, 0); ctx.lineTo(-r, -r * 0.95); ctx.lineTo(-r * 0.35, 0); ctx.lineTo(-r, r * 0.95); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.arc(r * 0.35, 0, r * 0.28, 0, 7); ctx.fill();
   } else if (kind === "xss") {
-    ctx.rotate(-t / 300); ctx.beginPath(); for (let i = 0; i < 3; i++) { const a = i * 2.0944 - 1.5708; i ? ctx.lineTo(Math.cos(a) * r * 1.6, Math.sin(a) * r * 1.6) : ctx.moveTo(Math.cos(a) * r * 1.6, Math.sin(a) * r * 1.6); } ctx.closePath(); ctx.fill(); ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.arc(0, 0, r * 0.3, 0, 7); ctx.fill();
+    ctx.rotate(Math.sin(t / 220) * 0.25); ctx.beginPath(); ctx.moveTo(0, -r * 1.6); ctx.lineTo(r * 1.5, r * 1.1); ctx.lineTo(-r * 1.5, r * 1.1); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.fillStyle = "#1a0830"; ctx.fillRect(-r * 0.14, -r * 0.65, r * 0.28, r * 1.0); ctx.beginPath(); ctx.arc(0, r * 0.65, r * 0.17, 0, 7); ctx.fill();
   } else if (kind === "scan") {
-    ctx.rotate(t / 500); ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(0, 0, r * 1.1, 0, 7); ctx.stroke(); ctx.beginPath(); ctx.moveTo(-r * 1.9, 0); ctx.lineTo(-r * 0.6, 0); ctx.moveTo(r * 0.6, 0); ctx.lineTo(r * 1.9, 0); ctx.moveTo(0, -r * 1.9); ctx.lineTo(0, -r * 0.6); ctx.moveTo(0, r * 0.6); ctx.lineTo(0, r * 1.9); ctx.stroke(); ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.arc(0, 0, r * 0.25, 0, 7); ctx.fill();
+    ctx.fillStyle = "rgba(10,10,20,.8)"; ctx.beginPath(); ctx.arc(0, 0, r, 0, 7); ctx.fill(); ctx.strokeStyle = col; ctx.lineWidth = 2.4; ctx.stroke();
+    ctx.rotate(t / 350); ctx.strokeStyle = "#fff"; ctx.lineWidth = 2.4; ctx.beginPath(); ctx.arc(0, 0, r, 0, 1.4); ctx.stroke(); ctx.strokeStyle = col; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.moveTo(-r * 1.9, 0); ctx.lineTo(-r * 1.25, 0); ctx.moveTo(r * 1.25, 0); ctx.lineTo(r * 1.9, 0); ctx.moveTo(0, -r * 1.9); ctx.lineTo(0, -r * 1.25); ctx.moveTo(0, r * 1.25); ctx.lineTo(0, r * 1.9); ctx.stroke(); ctx.fillStyle = col; ctx.beginPath(); ctx.arc(0, 0, r * 0.3, 0, 7); ctx.fill();
   } else if (kind === "dos") {
-    ctx.rotate(t / 180); ctx.beginPath(); for (let i = 0; i < 8; i++) { const a = i * 0.7854, rr = i % 2 ? r * 0.55 : r * 1.9; i ? ctx.lineTo(Math.cos(a) * rr, Math.sin(a) * rr) : ctx.moveTo(Math.cos(a) * rr, Math.sin(a) * rr); } ctx.closePath(); ctx.fill();
+    ctx.rotate(t / 260); ctx.beginPath(); for (let i = 0; i < 16; i++) { const a = i * 0.3927, rr = i % 2 ? r * 1.1 : r * 2; i ? ctx.lineTo(Math.cos(a) * rr, Math.sin(a) * rr) : ctx.moveTo(Math.cos(a) * rr, Math.sin(a) * rr); } ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.arc(0, 0, r * 0.5, 0, 7); ctx.fill();
   } else {
-    ctx.rotate(t / 400); ctx.beginPath(); for (let i = 0; i < 6; i++) { const a = i * 1.0472; i ? ctx.lineTo(Math.cos(a) * r * 1.4, Math.sin(a) * r * 1.4) : ctx.moveTo(Math.cos(a) * r * 1.4, Math.sin(a) * r * 1.4); } ctx.closePath(); ctx.fill(); ctx.fillStyle = "#1a0a05"; ctx.beginPath(); ctx.arc(0, 0, r * 0.55, 0, 7); ctx.fill();
+    ctx.beginPath(); for (let i = 0; i < 6; i++) { const a = i * 1.0472 + 0.5236; i ? ctx.lineTo(Math.cos(a) * r * 1.5, Math.sin(a) * r * 1.5) : ctx.moveTo(Math.cos(a) * r * 1.5, Math.sin(a) * r * 1.5); } ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.fillStyle = "#1a0a05"; ctx.beginPath(); ctx.arc(0, 0, r * 0.7, 0, 7); ctx.fill(); ctx.fillStyle = Math.floor(t / 280) % 2 ? "#fff" : col; ctx.beginPath(); ctx.arc(0, 0, r * 0.28, 0, 7); ctx.fill();
   }
+  ctx.restore();
+}
+export function trail(ctx: CanvasRenderingContext2D, kind: OrbKind, x0: number, y0: number, x1: number, y1: number, col: string, t: number) {
+  const dx = x1 - x0, dy = y1 - y0, L = Math.hypot(dx, dy) || 1, nx = -dy / L, ny = dx / L; ctx.save(); ctx.strokeStyle = col; ctx.fillStyle = col; ctx.lineCap = "round";
+  if (kind === "ok") { const g = ctx.createLinearGradient(x0, y0, x1, y1); g.addColorStop(0, col + "00"); g.addColorStop(1, col + "cc"); ctx.strokeStyle = g; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke(); }
+  else if (kind === "sqli") { ctx.lineWidth = 1.8; ctx.globalAlpha = 0.85; const n = Math.max(3, Math.floor(L / 6)); ctx.beginPath(); for (let i = 0; i <= n; i++) { const f = i / n, o = (i % 2 ? -1 : 1) * 3.2 * f; const px = x0 + dx * f + nx * o, py = y0 + dy * f + ny * o; i ? ctx.lineTo(px, py) : ctx.moveTo(px, py); } ctx.stroke(); }
+  else if (kind === "xss") { const n = Math.max(2, Math.floor(L / 8)); for (let i = 0; i < n; i++) { const f = i / n; ctx.globalAlpha = 0.15 + f * 0.7; ctx.fillRect(x0 + dx * f - 2, y0 + dy * f - 2, 4, 4); } }
+  else if (kind === "scan") { ctx.setLineDash([4, 5]); ctx.lineDashOffset = -t / 60; ctx.lineWidth = 1.6; ctx.globalAlpha = 0.8; ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke(); }
+  else if (kind === "dos") { for (let i = 0; i < 7; i++) { const f = (i * 0.14 + (t / 500) % 0.14) % 1, o = Math.sin(i * 7 + t / 90) * 6; ctx.globalAlpha = f; ctx.fillRect(x0 + dx * f + nx * o, y0 + dy * f + ny * o, 2.6, 2.6); } }
+  else { ctx.globalAlpha = 0.25; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke(); const n = Math.max(2, Math.floor(L / 9)); for (let i = 0; i < n; i++) { const f = i / n; ctx.globalAlpha = 0.2 + f * 0.7; ctx.beginPath(); ctx.arc(x0 + dx * f, y0 + dy * f, 1.9, 0, 7); ctx.fill(); } }
+  ctx.restore();
+}
+
+/* Cheap shapes for crowds of packets (Attack Lab): one silhouette per attack type */
+export type MiniShape = "dart" | "star" | "ring" | "hex" | "diamond" | "tri" | "plus" | "capsule" | "x";
+export function mini(ctx: CanvasRenderingContext2D, shape: MiniShape, x: number, y: number, s: number, rot: number, t: number) {
+  ctx.save(); ctx.translate(x, y); ctx.beginPath();
+  if (shape === "dart") { ctx.rotate(rot); ctx.moveTo(s * 1.5, 0); ctx.lineTo(-s * 0.9, -s * 0.8); ctx.lineTo(-s * 0.3, 0); ctx.lineTo(-s * 0.9, s * 0.8); ctx.closePath(); ctx.fill(); }
+  else if (shape === "star") { ctx.rotate(t / 300); for (let i = 0; i < 8; i++) { const a = i * 0.7854, r = i % 2 ? s * 0.6 : s * 1.6; i ? ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r) : ctx.moveTo(Math.cos(a) * r, Math.sin(a) * r); } ctx.closePath(); ctx.fill(); }
+  else if (shape === "ring") { ctx.strokeStyle = ctx.fillStyle as string; ctx.lineWidth = Math.max(1.2, s * 0.35); ctx.arc(0, 0, s * 0.9, 0, 7); ctx.stroke(); }
+  else if (shape === "hex") { for (let i = 0; i < 6; i++) { const a = i * 1.0472; i ? ctx.lineTo(Math.cos(a) * s * 1.15, Math.sin(a) * s * 1.15) : ctx.moveTo(Math.cos(a) * s * 1.15, Math.sin(a) * s * 1.15); } ctx.closePath(); ctx.fill(); }
+  else if (shape === "diamond") { ctx.moveTo(0, -s * 1.4); ctx.lineTo(s * 0.95, 0); ctx.lineTo(0, s * 1.4); ctx.lineTo(-s * 0.95, 0); ctx.closePath(); ctx.fill(); }
+  else if (shape === "tri") { ctx.rotate(rot); ctx.moveTo(s * 1.4, 0); ctx.lineTo(-s * 0.9, -s); ctx.lineTo(-s * 0.9, s); ctx.closePath(); ctx.fill(); }
+  else if (shape === "capsule") { ctx.rotate(rot); ctx.roundRect(-s * 1.6, -s * 0.5, s * 3.2, s, s * 0.5); ctx.fill(); }
+  else { ctx.rotate(shape === "x" ? 0.7854 + t / 500 : t / 500); ctx.rect(-s * 0.32, -s, s * 0.64, s * 2); ctx.rect(-s, -s * 0.32, s * 2, s * 0.64); ctx.fill(); }
   ctx.restore();
 }

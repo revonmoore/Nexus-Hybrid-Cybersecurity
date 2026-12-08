@@ -55,3 +55,7 @@
 /* Defend the server: weapon bar */
 .dg-wp{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:4px 0 14px}.dg-wp>b{font-size:16px;letter-spacing:.08em;text-transform:uppercase;color:rgba(233,241,255,.75);margin-right:4px}.dg-wp>span{flex-basis:100%;font-size:15px;color:rgba(233,241,255,.7)}
 .dg-w{transition:background .25s,border-color .25s,box-shadow .25s}.dg-w.on{background:linear-gradient(135deg,rgba(56,232,208,.28),rgba(120,120,255,.22))!important;border-color:var(--primary)!important;box-shadow:0 0 16px rgba(56,232,208,.3)}
+.orb-key{display:flex;flex-wrap:wrap;gap:8px 18px;margin:12px 4px 0;font-size:13.5px;color:rgba(233,241,255,.85)}
+.orb-key span{display:inline-flex;align-items:center;gap:7px}
+.orb-key svg{width:24px;height:24px;flex:none;overflow:visible}
+.shape-ico{width:17px;height:17px;vertical-align:-4px;margin-right:7px;overflow:visible}
