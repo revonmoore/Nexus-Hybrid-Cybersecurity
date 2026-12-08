@@ -15,3 +15,4 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
 )
 import './polish.css'
 import './motion2.css'
+import './consolespace.css'
