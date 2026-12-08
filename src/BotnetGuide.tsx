@@ -29,24 +29,51 @@ const STEPS = [
 export function BotnetExplainer() {
   const [i, setI] = useState(0); const s = STEPS[i]!;
   useEffect(() => { const t = window.setInterval(() => setI((x) => (x + 1) % 4), 6500); return () => window.clearInterval(t); }, []);
-  const bots = Array.from({ length: 9 }, (_, k) => ({ x: 70 + (k % 3) * 70, y: 40 + Math.floor(k / 3) * 60 }));
+  const bots = Array.from({ length: 9 }, (_, k) => ({ x: 62 + (k % 3) * 68, y: 92 + Math.floor(k / 3) * 62, r: Math.floor(k / 3) }));
+  const zone = (on: boolean) => ({ fill: on ? `${s.c}14` : "rgba(255,255,255,.025)", stroke: on ? s.c : "rgba(255,255,255,.14)" });
+  const NOTE = ["Malware spreads quietly", "Bots check in with their controller", "The controller gives orders", "Every bot attacks at the same moment"];
   return (
     <div className="nm-card">
       <h2>First, what is a botnet?</h2>
       <div className="sub">A botnet is a network of infected devices that an attacker controls remotely. Click a step, or let it play.</div>
       <div className="bg-steps">{STEPS.map((x, k) => <button key={k} className={"bg-step" + (i === k ? " on" : "")} style={{ "--c": x.c } as React.CSSProperties} onClick={() => setI(k)}>{x.t}</button>)}</div>
-      <svg viewBox="0 0 520 220" className="bg-svg" role="img" aria-label={s.t}>
-        <defs><marker id="bgarr" markerWidth="8" markerHeight="8" refX="6" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8z" fill={s.c} /></marker></defs>
-        <text x="70" y="18" fill="#8fa2c9" fontSize="11" fontFamily="monospace">INFECTED BOTS</text>
-        <text x="228" y="18" fill="#8fa2c9" fontSize="11" fontFamily="monospace">ATTACKER</text>
-        <text x="410" y="18" fill="#8fa2c9" fontSize="11" fontFamily="monospace">TARGET</text>
-        {bots.map((b, k) => <g key={k}><rect x={b.x - 14} y={b.y - 10} width="28" height="20" rx="4" fill="#0c1430" stroke={i === 0 ? s.c : "#6b7cb0"} strokeWidth="1.5" />{i >= 1 && <circle cx={b.x} cy={b.y} r="3" fill="#ff4d6d" />}</g>)}
-        <rect x="222" y="86" width="70" height="46" rx="8" fill="#0c1430" stroke={i === 1 || i === 2 ? s.c : "#6b7cb0"} strokeWidth="2" /><text x="257" y="114" textAnchor="middle" fill="#e9f1ff" fontSize="11" fontFamily="monospace">COMMAND</text>
-        <rect x="400" y="86" width="80" height="46" rx="8" fill="#0c1430" stroke={i === 3 ? s.c : "#6b7cb0"} strokeWidth="2" /><text x="440" y="114" textAnchor="middle" fill="#e9f1ff" fontSize="11" fontFamily="monospace">SERVER</text>
-        {i === 1 && bots.map((b, k) => <line key={k} x1={b.x + 14} y1={b.y} x2="222" y2="109" stroke={s.c} strokeWidth="1.2" strokeDasharray="4 5" markerEnd="url(#bgarr)"><animate attributeName="stroke-dashoffset" from="18" to="0" dur="1.2s" repeatCount="indefinite" /></line>)}
-        {i === 2 && bots.map((b, k) => <line key={k} x1="222" y1="109" x2={b.x + 14} y2={b.y} stroke={s.c} strokeWidth="1.2" strokeDasharray="4 5" markerEnd="url(#bgarr)"><animate attributeName="stroke-dashoffset" from="0" to="18" dur="1.2s" repeatCount="indefinite" /></line>)}
-        {i === 3 && bots.map((b, k) => <line key={k} x1={b.x + 14} y1={b.y} x2="400" y2="109" stroke={s.c} strokeWidth="2" strokeDasharray="6 5" markerEnd="url(#bgarr)"><animate attributeName="stroke-dashoffset" from="22" to="0" dur=".6s" repeatCount="indefinite" /></line>)}
-        {i === 0 && <text x="300" y="170" fill={s.c} fontSize="12" fontFamily="monospace">malware spreads quietly</text>}
+      <svg viewBox="0 0 640 300" className="bg-svg" role="img" aria-label={s.t}>
+        <defs>
+          <marker id="bgarr" markerWidth="8" markerHeight="8" refX="6" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8z" fill={s.c} /></marker>
+          <filter id="bgglow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="3" result="b" /><feMerge><feMergeNode in="b" /><feMergeNode in="SourceGraphic" /></feMerge></filter>
+        </defs>
+        <rect x="14" y="36" width="236" height="228" rx="14" strokeDasharray="5 6" {...zone(i <= 1)} />
+        <rect x="270" y="36" width="120" height="228" rx="14" strokeDasharray="5 6" {...zone(i === 1 || i === 2)} />
+        <rect x="410" y="36" width="216" height="228" rx="14" strokeDasharray="5 6" {...zone(i === 3)} />
+        <text x="132" y="28" textAnchor="middle" fill="#8fa2c9" fontSize="12" fontFamily="monospace" letterSpacing="2">INFECTED BOTS</text>
+        <text x="330" y="28" textAnchor="middle" fill="#8fa2c9" fontSize="12" fontFamily="monospace" letterSpacing="2">ATTACKER</text>
+        <text x="518" y="28" textAnchor="middle" fill="#8fa2c9" fontSize="12" fontFamily="monospace" letterSpacing="2">TARGET</text>
+        {i === 1 && bots.map((b, k) => <path key={"u" + k} d={`M${b.x + 20},${b.y} L282,150`} stroke={s.c} strokeOpacity=".35" strokeWidth="1.2" fill="none" strokeDasharray="3 5" />)}
+        {i === 2 && bots.map((b, k) => <path key={"d" + k} d={`M378,150 L${b.x + 20},${b.y}`} stroke={s.c} strokeOpacity=".35" strokeWidth="1.2" fill="none" strokeDasharray="3 5" />)}
+        {i === 3 && bots.map((b, k) => <path key={"a" + k} d={`M${b.x + 20},${b.y} Q340,${b.r === 0 ? 62 : 250} 462,150`} stroke={s.c} strokeOpacity=".3" strokeWidth="1.2" fill="none" />)}
+        {i === 1 && bots.map((b, k) => <circle key={"p" + k} r="3.4" fill={s.c} filter="url(#bgglow)"><animateMotion dur="1.8s" begin={`${(k * 0.2).toFixed(1)}s`} repeatCount="indefinite" path={`M${b.x + 20},${b.y} L282,150`} /></circle>)}
+        {i === 2 && bots.map((b, k) => <circle key={"q" + k} r="3.4" fill={s.c} filter="url(#bgglow)"><animateMotion dur="1.8s" begin={`${(k * 0.2).toFixed(1)}s`} repeatCount="indefinite" path={`M378,150 L${b.x + 20},${b.y}`} /></circle>)}
+        {i === 3 && bots.map((b, k) => [0, 0.45].map((o) => <circle key={"x" + k + o} r="3.6" fill={s.c} filter="url(#bgglow)"><animateMotion dur=".9s" begin={`${(k * 0.07 + o).toFixed(2)}s`} repeatCount="indefinite" path={`M${b.x + 20},${b.y} Q340,${b.r === 0 ? 62 : 250} 462,150`} /></circle>))}
+        {bots.map((b, k) => { const inf = i >= 1 || i === 0; return (
+          <g key={k}>
+            {i === 0 && <circle cx={b.x} cy={b.y} r="18" fill="none" stroke={s.c} strokeWidth="1.5"><animate attributeName="r" values="16;30" dur="2.4s" begin={`${(k * 0.28).toFixed(2)}s`} repeatCount="indefinite" /><animate attributeName="opacity" values=".7;0" dur="2.4s" begin={`${(k * 0.28).toFixed(2)}s`} repeatCount="indefinite" /></circle>}
+            <line x1={b.x} y1={b.y - 14} x2={b.x} y2={b.y - 20} stroke={inf && i > 0 ? "#ff4d6d" : "#6b7cb0"} strokeWidth="1.6" /><circle cx={b.x} cy={b.y - 22} r="2" fill={i > 0 ? "#ff4d6d" : "#6b7cb0"} />
+            <rect x={b.x - 20} y={b.y - 14} width="40" height="28" rx="7" fill="#0c1430" stroke={i === 0 ? s.c : i >= 1 ? "#ff4d6d" : "#6b7cb0"} strokeWidth="1.8" filter={i >= 1 ? "url(#bgglow)" : undefined} />
+            <rect x={b.x - 11} y={b.y - 5} width="7" height="7" rx="1.5" fill={i === 0 ? s.c : "#ffd24a"} /><rect x={b.x + 4} y={b.y - 5} width="7" height="7" rx="1.5" fill={i === 0 ? s.c : "#ffd24a"} />
+          </g>); })}
+        <g>
+          <rect x="282" y="114" width="96" height="72" rx="12" fill="#0c1430" stroke={i === 1 || i === 2 ? s.c : "#6b7cb0"} strokeWidth="2.2" filter={i === 1 || i === 2 ? "url(#bgglow)" : undefined} />
+          <path d="M318,134 a12,12 0 0 1 24,0" fill="none" stroke={i === 1 || i === 2 ? s.c : "#6b7cb0"} strokeWidth="2" /><path d="M312,134 a18,18 0 0 1 36,0" fill="none" stroke={i === 1 || i === 2 ? s.c : "#6b7cb0"} strokeWidth="1.4" opacity=".6" />
+          <circle cx="330" cy="140" r="3" fill={i === 1 || i === 2 ? s.c : "#6b7cb0"} />
+          <text x="330" y="162" textAnchor="middle" fill="#e9f1ff" fontSize="12" fontWeight="700" fontFamily="monospace">COMMAND</text><text x="330" y="177" textAnchor="middle" fill="#8fa2c9" fontSize="10" fontFamily="monospace">C2 server</text>
+        </g>
+        <g style={i === 3 ? { animation: "bgshake .35s linear infinite" } : undefined}>
+          <rect x="468" y="96" width="100" height="108" rx="12" fill="#0c1430" stroke={i === 3 ? "#ff4d6d" : "#6b7cb0"} strokeWidth="2.2" filter={i === 3 ? "url(#bgglow)" : undefined} />
+          {[0, 1, 2].map((r) => <g key={r}><rect x="480" y={108 + r * 24} width="76" height="16" rx="4" fill="#0a1020" stroke={i === 3 ? "#ff4d6d" : "#3b4a78"} strokeWidth="1" /><circle cx="490" cy={116 + r * 24} r="2.6" fill={i === 3 ? "#ff4d6d" : "#3ddc97"} /></g>)}
+          <text x="518" y="192" textAnchor="middle" fill="#e9f1ff" fontSize="12" fontWeight="700" fontFamily="monospace">SERVER</text>
+        </g>
+        {i === 3 && <text x="518" y="226" textAnchor="middle" fill="#ff4d6d" fontSize="12" fontWeight="700" fontFamily="monospace">OVERLOADED</text>}
+        <text x="320" y="288" textAnchor="middle" fill={s.c} fontSize="13" fontFamily="monospace">{NOTE[i]}</text>
       </svg>
       <p className="bg-cap" style={{ borderColor: s.c }}><b style={{ color: s.c }}>{s.t}.</b> {s.d}</p>
       <div className="nm-note"><b>Why this page exists:</b> step 2 is the opening. Bots talk to their controller in a recognisable pattern, so a detector can learn what <i>normal</i> traffic looks like and raise an alarm when a connection behaves differently.</div>

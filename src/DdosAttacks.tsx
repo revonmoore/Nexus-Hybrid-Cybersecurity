@@ -30,6 +30,8 @@ const ATK: Atk[] = [
   { id: "post", name: "Login / POST flood", layer: "Layer 7 (application)", col: "#d56bff", src: "many", vec: { bw: 30, conn: 40, cpu: 145, thr: 70 }, how: "Hammers sign-in or search endpoints that trigger expensive work such as password hashing or database queries.", signal: "Spike in POSTs to one endpoint, many failed logins, database CPU climbing.", best: "Per-client rate limits with a challenge or CAPTCHA on the endpoint.", eff: { waf: 0.82, rate: 0.62, scrub: 0.4 } },
   { id: "bot", name: "Botnet DDoS", layer: "Layer 7, distributed", col: "#ff4d6d", src: "many", vec: { bw: 120, conn: 110, cpu: 120, thr: 110 }, how: "Thousands of infected devices attack together, each at a modest rate. No single source looks suspicious, but together they swamp every resource.", signal: "Traffic from huge numbers of unrelated addresses, each under any simple limit, all at the same time.", best: "Edge scrubbing with behavior analysis. Per-IP limits barely help because each bot is quiet.", eff: { scrub: 0.8, waf: 0.7, rate: 0.2 } },
 ];
+const DCOL: Record<Def, string> = { rate: "#ffd166", syn: "#4cc9f0", timeout: "#7bf15a", scrub: "#9b8cff", waf: "#d56bff", filter: "#38e8d0" };
+const DSHORT: Record<Def, string> = { rate: "RATE", syn: "SYN", timeout: "TIMEOUT", scrub: "EDGE", waf: "WAF", filter: "FILTER" };
 const clamp = (n: number) => Math.max(0, Math.min(160, n));
 const reduce = (a: Atk, on: Set<Def>) => 1 - [...on].reduce((p, d) => p * (1 - (a.eff[d] ?? 0)), 1);
 
@@ -60,7 +62,7 @@ export function AttackLab() {
     let sc = fit(); const rs = () => { sc = fit(); }; addEventListener("resize", rs);
     let vis = true; const io = new IntersectionObserver(([e]) => { vis = !!e?.isIntersecting; }, { threshold: 0.1 }); io.observe(c);
     type P = { x: number; y: number; vx: number; vy: number; col: string; big: boolean; fromRef?: boolean; cut: boolean };
-    let ps: P[] = []; let raf = 0, last = performance.now(), hudT = 0, clock = 0;
+    let ps: P[] = []; let sparks: { x: number; y: number; vx: number; vy: number; l: number; c: string }[] = []; let flashes: { y: number; t: number; c: string }[] = []; let raf = 0, last = performance.now(), hudT = 0, clock = 0;
     const att = Array.from({ length: 28 }, () => ({ x: 40 + Math.random() * 250, y: 28 + Math.random() * 250 }));
     const refl = Array.from({ length: 8 }, (_, i) => ({ x: 330 + (i % 2) * 70, y: 30 + i * 32 }));
     const SX = 660, SY = 150;
@@ -85,7 +87,7 @@ export function AttackLab() {
       ps.forEach((p) => {
         p.x += p.vx * dt; p.y += p.vy * dt;
         if (p.fromRef) { const r = refl.find((q) => Math.hypot(q.x - p.x, q.y - p.y) < 14); if (r && a) { p.fromRef = false; p.big = true; const dx = SX - 60 - r.x, dy = SY - r.y; const L = Math.hypot(dx, dy); p.vx = dx / L * 300; p.vy = dy / L * 300; p.cut = Math.random() < reduce(a, st.current.on); } }
-        if (p.cut && p.x > 560) p.x = 99999;
+        { const lay = DEF.filter((q) => st.current.on.has(q.k)); const wl = 566 - Math.max(1, lay.length) * 15; if (p.cut && lay.length && p.x > wl + 4) { const c = DCOL[lay[Math.floor(Math.random() * lay.length)]!.k]; for (let k = 0; k < 3; k++) sparks.push({ x: p.x, y: p.y, vx: -40 - Math.random() * 120, vy: (Math.random() - 0.5) * 160, l: 1, c }); if (Math.random() < 0.3) flashes.push({ y: p.y, t: clock, c }); p.x = 99999; } }
       });
       ps = ps.filter((p) => p.x < SX - 50 && p.x > -20 && p.y > -20 && p.y < H + 20); if (ps.length > 600) ps = ps.slice(-600);
       // draw
@@ -94,7 +96,16 @@ export function AttackLab() {
       ctx.font = "700 11px 'JetBrains Mono',monospace"; ctx.textAlign = "left"; ctx.fillStyle = "rgba(255,120,120,.6)"; ctx.fillText(a ? (a.src === "single" ? "ONE SOURCE" : a.src === "reflect" ? "SPOOFED SOURCE + REFLECTORS" : "MANY SOURCES") : "TRAFFIC SOURCES", 12, 16); if (!a) { ctx.textAlign = "center"; ctx.fillStyle = "rgba(233,241,255,.75)"; ctx.font = "600 17px Inter,sans-serif"; ctx.fillText("Pick an attack above to start the simulation", W * 0.42, SY - 4); ctx.fillStyle = "rgba(233,241,255,.5)"; ctx.font = "500 13px Inter,sans-serif"; ctx.fillText("Then switch on defenses and watch the server meters", W * 0.42, SY + 20); ctx.textAlign = "left"; }
       ctx.fillStyle = "rgba(76,201,240,.6)"; ctx.fillText("YOUR SERVER", SX - 40, 16);
       // shield (edge defenses)
-      const sh = d.has("scrub") || d.has("filter"); if (sh) { ctx.strokeStyle = "rgba(76,201,240,.7)"; ctx.lineWidth = 3; ctx.setLineDash([10, 8]); ctx.beginPath(); ctx.moveTo(560, 30); ctx.lineTo(560, H - 20); ctx.stroke(); ctx.setLineDash([]); ctx.fillStyle = "rgba(76,201,240,.7)"; ctx.fillText(d.has("scrub") ? "EDGE FILTER" : "INGRESS FILTER", 500, H - 4); }
+      { // defense wall: one brick layer per active defense, each in its own colour
+        const lay = DEF.filter((q) => d.has(q.k)); const n = lay.length; const wl = 566 - Math.max(1, n) * 15;
+        if (!n) { ctx.strokeStyle = "rgba(255,255,255,.22)"; ctx.setLineDash([6, 8]); ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(552, 30); ctx.lineTo(552, H - 20); ctx.stroke(); ctx.setLineDash([]); ctx.textAlign = "center"; ctx.fillStyle = "rgba(255,255,255,.4)"; ctx.font = "700 10px 'JetBrains Mono',monospace"; ctx.fillText("NO DEFENSES: WIDE OPEN", 552, H - 4); }
+        else { lay.forEach((q, li) => { const x0 = wl + li * 15, col = DCOL[q.k]; ctx.save(); ctx.beginPath(); ctx.rect(x0, 28, 12, H - 50); ctx.clip(); ctx.fillStyle = "rgba(8,14,30,.95)"; ctx.fillRect(x0, 28, 12, H - 50); ctx.globalAlpha = 0.38 + 0.08 * Math.sin(clock * 2 + li); ctx.fillStyle = col; ctx.fillRect(x0, 28, 12, H - 50); ctx.globalAlpha = 1; ctx.strokeStyle = "rgba(0,0,0,.5)"; ctx.lineWidth = 1; for (let by = 28, r = 0; by < H - 22; by += 14, r++) { ctx.beginPath(); ctx.moveTo(x0, by); ctx.lineTo(x0 + 12, by); ctx.stroke(); ctx.beginPath(); ctx.moveTo(x0 + (r % 2 ? 4 : 8), by); ctx.lineTo(x0 + (r % 2 ? 4 : 8), by + 14); ctx.stroke(); }
+            for (const f of flashes) { const k = clock - f.t; if (k < 0.25) { ctx.globalAlpha = (1 - k / 0.25) * 0.4; ctx.fillStyle = "#fff"; ctx.fillRect(x0, f.y - 7, 12, 14); } } ctx.globalAlpha = 1; ctx.restore();
+            ctx.strokeStyle = col; ctx.lineWidth = 1.5; ctx.shadowColor = col; ctx.shadowBlur = 8; ctx.strokeRect(x0, 28, 12, H - 50); ctx.shadowBlur = 0;
+            ctx.save(); ctx.translate(x0 + 6, 28 + (H - 50) / 2); ctx.rotate(-Math.PI / 2); ctx.textAlign = "center"; ctx.fillStyle = "#fff"; ctx.font = "800 9px 'JetBrains Mono',monospace"; ctx.fillText(DSHORT[q.k], 0, 3); ctx.restore(); });
+          for (let t = 0; t < 4; t++) { const ty = 28 + t * ((H - 50) / 3); ctx.fillStyle = "#cfd8f5"; ctx.fillRect(wl - 4, ty - 3, 4, 6); ctx.fillRect(566 + 1, ty - 3, 4, 6); }
+          ctx.textAlign = "center"; ctx.fillStyle = "rgba(233,241,255,.7)"; ctx.font = "700 10px 'JetBrains Mono',monospace"; ctx.fillText("DEFENSE WALL \u00B7 " + n + (n === 1 ? " LAYER" : " LAYERS"), wl + (n * 15) / 2, H - 4); }
+        flashes = flashes.filter((f) => clock - f.t < 0.3); for (const q of sparks) { q.x += q.vx * dt; q.y += q.vy * dt; q.l -= dt * 2.2; } sparks = sparks.filter((q) => q.l > 0); for (const q of sparks) { ctx.globalAlpha = Math.max(0, q.l); ctx.fillStyle = q.c; ctx.fillRect(q.x, q.y, 2.5, 2.5); } ctx.globalAlpha = 1; }
       if (a && a.src !== "reflect") { ctx.strokeStyle = "rgba(255,255,255,.06)"; ctx.lineWidth = 1; att.forEach((s, i) => { if (i < (a.src === "single" ? 1 : 28)) { ctx.beginPath(); ctx.moveTo(s.x, s.y); ctx.lineTo(SX - 52, SY); ctx.stroke(); } }); }
       att.forEach((s, i) => { if (a && (a.src !== "single" || i === 0)) { ctx.fillStyle = a.col; ctx.globalAlpha = i < (a.src === "single" ? 1 : 28) ? 0.9 : 0; } else { ctx.fillStyle = "rgba(255,255,255,.2)"; ctx.globalAlpha = i < 4 ? 1 : 0; } ctx.beginPath(); ctx.arc(s.x, s.y, 5, 0, 7); ctx.fill(); }); ctx.globalAlpha = 1;
       if (a?.src === "reflect") refl.forEach((r) => { ctx.strokeStyle = "rgba(255,255,255,.5)"; ctx.lineWidth = 2; ctx.strokeRect(r.x - 9, r.y - 9, 18, 18); });

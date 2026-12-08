@@ -33,10 +33,10 @@ export function PaperPage({ go }: { go?: (id: string) => void }) {
             </div>
           ))}
         </dl>
-        <div className="nm-card" style={{ padding: 20, marginBottom: 16 }}>
+        <div className="nm-card" style={{ padding: "26px 28px", marginBottom: 24 }}>
           {OVERLEAF_URL ? (
             <>
-              <p style={{ marginTop: 0 }}>The paper is written in LaTeX on Overleaf. Overleaf does not allow its pages to be shown inside other sites, so the button opens it in a new tab.</p>
+              <p style={{ margin: "0 0 22px", lineHeight: 1.75 }}>The paper is written in LaTeX on Overleaf. Overleaf does not allow its pages to be shown inside other sites, so the button opens it in a new tab.</p>
               <a className="nm-btn" href={OVERLEAF_URL} target="_blank" rel="noopener noreferrer">Open the paper in Overleaf</a>
             </>
           ) : (

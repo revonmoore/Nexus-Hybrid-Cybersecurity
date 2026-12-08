@@ -20,6 +20,7 @@ const SAMPLES: { n: string; t: string }[] = [
 ];
 
 export function XssExplainer() {
+  const [sel, setSel] = useState<string>(SAMPLES[1]!.n);
   const [text, setText] = useState(SAMPLES[1]!.t);
   const [posted, setPosted] = useState<string | null>(SAMPLES[1]!.t);
   const ps = useMemo(() => (posted === null ? [] : pieces(posted)), [posted]);
@@ -36,7 +37,7 @@ export function XssExplainer() {
         <div><b>3. Visitors run it</b><span>Every visitor's browser obeys the code. It can steal logins or change what the page says.</span></div>
       </div>
       <h3 className="xg-h">Try it yourself</h3>
-      <div className="xg-pick">{SAMPLES.map((s) => <button key={s.n} className="mg-pill" onClick={() => { setText(s.t); setPosted(s.t); }}>{s.n}</button>)}</div>
+      <div className="xg-pick">{SAMPLES.map((s) => <button key={s.n} className={"mg-pill xg-tab" + (sel === s.n ? " on" : "")} aria-pressed={sel === s.n} onClick={() => { setSel(s.n); setText(s.t); setPosted(s.t); }}>{s.n}</button>)}</div>
       <div className="nm-row"><input className="nm-sel xg-in" value={text} onChange={(e) => setText(e.target.value)} aria-label="Comment to post" /><button className="nm-btn" onClick={() => setPosted(text)}>Post comment</button></div>
       {posted !== null && (
         <div className="xg-cmp">

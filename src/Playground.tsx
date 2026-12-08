@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import "./playground.css";
+import { grit, Embers } from "./gritfx";
 
 /* Interactive attack-and-defend simulation. It runs entirely in the visitor's browser: the packets, rates and
    detections below are generated and evaluated live by this component, and nothing here touches a real network. */
@@ -37,7 +38,7 @@ export default function Playground() {
     let later: { t: number; fn: () => void }[] = []; let arr: { t: number; w: number }[] = []; let log: Line[] = []; let lid = 0;
     let health = 100, down = false, blocked = 0, reach = 0, breach = 0, mean = 45, vr = 36, thr = 70, dosFlag = false, throttle = false, strikes = 0, beats: Record<number, number> = {}, scanPorts = new Set<number>(), openSeen = new Set<number>(), c2 = false;
     let nextOk = 0, nextDos = 0, nextScan = 0, nextSql = 0, nextXss = 0, nextBot = 0, fwFlash: { y: number; t: number }[] = [], dbFlash = 0, hist: number[] = [], rate = 0, loadW: { t: number; w: number }[] = [];
-    let clock = 0, lastHud = 0, tick = 0, last = performance.now();
+    let clock = 0, lastHud = 0, tick = 0, last = performance.now(); let ft: { x: number; y: number; t: number; txt: string; c: string }[] = []; const embers = new Embers(FW - 7, FW + 7, 26, H - 26, 26); const cracks = Array.from({ length: 7 }, () => { let x = Math.random() * W, y = Math.random() * H; return Array.from({ length: 6 }, () => { x += (Math.random() - 0.5) * 70; y += (Math.random() - 0.3) * 50; return [x, y] as const; }); });
     const say = (lv: Line["lv"], msg: string) => { const top = log[0]; if (top && top.base === msg) { log = [{ ...top, id: ++lid, n: (top.n ?? 1) + 1, msg: `${msg} ×${(top.n ?? 1) + 1}` }, ...log.slice(1)]; return; } log = [{ id: ++lid, lv, msg, base: msg, n: 1 }, ...log].slice(0, 40); };
     const burst = (x: number, y: number, col: string, n: number) => { for (let i = 0; i < n; i++) { const a = Math.random() * 6.283, s = 40 + Math.random() * 160; sp.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: 1, c: col }); } };
     const ban = (src: number, secs: number) => { banned.set(src, clock + secs * 1000); };
@@ -53,7 +54,7 @@ export default function Playground() {
     api.current = { start, reset: () => { pk = []; sp = []; banned.clear(); for (const k of Object.keys(atk)) delete atk[k as Kind]; health = 100; down = false; blocked = 0; reach = 0; breach = 0; dosFlag = false; throttle = false; later = []; log = []; hist = []; say("info", "Simulation reset"); }, reboot: () => { health = 100; down = false; pk = []; say("good", "Server rebooted"); } };
     say("info", "Network online. Pick an attack.");
 
-    const block = (p: Pk, why: string) => { blocked++; burst(FW, p.cy, "#ffffff", p.kind === "dos" ? 2 : 9); fwFlash.push({ y: p.cy, t: clock }); p.hit = true; if (why) say("good", why); };
+    const block = (p: Pk, why: string) => { blocked++; burst(FW, p.cy, "#ffffff", p.kind === "dos" ? 2 : 9); fwFlash.push({ y: p.cy, t: clock }); if (p.kind !== "dos" || Math.random() < 0.04) ft.push({ x: FW + 12, y: p.cy - 12, t: clock, txt: p.kind === "dos" ? "DROPPED" : p.kind === "scan" ? "PORT CLOSED" : "BLOCKED", c: COL[p.kind] }); p.hit = true; if (why) say("good", why); };
 
     const frame = (now: number) => {
       raf = requestAnimationFrame(frame);
@@ -118,6 +119,9 @@ export default function Playground() {
       const s = c.width / W; ctx.setTransform(s, 0, 0, s, 0, 0); ctx.clearRect(0, 0, W, H);
       const prim = getComputedStyle(document.documentElement).getPropertyValue("--primary").trim() || "#00d8c8";
       ctx.lineWidth = 1.5;
+      // backdrop: faint grid of nodes and drifting data motes
+      ctx.fillStyle = "rgba(255,255,255,.06)"; for (let gx = 25; gx < W; gx += 50) for (let gy = 25; gy < H; gy += 50) ctx.fillRect(gx, gy, 1.6, 1.6);
+      for (let k = 0; k < 14; k++) { const mx = (k * 137 + clock * 0.012 * (1 + (k % 3))) % W, my = (k * 89) % H; ctx.fillStyle = `rgba(56,232,208,${0.06 + (k % 4) * 0.025})`; ctx.fillRect(mx, my, 2, 2); }
       // links
       ctx.strokeStyle = "rgba(255,255,255,.08)"; for (const y of CLY) { ctx.beginPath(); ctx.moveTo(CX, y); ctx.lineTo(FW, y); ctx.lineTo(SX, SY); ctx.stroke(); }
       for (const [, y] of SVC) { ctx.beginPath(); ctx.moveTo(SX, SY); ctx.lineTo(VX, y); ctx.stroke(); }
@@ -128,22 +132,40 @@ export default function Playground() {
       ctx.strokeStyle = def ? prim : "rgba(255,255,255,.25)"; ctx.setLineDash(def ? [] : [6, 6]); ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(FW, 20); ctx.lineTo(FW, H - 20); ctx.stroke(); ctx.setLineDash([]);
       for (const f of fl) { const a = 1 - (clock - f.t) / 350; ctx.fillStyle = `rgba(255,255,255,${a * 0.35})`; ctx.fillRect(FW - 10, f.y - 14, 20, 28); }
       ctx.font = "700 13px Inter,system-ui,sans-serif"; ctx.textAlign = "center"; ctx.fillStyle = def ? prim : "#ff8a8a"; ctx.fillText(def ? "FIREWALL ON" : "FIREWALL OFF", FW, 14);
+      { // energy wall: brick courses, a travelling scan pulse and impact ripples
+        for (let by = 24, r = 0; by < H - 24; by += 14, r++) { ctx.strokeStyle = def ? prim + "55" : "rgba(255,255,255,.1)"; ctx.lineWidth = 1; ctx.strokeRect(FW - 9 + (r % 2) * 4, by, 14, 10); }
+        if (def) { const sy = 20 + ((clock * 0.18) % (H - 40)); const sg = ctx.createLinearGradient(0, sy - 30, 0, sy + 30); sg.addColorStop(0, prim + "00"); sg.addColorStop(0.5, prim + "ff"); sg.addColorStop(1, prim + "00"); ctx.fillStyle = sg; ctx.fillRect(FW - 12, sy - 30, 24, 60); }
+        for (const f of fl) { const k = (clock - f.t) / 350; ctx.strokeStyle = `rgba(255,255,255,${(1 - k) * 0.55})`; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(FW, f.y, 6 + k * 34, 0, 7); ctx.stroke(); }
+        ft = ft.filter((q) => clock - q.t < 800); for (const q of ft) { const k = (clock - q.t) / 800; ctx.globalAlpha = 1 - k; ctx.fillStyle = q.c; ctx.font = "800 11px ui-monospace,monospace"; ctx.textAlign = "left"; ctx.fillText(q.txt, q.x, q.y - k * 18); } ctx.globalAlpha = 1; ctx.textAlign = "center"; }
       // clients
       for (let i = 0; i < CLY.length; i++) { const att = ATT.includes(i), hot = att && Object.keys(atk).length > 0, bn = banned.has(i), y = CLY[i]!; const col = bn ? "#888" : hot ? "#ff4d6d" : att ? "#7b8bb0" : "#38e8d0";
         if (hot && !bn) { const r = 14 + ((clock / 60) % 14); ctx.strokeStyle = `rgba(255,77,109,${1 - (r - 14) / 14})`; ctx.beginPath(); ctx.arc(CX, y, r, 0, 7); ctx.stroke(); }
-        ctx.fillStyle = "#0b1226"; ctx.strokeStyle = col; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(CX, y, 14, 0, 7); ctx.fill(); ctx.stroke();
+        { const w = 24, h = 16, gx = CX - w / 2, gy = y - h / 2 - 2; ctx.save(); ctx.shadowColor = col; ctx.shadowBlur = hot ? 18 : 9; ctx.fillStyle = "#0b1226"; ctx.strokeStyle = col; ctx.lineWidth = 2; ctx.beginPath(); ctx.roundRect(gx, gy, w, h, 3); ctx.fill(); ctx.stroke(); ctx.restore();
+          ctx.fillStyle = col; ctx.globalAlpha = 0.6; for (let k = 0; k < 3; k++) ctx.fillRect(gx + 3, gy + 3 + k * 4, 6 + ((k * 5 + Math.floor(clock / 300 + i)) % 3) * 5, 2); ctx.globalAlpha = 1; ctx.fillRect(CX - 2, gy + h, 4, 3); ctx.fillRect(CX - 8, gy + h + 3, 16, 2);
+          if (bn) { ctx.strokeStyle = "#ff4d6d"; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.moveTo(gx - 2, gy - 2); ctx.lineTo(gx + w + 2, gy + h + 2); ctx.moveTo(gx + w + 2, gy - 2); ctx.lineTo(gx - 2, gy + h + 2); ctx.stroke(); } }
         ctx.fillStyle = col; ctx.font = "600 11px Inter,system-ui,sans-serif"; ctx.textAlign = "right"; ctx.fillText(bn ? "BANNED" : att ? "host " + (i + 1) : "user", CX - 20, y + 4); }
       // server
       const hc = down ? "#ff3b5c" : health > 60 ? "#3dffa0" : health > 30 ? "#ffd24a" : "#ff4d6d";
-      ctx.fillStyle = "#0b1226"; ctx.beginPath(); ctx.arc(SX, SY, 38, 0, 7); ctx.fill(); ctx.strokeStyle = "rgba(255,255,255,.12)"; ctx.lineWidth = 7; ctx.beginPath(); ctx.arc(SX, SY, 38, 0, 7); ctx.stroke();
+      { const aura = ctx.createRadialGradient(SX, SY, 30, SX, SY, 92); aura.addColorStop(0, hc + (down ? "44" : "30")); aura.addColorStop(1, hc + "00"); ctx.fillStyle = aura; ctx.beginPath(); ctx.arc(SX, SY, 92 + (health < 100 ? Math.sin(clock / 120) * 4 : 0), 0, 7); ctx.fill();
+        if (def && !down) { ctx.save(); ctx.strokeStyle = prim; ctx.globalAlpha = 0.55; ctx.lineWidth = 2; ctx.setLineDash([10, 8]); ctx.lineDashOffset = -clock / 40; ctx.beginPath(); ctx.arc(SX, SY, 52, 0, 7); ctx.stroke(); ctx.restore(); } }
+      ctx.save(); ctx.strokeStyle = hc; ctx.globalAlpha = 0.5; ctx.lineWidth = 1.5; for (let k = 0; k < 36; k++) { const a = k / 36 * 6.2832 + clock / 3000, r0 = 46, r1 = k % 3 === 0 ? 55 : 50; ctx.beginPath(); ctx.moveTo(SX + Math.cos(a) * r0, SY + Math.sin(a) * r0); ctx.lineTo(SX + Math.cos(a) * r1, SY + Math.sin(a) * r1); ctx.stroke(); } ctx.restore();
+      ctx.fillStyle = "#0b1226"; ctx.beginPath(); ctx.arc(SX, SY, 38, 0, 7); ctx.fill();
+      { const sw = clock / 700; const g2 = ctx.createConicGradient(sw, SX, SY); g2.addColorStop(0, hc + "55"); g2.addColorStop(0.18, hc + "00"); g2.addColorStop(1, hc + "00"); ctx.fillStyle = g2; ctx.beginPath(); ctx.arc(SX, SY, 38, 0, 7); ctx.fill(); } ctx.strokeStyle = "rgba(255,255,255,.12)"; ctx.lineWidth = 7; ctx.beginPath(); ctx.arc(SX, SY, 38, 0, 7); ctx.stroke();
       ctx.strokeStyle = hc; ctx.lineCap = "round"; ctx.beginPath(); ctx.arc(SX, SY, 38, -Math.PI / 2, -Math.PI / 2 + (health / 100) * 6.283); ctx.stroke(); ctx.lineCap = "butt";
       ctx.fillStyle = hc; ctx.font = "800 18px Inter,system-ui,sans-serif"; ctx.textAlign = "center"; ctx.fillText(down ? "DOWN" : Math.round(health) + "%", SX, SY + 6); ctx.font = "600 11px Inter,system-ui,sans-serif"; ctx.fillStyle = "rgba(233,241,255,.7)"; ctx.fillText("YOUR SERVER", SX, SY + 62);
-      for (const [n, y] of SVC) { const hurt = n === "db" && clock - dbFlash < 900; ctx.fillStyle = hurt ? "#ff4d6d" : "#0b1226"; ctx.strokeStyle = hurt ? "#fff" : "rgba(255,255,255,.28)"; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.roundRect(VX - 6, y - 18, 78, 36, 9); ctx.fill(); ctx.stroke(); ctx.fillStyle = "#e9f1ff"; ctx.font = "700 12px Inter,system-ui,sans-serif"; ctx.textAlign = "center"; ctx.fillText(n.toUpperCase(), VX + 33, y + 4); }
-      // packets
+      for (const [n, y] of SVC) { const hurt = n === "db" && clock - dbFlash < 900; ctx.save(); ctx.shadowColor = hurt ? "#ff4d6d" : "#38e8d0"; ctx.shadowBlur = hurt ? 20 : 8; ctx.fillStyle = hurt ? "#ff4d6d" : "#0b1226"; ctx.strokeStyle = hurt ? "#fff" : "rgba(56,232,208,.55)"; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.roundRect(VX - 6, y - 18, 78, 36, 9); ctx.fill(); ctx.stroke(); ctx.restore();
+        for (let k = 0; k < 3; k++) { ctx.fillStyle = hurt ? "#fff" : Math.floor(clock / (240 + k * 110)) % 2 ? "#3dffa0" : "rgba(61,255,160,.25)"; ctx.fillRect(VX + 2, y - 9 + k * 7, 5, 3); }
+        ctx.fillStyle = "#e9f1ff"; ctx.font = "700 12px Inter,system-ui,sans-serif"; ctx.textAlign = "center"; ctx.fillText(n.toUpperCase(), VX + 38, y + 4); }
+      // packets (additive light so overlapping traffic burns bright)
+      ctx.globalCompositeOperation = "lighter";
       for (const p of pk) { const col = COL[p.kind]; ctx.strokeStyle = col; ctx.globalAlpha = 0.35; ctx.lineWidth = 2; ctx.beginPath(); const bx = place({ ...p, u: Math.max(0, p.u - 26) }); ctx.moveTo(bx[0], bx[1]); ctx.lineTo(p.px, p.py); ctx.stroke(); ctx.globalAlpha = 1; ctx.fillStyle = col; ctx.beginPath(); ctx.arc(p.px, p.py, p.kind === "dos" ? 3.6 : 4.8, 0, 7); ctx.fill();
         if (p.label && p.px < SX) { ctx.fillStyle = col; ctx.font = "600 11px ui-monospace,monospace"; ctx.textAlign = "left"; ctx.fillText(p.label, p.px + 8, p.py - 8); } }
       for (const q of sp) { ctx.globalAlpha = Math.max(0, q.life); ctx.fillStyle = q.c; ctx.fillRect(q.x, q.y, 2.5, 2.5); } ctx.globalAlpha = 1;
+      ctx.globalCompositeOperation = "source-over";
+      if (def) { embers.step(0.016); embers.draw(ctx); }
+      if (health < 55) { const dmg = (1 - health / 55); ctx.save(); ctx.strokeStyle = `rgba(255,70,90,${0.18 + dmg * 0.4})`; ctx.lineWidth = 1.2; for (const c of cracks.slice(0, 2 + Math.ceil(dmg * 5))) { ctx.beginPath(); c.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y))); ctx.stroke(); } ctx.restore(); }
       if (down) { ctx.fillStyle = "rgba(255,40,70,.12)"; ctx.fillRect(0, 0, W, H); }
+      grit(ctx, W, H, { grain: 0.13, scan: 0.07, vig: 0.62 });
     };
     let raf = requestAnimationFrame(frame);
     return () => { cancelAnimationFrame(raf); removeEventListener("resize", fit); io.disconnect(); };
