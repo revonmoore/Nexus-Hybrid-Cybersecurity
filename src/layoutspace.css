@@ -59,3 +59,29 @@
 .orb-key span{display:inline-flex;align-items:center;gap:7px}
 .orb-key svg{width:24px;height:24px;flex:none;overflow:visible}
 .shape-ico{width:17px;height:17px;vertical-align:-4px;margin-right:7px;overflow:visible}
+
+/* Hands-on Playground at medium widths: the canvas gets small, so stack the stats under it instead of squeezing them beside it */
+@media(max-width:1180px){
+  .pg-stage{grid-template-columns:1fr!important}
+  .pg-side{height:auto!important;min-height:0!important;display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  .pg-side>.pg-two,.pg-side>.pg-log{grid-column:1/-1}
+  .pg-log{flex:none!important;min-height:150px;max-height:260px}
+}
+@media(max-width:560px){.pg-side{grid-template-columns:1fr}}
+
+/* Defend the Server start card: stack under the canvas whenever the canvas is too short to hold it (was only below 700px) */
+@media(max-width:1000px){.dg-ov{position:static!important;inset:auto!important;margin-top:12px;padding:16px!important;background:rgba(3,6,15,.6)!important;backdrop-filter:none!important}.dg-ov b{font-size:26px!important}.dg-ov span{font-size:16px!important;max-width:none!important}.dg-hud b{font-size:17px}.dg-hud span{font-size:14px}}
+
+/* Firewall Siege controls: number badge sits above the name, fewer columns when narrow, readable name size */
+.ts-ctl button{padding-top:28px!important}.ts-ctl b{font-size:clamp(14px,1.5vw,16px)!important}
+@media(max-width:900px){.ts-ctl{grid-template-columns:repeat(3,minmax(0,1fr))!important}}
+
+/* XSS "how it works" flow: when stacked, the rotated arrows must be glyph-sized, not full-width (they were 400px tall and covered the steps) */
+@media(max-width:700px){.xg-flow i{justify-self:center;width:auto;line-height:1;margin:-4px 0}}
+
+/* Narrow phones: topology chips and the email header must not run into each other */
+@media(max-width:480px){
+  .nt-hud{font-size:12.5px;letter-spacing:.7px;padding:5px 9px;gap:7px}
+  .nt-hud.tl{left:8px}.nt-hud.tr{right:8px}
+  .mx-from{flex-wrap:wrap}.mx-from>div{flex:1 1 150px;min-width:0}.mx-from b{overflow-wrap:anywhere}.mx-hbtn{margin-left:58px}
+}
