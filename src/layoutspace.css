@@ -292,3 +292,42 @@
   .ag-sw .lb-sw{padding:4px 10px !important;gap:6px !important}
   .ag-sw .lb-sw b{font-size:14px !important}
 }
+
+/* Phone: Live Console and other platform pages use the full width, wrap text instead of cutting it, and show packets as small cards */
+@media (max-width:600px){
+  .pf{padding:10px 0 40px !important}
+  .pf-tl-h{flex-direction:column !important;align-items:flex-start !important;gap:4px !important}
+  .pf-tl-h h2{white-space:normal !important}
+  .pf-tl-r{white-space:normal !important;overflow:visible !important;text-overflow:clip !important;overflow-wrap:anywhere;line-height:1.35}
+  .pf-tabs{flex-wrap:wrap}
+  .pf-tabs button{flex:1 1 30%;font-size:14px !important;padding:8px 6px !important;white-space:normal;line-height:1.2}
+  .pf-ic-v{flex-wrap:wrap !important;font-size:22px !important}
+  .pf-ic-v span{margin-left:0 !important;flex-basis:100%;font-size:11px !important}
+  .pf-table{overflow-x:visible !important}
+  .pf-table .pf-th{display:none !important}
+  .pf-table .pf-scroll{min-width:0 !important;height:min(62dvh,520px) !important;overflow-x:hidden;scrollbar-width:auto !important}
+  .pf-table .pf-scroll::-webkit-scrollbar{width:12px}
+  .pf-tr{grid-template-columns:repeat(6,minmax(0,1fr)) !important;gap:2px 6px !important;padding:8px 6px !important;font-size:13.5px !important;line-height:1.3}
+  .pf-tr>span{display:block !important;min-width:0;overflow-wrap:anywhere}
+  .pf-tr>span:nth-child(1){grid-area:1/1/2/4;opacity:.7}
+  .pf-tr>span:nth-child(7){grid-area:1/4/2/7;text-align:right;font-weight:700}
+  .pf-tr>span:nth-child(2){grid-area:2/1/3/4}
+  .pf-tr>span:nth-child(3){grid-area:2/4/3/7;text-align:right}
+  .pf-tr>span:nth-child(4){grid-area:3/1/4/3;opacity:.75}
+  .pf-tr>span:nth-child(5){grid-area:3/3/4/5;opacity:.75;text-align:center}
+  .pf-tr>span:nth-child(6){grid-area:3/5/4/7;opacity:.75;text-align:right}
+  *{scrollbar-width:auto}
+}
+@media (max-width:600px){
+  .pf-infra-g{grid-template-columns:minmax(0,1fr) !important}
+  .pf-ic-t{flex-wrap:wrap;gap:2px 8px}
+  .pf-ic-t b{white-space:normal !important;overflow:visible !important;text-overflow:clip !important}
+  .pf-ic-d{white-space:normal !important}
+}
+@media (max-width:600px){
+  .nm-grid2,.nm-grid3,.nm-grid{grid-template-columns:minmax(0,1fr) !important}
+  .nm-grid2>*,.nm-grid3>*,.nm-grid>*{min-width:0}
+}
+@media (max-width:600px){
+  .ml-row span{white-space:normal !important;overflow:visible !important;text-overflow:clip !important;overflow-wrap:anywhere}
+}
