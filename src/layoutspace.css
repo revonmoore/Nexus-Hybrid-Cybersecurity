@@ -147,3 +147,22 @@
 
 /* Surprise chip: drawn question-mark badge, centred */
 .dx-sur::before{content:"" !important;display:block;flex:none;width:19px;height:19px;border:0 !important;border-radius:0 !important;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ccircle cx='12' cy='12' r='9.5' fill='%23ffd166' fill-opacity='.16' stroke='%23ffd166' stroke-width='1.8'/%3E%3Cpath d='M8.9 9.4a3.2 3.2 0 0 1 6.2.9c0 2.1-3.1 2.4-3.1 4.3' fill='none' stroke='%23ffd166' stroke-width='2.1' stroke-linecap='round' stroke-linejoin='round'/%3E%3Ccircle cx='12' cy='17.6' r='1.35' fill='%23ffd166'/%3E%3C/svg%3E") center/contain no-repeat}
+
+/* Bit Fighter: weapon combo guide */
+.bf-combos{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin-top:14px}
+.bf-combos>small{grid-column:1/-1;font-size:15px;opacity:.75;letter-spacing:.02em}
+.bf-combos>span{display:flex;flex-direction:column;gap:3px;padding:10px 14px;border-radius:12px;border:1px solid color-mix(in srgb,var(--c) 45%,transparent);background:rgba(255,255,255,.03);transition:background .25s,box-shadow .25s,border-color .25s}
+.bf-combos>span b{font:800 15px 'JetBrains Mono',monospace;color:var(--c);letter-spacing:.04em}
+.bf-combos>span i{font:600 14px 'JetBrains Mono',monospace;font-style:normal;opacity:.9}
+.bf-combos>span em{font-style:normal;font-size:14px;opacity:.75}
+.bf-combos>span.on{background:color-mix(in srgb,var(--c) 16%,transparent);border-color:var(--c);box-shadow:0 0 16px color-mix(in srgb,var(--c) 35%,transparent)}
+.bf-combos>.bf-note{grid-column:1/-1;margin:2px 0 0;font-size:15px;line-height:1.5;opacity:.85}
+
+/* Bit Fighter start screen: fit inside the small canvas on narrow screens */
+@media (max-width:700px){
+  .bf-stage .bb-ov{padding:10px 12px;gap:8px;overflow:auto;justify-content:flex-start}
+  .bf-stage .bb-ov>b{font-size:20px !important;letter-spacing:.06em}
+  .bf-stage .bb-ov>span{font-size:13px !important;line-height:1.4 !important}
+  .bf-stage .bb-ov>small{font-size:11px !important}
+  .bf-stage .bb-ov .bf-diff{gap:6px}
+}
