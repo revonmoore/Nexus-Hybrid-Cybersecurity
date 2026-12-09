@@ -11,6 +11,7 @@ import { orb, grit, type OrbKind } from "./gritfx";
 import { OrbKey, Shape, LvIcon, LV_KIND } from "./OrbKey";
 import "./nocart.css";
 import { FilterBar, byKey, ipKey, has } from "./NocFilter";
+import { useServerList } from "./NocList";
 import { NODES } from "./trafficSim";
 
 const lc = (n: number) => LEVELS[Math.min(5, Math.max(1, n)) - 1]!.color;
@@ -197,8 +198,9 @@ const TABS: [Tab, string, string][] = [["overview", "Overview", "◉"], ["traffi
 export default function NocCenter() {
   const { snap, offline, act, msg, setMsg, hist } = useNoc(); useTick();
   const [tab, setTab] = useState<Tab>("overview"); const [site, setSite] = useState<number | null>(null);
-  const [lvFilter, setLvFilter] = useState<number | null>(null); const [evStatus, setEvStatus] = useState("open");
+  const [lvFilter, setLvFilter] = useState<number | null>(null); const [evStatus, setEvStatus] = useState("unresolved");
   const [evQ, setEvQ] = useState(""), [evCat, setEvCat] = useState("all"), [evSite, setEvSite] = useState("all"), [evSort, setEvSort] = useState("newest"), [evDesc, setEvDesc] = useState(true), [evLimit, setEvLimit] = useState(40);
+  const evList = useServerList<Ev, { levels: { level: number; n: number }[]; categories: { category: string; n: number }[] }>("events", { q: evQ, status: evStatus, category: evCat, site: site !== null ? String(site) : evSite, level: lvFilter ?? 0, sort: evSort, dir: evDesc ? "desc" : "asc", limit: evLimit }, { refresh: snap?.now, enabled: tab === "threats" });
   const [invSort, setInvSort] = useState("status"), [invDesc, setInvDesc] = useState(false), [invSite, setInvSite] = useState("all"), [invLimit, setInvLimit] = useState(80);
   const [dev, setDev] = useState<Dev | null>(null); const [ticket, setTicket] = useState<number | null>(null); const [q, setQ] = useState(""); const [typeF, setTypeF] = useState("all"); const [statF, setStatF] = useState("all");
   const [now, setNow] = useState(new Date()); useEffect(() => { const t = setInterval(() => setNow(new Date()), 1000); return () => clearInterval(t); }, []);
@@ -260,26 +262,24 @@ export default function NocCenter() {
             <Topology snap={snap} site={site} onSite={setSite} onDev={setDev} /><div className="noc-hint">{site === null ? (snap.sites.length ? "CLICK A SITE TO DRILL IN · LINE LABELS ARE LINK CAPACITY" : "NO SITES REGISTERED YET · EVERY DISCOVERED DEVICE IS SHOWN BY ROLE · CLICK A DEVICE FOR DETAILS") : "CLICK A DEVICE FOR DETAILS · BADGE = HIGHEST OPEN THREAT LEVEL · RED BLINK = OFFLINE"}</div></section>}
 
           {tab === "threats" && <>
-            <div className="lvtiles">{LEVELS.map((l) => { const n = snap.by_level.find((b) => b.level === l.n)?.n ?? 0; return <button key={l.n} className={lvFilter === l.n ? "on" : ""} style={{ ["--c" as string]: l.color }} onClick={() => setLvFilter(lvFilter === l.n ? null : l.n)}><LvIcon n={l.n} s={24} /><b>{l.n}</b><span>{l.name}</span><small>{l.hint}</small><em>{n}</em></button>; })}</div>
+            <div className="lvtiles">{LEVELS.map((l) => { const n = (site !== null && evList.facets ? evList.facets.levels : snap.by_level).find((b) => b.level === l.n)?.n ?? 0; return <button key={l.n} className={lvFilter === l.n ? "on" : ""} style={{ ["--c" as string]: l.color }} onClick={() => setLvFilter(lvFilter === l.n ? null : l.n)}><LvIcon n={l.n} s={24} /><b>{l.n}</b><span>{l.name}</span><small>{l.hint}</small><em>{n}</em></button>; })}</div>
             <section className="noc-card"><div className="noc-row"><h2>Event stream</h2></div>
               {(() => {
-                const keyOf: Record<string, (e: Ev) => number | string> = { newest: (e) => Date.parse(e.created_at), level: (e) => e.level, category: (e) => e.category, site: (e) => siteName(e.site_id), status: (e) => e.status };
-                const list = evs.filter((e) => (lvFilter === null || e.level === lvFilter) && (evStatus === "all" || e.status === evStatus) && (evCat === "all" || e.category === evCat) && (evSite === "all" || String(e.site_id ?? 0) === evSite)
-                  && has(`${e.event_id} ${e.message} ${e.category} ${siteName(e.site_id)} ${e.status} L${e.level} ${ln(e.level)} ${e.ticket_id ? "ticket " + e.ticket_id : ""}`, evQ)).sort(byKey(keyOf[evSort]!, evDesc));
-                const cats = [...new Set(evs.map((e) => e.category))].sort(); const noSite = evs.some((e) => e.site_id == null);
-                const active = evQ !== "" || evCat !== "all" || evSite !== "all" || evStatus !== "open" || lvFilter !== null;
+                const list = evList.rows; const cats = evList.facets?.categories ?? []; const noSite = true;
+                const active = evQ !== "" || evCat !== "all" || evSite !== "all" || evStatus !== "unresolved" || lvFilter !== null;
                 return <>
-                  <FilterBar q={evQ} setQ={(v) => { setEvQ(v); setEvLimit(40); }} placeholder="Search message, category, site, #ticket…" noun={`events (latest ${evs.length} loaded)`} shown={Math.min(list.length, evLimit)} total={list.length} all={evs.length} active={active}
-                    onClear={() => { setEvQ(""); setEvCat("all"); setEvSite("all"); setEvStatus("open"); setLvFilter(null); setEvLimit(40); }}
-                    selects={[{ label: "Status", value: evStatus, set: setEvStatus, options: [["open", "Open"], ["acknowledged", "Acknowledged"], ["resolved", "Resolved"], ["all", "All statuses"]] },
-                      { label: "Category", value: evCat, set: setEvCat, options: [["all", "All categories"], ...cats.map((c): [string, string] => [c, c])] },
-                      { label: "Site", value: evSite, set: setEvSite, options: [["all", "All sites"], ...snap.sites.map((x): [string, string] => [String(x.site_id), x.code]), ...(noSite ? [["0", "No site"] as [string, string]] : [])] }]}
-                    sorts={[["newest", "Time"], ["level", "Threat level"], ["category", "Category"], ["site", "Site"], ["status", "Status"]]} sort={evSort} setSort={setEvSort} desc={evDesc} setDesc={setEvDesc} />
+                  <FilterBar q={evQ} setQ={(v) => { setEvQ(v); setEvLimit(40); }} placeholder="Search message, category, site, #ticket, L2…" noun="events" shown={list.length} total={evList.total} all={evList.all} active={active}
+                    onClear={() => { setEvQ(""); setEvCat("all"); setEvSite("all"); setEvStatus("unresolved"); setLvFilter(null); setEvLimit(40); }}
+                    selects={[{ label: "Status", value: evStatus, set: (v) => { setEvStatus(v); setEvLimit(40); }, options: [["unresolved", "Unresolved (open + acknowledged)"], ["open", "Open only"], ["acknowledged", "Acknowledged"], ["resolved", "Resolved"], ["all", "All statuses"]] },
+                      { label: "Category", value: evCat, set: (v) => { setEvCat(v); setEvLimit(40); }, options: [["all", "All categories"], ...cats.map((c): [string, string] => [c.category, `${c.category} (${c.n})`])] },
+                      { label: "Site", value: site !== null ? String(site) : evSite, set: (v) => { setSite(null); setEvSite(v); setEvLimit(40); }, options: [["all", "All sites"], ...snap.sites.map((x): [string, string] => [String(x.site_id), x.code]), ...(noSite ? [["0", "No site"] as [string, string]] : [])] }]}
+                    sorts={[["newest", "Time"], ["level", "Threat level"], ["category", "Category"], ["site", "Site"], ["status", "Status"]]} sort={evSort} setSort={(v) => { setEvSort(v); setEvLimit(40); }} desc={evDesc} setDesc={setEvDesc} />
+                  {evList.err && <div className="noc-msg">{evList.err}</div>}
                   <div className="ntable"><div className="nth ev"><span>LEVEL</span><span>SITE</span><span>CATEGORY</span><span>MESSAGE</span><span>AGE</span><span>ACTIONS</span></div>
-                    {list.slice(0, evLimit).map((e) => <div key={e.event_id} className="ntr ev"><span><Lvl n={e.level} /></span><span>{siteName(e.site_id)}</span><span>{e.category}</span><span title={e.message}>{e.message}</span><span>{ago(e.created_at)}</span>
+                    {list.map((e) => <div key={e.event_id} className="ntr ev"><span><Lvl n={e.level} /></span><span>{siteName(e.site_id)}</span><span>{e.category}</span><span title={e.message}>{e.message}</span><span>{ago(e.created_at)}</span>
                   <span className="acts">{e.ticket_id ? <em className="tag">ticket #{e.ticket_id}</em> : lock(<button onClick={() => act((a) => a.createTicket(`[${ln(e.level)}] ${e.category}: ${e.message}`.slice(0, 160), e.message, e.level, e.device_id))}>Ticket</button>)}{e.status === "open" && lock(<button onClick={() => act((a) => a.setEvent(e.event_id, "acknowledged"))}>Ack</button>)}{e.status !== "resolved" && lock(<button onClick={() => act((a) => a.setEvent(e.event_id, "resolved"))}>Resolve</button>)}{e.status !== "open" && <em className="tag">{e.status}</em>}</span></div>)}
-                    {list.length === 0 && <div className="noc-empty">No events match these filters.</div>}</div>
-                  {list.length > evLimit && <button type="button" className="nbtn ghost nf-more" onClick={() => setEvLimit(evLimit + 40)}>Show more ({list.length - evLimit} left)</button>}
+                    {list.length === 0 && <div className="noc-empty">{evList.loading ? "Loading events…" : "No events match these filters."}</div>}</div>
+                  {evList.total > list.length && <button type="button" className="nbtn ghost nf-more" onClick={() => setEvLimit(evLimit + 40)}>Show more ({evList.total - list.length} left)</button>}
                 </>;
               })()}
             </section>
@@ -348,12 +348,15 @@ function TicketDrawer({ t, snap, canWrite, act, close }: { t: Tk; snap: Snap; ca
 function QueuesView({ snap, canWrite, act }: { snap: Snap; canWrite: boolean; act: (f: (a: NocApi) => Promise<unknown>) => Promise<void> }) {
   const [type, setType] = useState("test.ok"); const [pr, setPr] = useState(3);
   const [jq, setJq] = useState(""), [jSt, setJSt] = useState("all"), [jQu, setJQu] = useState("all"), [jSort, setJSort] = useState("newest"), [jDesc, setJDesc] = useState(true), [jLim, setJLim] = useState(18);
-  const [eq, setEq] = useState(""), [eSt, setESt] = useState("all"), [eLim, setELim] = useState(10); const jobs = snap.jobs ?? [], errs = snap.errors ?? []; const n = (s: string) => snap.queue_stats?.find((x) => x.status === s)?.n ?? 0;
+  const [eq, setEq] = useState(""), [eSt, setESt] = useState("all"), [eLim, setELim] = useState(10);
+  const jobList = useServerList<(typeof snap.jobs & {})[number], { queues: { queue: string; n: number }[]; lanes: { priority: number; n: number }[] }>("jobs", { q: jq, status: jSt, queue: jQu, sort: jSort, dir: jDesc ? "desc" : "asc", limit: jLim }, { refresh: snap.now });
+  const errList = useServerList<(typeof snap.errors & {})[number]>("errors", { q: eq, status: eSt, limit: eLim }, { refresh: snap.now });
+  const jobs = snap.jobs ?? [], errs = snap.errors ?? []; const n = (s: string) => snap.queue_stats?.find((x) => x.status === s)?.n ?? 0;
   const statCol: Record<string, string> = { queued: "#ffd24a", processing: "#3dd5f3", done: "#3dffa0", failed: "#ff3b5c" };
   return <>
     <div className="noc-kpis">{["queued", "processing", "done", "failed"].map((s) => <div key={s} className="nk"><span>{s.toUpperCase()}</span><b style={{ color: statCol[s] }}>{n(s)}</b><small>jobs</small></div>)}<div className="nk"><span>ERROR QUEUE</span><b className={snap.error_stats?.unresolved ? "bad" : ""}>{snap.error_stats?.unresolved ?? 0}</b><small>unresolved of {snap.error_stats?.total ?? 0}</small></div></div>
     <div className="noc-grid2">
-      <section className="noc-card"><h2>Priority lanes <small>jobs waiting, highest first</small></h2><div className="qlanes">{[5, 4, 3, 2, 1].map((p) => { const cnt = (x: number) => jobs.filter((j) => j.priority === x && (j.status === "queued" || j.status === "processing")).length; const mx = Math.max(1, ...[5, 4, 3, 2, 1].map(cnt)); return <div key={p} style={{ ["--c" as string]: lc(p) }}><b>P{p}</b><span>{ln(p)}</span><i><u style={{ width: (cnt(p) / mx) * 100 + "%" }} /></i><em>{cnt(p)}</em></div>; })}</div></section>
+      <section className="noc-card"><h2>Priority lanes <small>jobs waiting, highest first</small></h2><div className="qlanes">{[5, 4, 3, 2, 1].map((p) => { const cnt = (x: number) => jobList.facets?.lanes ? (jobList.facets.lanes.find((l) => l.priority === x)?.n ?? 0) : jobs.filter((j) => j.priority === x && (j.status === "queued" || j.status === "processing")).length; const mx = Math.max(1, ...[5, 4, 3, 2, 1].map(cnt)); return <div key={p} style={{ ["--c" as string]: lc(p) }}><b>P{p}</b><span>{ln(p)}</span><i><u style={{ width: (cnt(p) / mx) * 100 + "%" }} /></i><em>{cnt(p)}</em></div>; })}</div></section>
       <section className="noc-card"><h2>How the queue works</h2><ol className="qhow"><li><b>Enqueue</b><span>Work is added with a priority from 1 to 5.</span></li><li><b>Run</b><span>A worker always takes the highest priority job first.</span></li><li><b>Retry</b><span>A failing job waits 5 s, 10 s, 20 s, then tries again.</span></li><li><b>Error queue</b><span>After its last try it moves to the error queue to requeue or dismiss.</span></li></ol></section>
     </div>
     <section className="noc-card"><h2>Enqueue work</h2><div className="noc-row"><select className="nsel" value={type} onChange={(e) => setType(e.target.value)}>{JOB_TYPES.map((t) => <option key={t}>{t}</option>)}</select>
@@ -364,28 +367,28 @@ function QueuesView({ snap, canWrite, act }: { snap: Snap; canWrite: boolean; ac
     <div className="noc-grid2">
       <section className="noc-card"><h2>Job queue</h2>
         {(() => {
-          const keyOf: Record<string, (j: (typeof jobs)[number]) => number | string> = { newest: (j) => j.job_id, priority: (j) => j.priority, status: (j) => j.status, type: (j) => j.type, tries: (j) => j.attempts };
-          const list = jobs.filter((j) => (jSt === "all" || j.status === jSt) && (jQu === "all" || j.queue === jQu) && has(`#${j.job_id} ${j.job_id} ${j.queue} ${j.type} ${j.status} P${j.priority} ${j.last_error ?? ""}`, jq)).sort(byKey(keyOf[jSort]!, jDesc));
-          const queues = [...new Set(jobs.map((j) => j.queue))].sort(); const active = jq !== "" || jSt !== "all" || jQu !== "all";
+          const list = jobList.rows; const queues = jobList.facets?.queues ?? []; const active = jq !== "" || jSt !== "all" || jQu !== "all";
           return <>
-            <FilterBar q={jq} setQ={(v) => { setJq(v); setJLim(18); }} placeholder="Search id, type, queue, error…" noun="jobs" shown={Math.min(list.length, jLim)} total={list.length} all={jobs.length} active={active} onClear={() => { setJq(""); setJSt("all"); setJQu("all"); setJLim(18); }}
-              selects={[{ label: "Job status", value: jSt, set: setJSt, options: [["all", "All status"], ["queued", "Queued"], ["processing", "Processing"], ["done", "Done"], ["failed", "Failed"]] }, { label: "Queue", value: jQu, set: setJQu, options: [["all", "All queues"], ...queues.map((x): [string, string] => [x, x])] }]}
-              sorts={[["newest", "Job number"], ["priority", "Priority"], ["status", "Status"], ["type", "Type"], ["tries", "Tries"]]} sort={jSort} setSort={setJSort} desc={jDesc} setDesc={setJDesc} />
+            <FilterBar q={jq} setQ={(v) => { setJq(v); setJLim(18); }} placeholder="Search id, type, queue, error, P3…" noun="jobs" shown={list.length} total={jobList.total} all={jobList.all} active={active} onClear={() => { setJq(""); setJSt("all"); setJQu("all"); setJLim(18); }}
+              selects={[{ label: "Job status", value: jSt, set: (v) => { setJSt(v); setJLim(18); }, options: [["all", "All status"], ["queued", "Queued"], ["processing", "Processing"], ["done", "Done"], ["failed", "Failed"]] }, { label: "Queue", value: jQu, set: (v) => { setJQu(v); setJLim(18); }, options: [["all", "All queues"], ...queues.map((x): [string, string] => [x.queue, `${x.queue} (${x.n})`])] }]}
+              sorts={[["newest", "Job number"], ["priority", "Priority"], ["status", "Status"], ["type", "Type"], ["tries", "Tries"]]} sort={jSort} setSort={(v) => { setJSort(v); setJLim(18); }} desc={jDesc} setDesc={setJDesc} />
+            {jobList.err && <div className="noc-msg">{jobList.err}</div>}
             <div className="ntable"><div className="nth job"><span>ID</span><span>QUEUE</span><span>TYPE</span><span>PRI</span><span>STATUS</span><span>TRIES</span></div>
-              {list.slice(0, jLim).map((j) => <div key={j.job_id} className="ntr job" title={j.last_error ?? ""}><span>#{j.job_id}</span><span>{j.queue}</span><span>{j.type}</span><span>{j.priority}</span><span style={{ color: statCol[j.status] }}>● {j.status}{j.status === "queued" && j.attempts > 0 ? " (retry)" : ""}</span><span>{j.attempts}/{j.max_attempts}</span></div>)}{!list.length && <div className="noc-empty">{jobs.length ? "No jobs match these filters." : "Queue is empty."}</div>}</div>
-            {list.length > jLim && <button type="button" className="nbtn ghost nf-more" onClick={() => setJLim(jLim + 18)}>Show more ({list.length - jLim} left)</button>}
+              {list.map((j) => <div key={j.job_id} className="ntr job" title={j.last_error ?? ""}><span>#{j.job_id}</span><span>{j.queue}</span><span>{j.type}</span><span>{j.priority}</span><span style={{ color: statCol[j.status] }}>● {j.status}{j.status === "queued" && j.attempts > 0 ? " (retry)" : ""}</span><span>{j.attempts}/{j.max_attempts}</span></div>)}{!list.length && <div className="noc-empty">{jobList.loading ? "Loading jobs…" : jobList.all ? "No jobs match these filters." : "Queue is empty."}</div>}</div>
+            {jobList.total > list.length && <button type="button" className="nbtn ghost nf-more" onClick={() => setJLim(jLim + 18)}>Show more ({jobList.total - list.length} left)</button>}
           </>;
         })()}</section>
       <section className="noc-card"><h2>Error queue <small>dead letters</small></h2>
         {(() => {
-          const list = errs.filter((e) => (eSt === "all" || e.status === eSt) && has(`#${e.job_id} ${e.type} ${e.queue} ${e.error_message} ${e.status}`, eq));
+          const list = errList.rows;
           return <>
-            {errs.length > 0 && <FilterBar q={eq} setQ={(v) => { setEq(v); setELim(10); }} placeholder="Search job, type, error…" noun="failed jobs" shown={Math.min(list.length, eLim)} total={list.length} all={errs.length} active={eq !== "" || eSt !== "all"} onClear={() => { setEq(""); setESt("all"); setELim(10); }}
-              selects={[{ label: "Error status", value: eSt, set: setESt, options: [["all", "All status"], ["unresolved", "Unresolved"], ["requeued", "Requeued"], ["dismissed", "Dismissed"]] }]} />}
-            {errs.length === 0 && <div className="noc-empty">No failed jobs. Try “Inject failing job” — it fails twice, then lands here.</div>}
-            {errs.length > 0 && list.length === 0 && <div className="noc-empty">No failed jobs match these filters.</div>}
-            {list.slice(0, eLim).map((e) => <div key={e.error_id} className={"errrow " + e.status}><div><b>#{e.job_id} {e.type}</b> <em>{e.queue} · {e.attempts} tries · {ago(e.failed_at)} ago</em><p>{e.error_message}</p></div>{e.status === "unresolved" ? <div className="acts">{canWrite && <button onClick={() => act((a) => a.requeue(e.error_id))}>Requeue</button>}{canWrite && <button onClick={() => act((a) => a.dismiss(e.error_id))}>Dismiss</button>}</div> : <em className="tag">{e.status}</em>}</div>)}
-            {list.length > eLim && <button type="button" className="nbtn ghost nf-more" onClick={() => setELim(eLim + 10)}>Show more ({list.length - eLim} left)</button>}
+            {(errList.all > 0 || errs.length > 0) && <FilterBar q={eq} setQ={(v) => { setEq(v); setELim(10); }} placeholder="Search job, type, error…" noun="failed jobs" shown={list.length} total={errList.total} all={errList.all} active={eq !== "" || eSt !== "all"} onClear={() => { setEq(""); setESt("all"); setELim(10); }}
+              selects={[{ label: "Error status", value: eSt, set: (v) => { setESt(v); setELim(10); }, options: [["all", "All status"], ["unresolved", "Unresolved"], ["requeued", "Requeued"], ["dismissed", "Dismissed"]] }]} />}
+            {errList.err && <div className="noc-msg">{errList.err}</div>}
+            {errList.all === 0 && !errList.loading && <div className="noc-empty">No failed jobs. Try “Inject failing job” — it fails twice, then lands here.</div>}
+            {errList.all > 0 && list.length === 0 && !errList.loading && <div className="noc-empty">No failed jobs match these filters.</div>}
+            {list.map((e) => <div key={e.error_id} className={"errrow " + e.status}><div><b>#{e.job_id} {e.type}</b> <em>{e.queue} · {e.attempts} tries · {ago(e.failed_at)} ago</em><p>{e.error_message}</p></div>{e.status === "unresolved" ? <div className="acts">{canWrite && <button onClick={() => act((a) => a.requeue(e.error_id))}>Requeue</button>}{canWrite && <button onClick={() => act((a) => a.dismiss(e.error_id))}>Dismiss</button>}</div> : <em className="tag">{e.status}</em>}</div>)}
+            {errList.total > list.length && <button type="button" className="nbtn ghost nf-more" onClick={() => setELim(eLim + 10)}>Show more ({errList.total - list.length} left)</button>}
           </>;
         })()}</section></div>
   </>;

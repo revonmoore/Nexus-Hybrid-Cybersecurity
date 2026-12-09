@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
-import { FilterBar, Chips, byKey, has } from "./NocFilter";
+import { FilterBar, Chips, has } from "./NocFilter";
+import { useServerList } from "./NocList";
 import { LvIcon } from "./OrbKey";
 import { LEVELS } from "./nocTypes";
 
@@ -64,7 +65,8 @@ export function SensorHelp() {
 
 export function TrafficView() {
   const { data, err } = usePoll<Traffic>("/api/noc/traffic?minutes=60", 3000);
-  const [cq, setCq] = useState(""), [cScope, setCScope] = useState("all"), [cProto, setCProto] = useState("all"), [cSort, setCSort] = useState("scope"), [cDesc, setCDesc] = useState(true);
+  const [cq, setCq] = useState(""), [cScope, setCScope] = useState("all"), [cProto, setCProto] = useState("all"), [cSort, setCSort] = useState("scope"), [cDesc, setCDesc] = useState(true), [cLim, setCLim] = useState(100);
+  const connList = useServerList<Conn, { protos: { proto: string; n: number }[]; risky: number; internet: number }>("connections", { q: cq, scope: cScope, proto: cProto, sort: cSort, dir: cDesc ? "desc" : "asc", limit: cLim }, { refresh: data });
   if (err && !data) return <div className="noc-card noc-empty">Could not load traffic: {err}</div>;
   if (!data) return <div className="noc-card noc-empty">Loading traffic…</div>;
   const s = data.samples, last = s[s.length - 1];
@@ -86,20 +88,19 @@ export function TrafficView() {
       </section>
       <div className="rt-two">
         <section className="noc-card">
-          <h2>Active connections <small>{data.connections.length} total · {pub.length} external · {risky.length} flagged</small></h2>
+          <h2>Active connections <small>{connList.facets ? connList.all : data.connections.length} total · {connList.facets ? connList.facets.internet : pub.length} external · {connList.facets ? connList.facets.risky : risky.length} flagged</small></h2>
           {(() => {
-            const scopeOf = (c: Conn) => (c.risky ? "suspicious" : c.is_private ? "local" : "internet");
-            const keyOf: Record<string, (c: Conn) => number | string> = { scope: (c) => (c.risky ? 2 : c.is_private ? 0 : 1), process: (c) => c.process || "~", remote: (c) => c.remote_addr, remoteport: (c) => c.remote_port, localport: (c) => c.local_port, proto: (c) => c.proto };
-            const list = data.connections.filter((c) => (cScope === "all" || scopeOf(c) === cScope) && (cProto === "all" || c.proto === cProto) && has(`${c.proto} ${c.local_addr}:${c.local_port} ${c.remote_addr}:${c.remote_port} ${c.process} ${scopeOf(c)} ${c.state}`, cq)).sort(byKey(keyOf[cSort]!, cDesc));
-            const protos = [...new Set(data.connections.map((c) => c.proto))].sort();
+            const list = connList.rows; const protos = connList.facets?.protos ?? [];
             return <>
-              <FilterBar q={cq} setQ={setCq} placeholder="Search program, address or port…" noun="connections" shown={list.length} total={list.length} all={data.connections.length} active={cq !== "" || cScope !== "all" || cProto !== "all"} onClear={() => { setCq(""); setCScope("all"); setCProto("all"); }}
-                selects={[{ label: "Scope", value: cScope, set: setCScope, options: [["all", "All scopes"], ["suspicious", "Suspicious port"], ["internet", "Internet"], ["local", "Local network"]] }, { label: "Protocol", value: cProto, set: setCProto, options: [["all", "All protocols"], ...protos.map((x): [string, string] => [x, x])] }]}
-                sorts={[["scope", "Risk"], ["process", "Program"], ["remote", "Remote address"], ["remoteport", "Remote port"], ["localport", "Local port"], ["proto", "Protocol"]]} sort={cSort} setSort={setCSort} desc={cDesc} setDesc={setCDesc} />
+              <FilterBar q={cq} setQ={(v) => { setCq(v); setCLim(100); }} placeholder="Search program, address or port…" noun="connections" shown={list.length} total={connList.total} all={connList.all} active={cq !== "" || cScope !== "all" || cProto !== "all"} onClear={() => { setCq(""); setCScope("all"); setCProto("all"); setCLim(100); }}
+                selects={[{ label: "Scope", value: cScope, set: (v) => { setCScope(v); setCLim(100); }, options: [["all", "All scopes"], ["suspicious", "Suspicious port"], ["internet", "Internet"], ["local", "Local network"]] }, { label: "Protocol", value: cProto, set: (v) => { setCProto(v); setCLim(100); }, options: [["all", "All protocols"], ...protos.map((x): [string, string] => [x.proto, `${x.proto} (${x.n})`])] }]}
+                sorts={[["scope", "Risk"], ["process", "Program"], ["remote", "Remote address"], ["remoteport", "Remote port"], ["localport", "Local port"], ["proto", "Protocol"]]} sort={cSort} setSort={(v) => { setCSort(v); setCLim(100); }} desc={cDesc} setDesc={setCDesc} />
+              {connList.err && <div className="noc-msg">{connList.err}</div>}
               <div className="rt-scroll"><table className="noc-table conn-table"><thead><tr><th>Proto</th><th>Local</th><th>Remote</th><th>Process</th><th>Scope</th></tr></thead>
                 <tbody>{list.map((c, i) => (
                   <tr key={i} className={c.risky ? "rt-risk" : ""}><td>{c.proto}</td><td title={`${c.local_addr}:${c.local_port}`}><span className="ad"><span>{c.local_addr}</span><b>:{c.local_port}</b></span></td><td title={`${c.remote_addr}:${c.remote_port}`}><span className="ad"><span>{c.remote_addr}</span><b>:{c.remote_port}</b></span></td><td title={c.process || ""}><span className="ad"><span>{c.process || "—"}</span></span></td><td>{c.risky ? "⚠ suspicious" : c.is_private ? "local network" : "internet"}</td></tr>))}
-                  {list.length === 0 && <tr><td colSpan={5} className="noc-empty">{data.connections.length ? "No connections match these filters." : "No connections recorded yet."}</td></tr>}</tbody></table></div>
+                  {list.length === 0 && <tr><td colSpan={5} className="noc-empty">{connList.loading ? "Loading connections…" : connList.all ? "No connections match these filters." : "No connections recorded yet."}</td></tr>}</tbody></table></div>
+              {connList.total > list.length && <button type="button" className="nbtn ghost nf-more" onClick={() => setCLim(cLim + 100)}>Show more ({connList.total - list.length} left)</button>}
             </>;
           })()}
         </section>
@@ -117,17 +118,15 @@ export function SecurityView({ canWrite }: { canWrite: boolean }) {
   const { data, err, reload } = usePoll<Sec>("/api/noc/security", 5000);
   const [ip, setIp] = useState(""); const [note, setNote] = useState(""); const [lf, setLf] = useState<"review" | "approved" | "all">("review"); const [lq, setLq] = useState(""); const [limit, setLimit] = useState(20); const [lSort, setLSort] = useState("risk"), [lDesc, setLDesc] = useState(false), [lScope, setLScope] = useState("all"), [lRange, setLRange] = useState("all"), [lProto, setLProto] = useState("all"), [lProg, setLProg] = useState("all");
   const [bq, setBq] = useState(""), [wq, setWq] = useState(""), [wLv, setWLv] = useState("all"), [wRange, setWRange] = useState("all"), [bShow, setBShow] = useState("all"), [wSort, setWSort] = useState("newest"), [wDesc, setWDesc] = useState(true), [wLim, setWLim] = useState(25);
+  const lsList = useServerList<Listener, { counts: { review: number; approved: number; all: number }; programs: { program: string; n: number }[] }>("listeners", { state: lf, scope: lScope, range: lRange, proto: lProto, program: lProg, q: lq, sort: lSort, dir: lDesc ? "desc" : "asc", limit }, { refresh: data });
+  const wafList = useServerList<{ event_id: number; level: number; message: string; created_at: string }, { levels: { level: number; n: number }[] }>("waf", { q: wq, level: wLv === "all" ? 0 : wLv, range: wRange, sort: wSort, dir: wDesc ? "desc" : "asc", limit: wLim }, { refresh: data });
   const post = async (url: string, method: string, body?: unknown) => {
-    try { const r = await fetch(url, { method, credentials: "include", headers: { "Content-Type": "application/json" }, body: body ? JSON.stringify(body) : undefined }); if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || `Server returned ${r.status}`); setNote(""); void reload(); }
+    try { const r = await fetch(url, { method, credentials: "include", headers: { "Content-Type": "application/json" }, body: body ? JSON.stringify(body) : undefined }); if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || `Server returned ${r.status}`); setNote(""); void reload(); lsList.reload(); wafList.reload(); }
     catch (e) { setNote((e as Error).message); }
   };
   if (err && !data) return <div className="noc-card noc-empty">🔒 {err}</div>;
   if (!data) return <div className="noc-card noc-empty">Loading security status…</div>;
   const c = data.counts;
-  const isOpen = (l: Listener) => bindOf(l.bind_addr).kind !== "local";
-  const lKey: Record<string, (l: Listener) => number | string> = { port: (l) => l.port, program: (l) => l.process || "~", seen: (l) => Date.parse(l.first_seen), proto: (l) => l.proto };
-  const shown = data.listeners.filter((l) => (lf === "all" || (lf === "approved") === !!l.approved) && (lScope === "all" || bindOf(l.bind_addr).kind === (lScope === "wild" ? "all" : lScope)) && (lRange === "all" || (lRange === "well" ? l.port < 1024 : lRange === "reg" ? l.port >= 1024 && l.port < 49152 : l.port >= 49152)) && (lProto === "all" || l.proto === lProto) && (lProg === "all" || (l.process || "unknown") === lProg) && has(`${l.proto} ${l.port} ${l.process ?? ""} ${l.bind_addr} ${bindOf(l.bind_addr).label}`, lq))
-    .sort(lSort === "risk" ? (a, b) => Number(!!a.approved) - Number(!!b.approved) || ({ all: 0, net: 1, local: 2 }[bindOf(a.bind_addr).kind] - { all: 0, net: 1, local: 2 }[bindOf(b.bind_addr).kind]) : byKey(lKey[lSort]!, lDesc));
   return (
     <>
       <div className="noc-kpis rt-kpis">
@@ -141,20 +140,21 @@ export function SecurityView({ canWrite }: { canWrite: boolean }) {
         <section className="noc-card">
           <h2>Listening ports <small>approve what you expect, investigate the rest</small></h2>
           <div className="noc-row ls-bar">
-            {([["review", "Needs review", data.listeners.filter((l) => !l.approved).length], ["approved", "Approved", data.listeners.filter((l) => l.approved).length], ["all", "All", data.listeners.length]] as const).map(([id, name, n]) => <button key={id} className={"ls-tab" + (lf === id ? " on" : "")} onClick={() => { setLf(id); setLimit(20); }}>{name} <em>{n}</em></button>)}
+            {([["review", "Needs review", lsList.facets?.counts.review ?? 0], ["approved", "Approved", lsList.facets?.counts.approved ?? 0], ["all", "All", lsList.facets?.counts.all ?? 0]] as const).map(([id, name, n]) => <button key={id} className={"ls-tab" + (lf === id ? " on" : "")} onClick={() => { setLf(id); setLimit(20); }}>{name} <em>{n}</em></button>)}
           </div>
-          <FilterBar q={lq} setQ={(v) => { setLq(v); setLimit(20); }} placeholder="Search port or program…" noun="listeners" shown={Math.min(shown.length, limit)} total={shown.length} all={data.listeners.length} active={lq !== "" || lScope !== "all" || lRange !== "all" || lProto !== "all" || lProg !== "all"} onClear={() => { setLq(""); setLScope("all"); setLRange("all"); setLProto("all"); setLProg("all"); setLimit(20); }}
-            selects={[{ label: "Exposure", value: lScope, set: setLScope, options: [["all", "Any exposure"], ["wild", "All networks (0.0.0.0 / ::)"], ["net", "One network (specific address)"], ["local", "This PC only"]] },
-              { label: "Port range", value: lRange, set: setLRange, options: [["all", "Any port"], ["well", "Well-known 0–1023"], ["reg", "Registered 1024–49151"], ["temp", "Temporary 49152+"]] },
-              { label: "Protocol", value: lProto, set: setLProto, options: [["all", "TCP + UDP"], ["TCP", "TCP only"], ["UDP", "UDP only"]] },
-              { label: "Program", value: lProg, set: setLProg, options: [["all", "Any program"], ...[...data.listeners.reduce((m, l) => m.set(l.process || "unknown", (m.get(l.process || "unknown") ?? 0) + 1), new Map<string, number>())].sort((a, b) => b[1] - a[1]).slice(0, 15).map(([n, c]): [string, string] => [n, `${n} (${c})`])] }]}
-            sorts={[["risk", "Needs review first"], ["port", "Port"], ["program", "Program"], ["seen", "First seen"], ["proto", "Protocol"]]} sort={lSort} setSort={setLSort} desc={lDesc} setDesc={setLDesc} />
-          <div className={"rt-scroll ls-scroll" + (shown.length >= 280 ? " ls-tall" : "")}><table className="noc-table ls-table"><thead><tr><th>Port</th><th>Bound to</th><th>Program</th><th>First seen</th><th /></tr></thead><tbody>
-            {shown.slice(0, limit).map((l) => { const bd = bindOf(l.bind_addr); const open = bd.kind !== "local"; return (
+          <FilterBar q={lq} setQ={(v) => { setLq(v); setLimit(20); }} placeholder="Search port, program or address…" noun="listeners" shown={lsList.rows.length} total={lsList.total} all={lsList.facets?.counts[lf] ?? lsList.all} active={lq !== "" || lScope !== "all" || lRange !== "all" || lProto !== "all" || lProg !== "all"} onClear={() => { setLq(""); setLScope("all"); setLRange("all"); setLProto("all"); setLProg("all"); setLimit(20); }}
+            selects={[{ label: "Exposure", value: lScope, set: (v) => { setLScope(v); setLimit(20); }, options: [["all", "Any exposure"], ["wild", "All networks (0.0.0.0 / ::)"], ["net", "One network (specific address)"], ["local", "This PC only"]] },
+              { label: "Port range", value: lRange, set: (v) => { setLRange(v); setLimit(20); }, options: [["all", "Any port"], ["well", "Well-known 0–1023"], ["reg", "Registered 1024–49151"], ["temp", "Temporary 49152+"]] },
+              { label: "Protocol", value: lProto, set: (v) => { setLProto(v); setLimit(20); }, options: [["all", "TCP + UDP"], ["TCP", "TCP only"], ["UDP", "UDP only"]] },
+              { label: "Program", value: lProg, set: (v) => { setLProg(v); setLimit(20); }, options: [["all", "Any program"], ...(lsList.facets?.programs ?? []).map((x): [string, string] => [x.program, `${x.program} (${x.n})`])] }]}
+            sorts={[["risk", "Needs review first"], ["port", "Port"], ["program", "Program"], ["seen", "First seen"], ["proto", "Protocol"]]} sort={lSort} setSort={(v) => { setLSort(v); setLimit(20); }} desc={lDesc} setDesc={setLDesc} />
+          {lsList.err && <div className="noc-msg">{lsList.err}</div>}
+          <div className={"rt-scroll ls-scroll" + (lsList.total >= 280 ? " ls-tall" : "")}><table className="noc-table ls-table"><thead><tr><th>Port</th><th>Bound to</th><th>Program</th><th>First seen</th><th /></tr></thead><tbody>
+            {lsList.rows.map((l) => { const bd = bindOf(l.bind_addr); const open = bd.kind !== "local"; return (
               <tr key={l.listener_id} className={!l.approved && open ? "rt-risk" : ""}><td>{l.proto} {l.port}</td><td>{bd.label} <small>({l.bind_addr})</small></td><td>{l.process || "—"}</td><td>{ago(l.first_seen)}</td>
                 <td>{l.approved ? <span style={{ color: "#3dffa0" }}>approved</span> : canWrite ? <button className="nbtn" onClick={() => post(`/api/noc/listeners/${l.listener_id}/approve`, "POST")}>Approve</button> : "🔒"}</td></tr>); })}
-            {shown.length === 0 && <tr><td colSpan={5} className="noc-empty">{data.listeners.length === 0 ? "Run the sensor to discover listening ports." : "Nothing matches this filter."}</td></tr>}</tbody></table></div>
-          {shown.length > limit && <button className="nbtn ghost ls-more" onClick={() => setLimit(limit + 40)}>Show more ({shown.length - limit} left)</button>}
+            {lsList.rows.length === 0 && <tr><td colSpan={5} className="noc-empty">{lsList.loading ? "Loading listeners…" : lsList.all === 0 ? "Run the sensor to discover listening ports." : "Nothing matches these filters."}</td></tr>}</tbody></table></div>
+          {lsList.total > lsList.rows.length && <button className="nbtn ghost ls-more" onClick={() => setLimit(limit + 40)}>Show more ({lsList.total - lsList.rows.length} left)</button>}
         </section>
         <section className="noc-card">
           <h2>IP blocklist</h2>
@@ -169,17 +169,17 @@ export function SecurityView({ canWrite }: { canWrite: boolean }) {
       <section className="noc-card">
         <h2>Intrusion attempts <small>requests the API refused</small></h2>
         {(() => {
-          const win: Record<string, number> = { "1h": 3600e3, "24h": 86400e3, "7d": 604800e3 }; const lvN = (n: number) => data.waf.filter((w) => w.level === n).length;
-          const list = data.waf.filter((w) => (wLv === "all" || String(w.level) === wLv) && (wRange === "all" || Date.now() - Date.parse(w.created_at) <= win[wRange]!) && has(`${w.message} L${w.level} #${w.event_id}`, wq)).sort(byKey(wSort === "level" ? (w) => w.level : (w) => Date.parse(w.created_at), wDesc));
+          const list = wafList.rows; const lvN = (n: number) => wafList.facets?.levels.find((x) => x.level === n)?.n ?? 0; const lvAll = (wafList.facets?.levels ?? []).reduce((a, x) => a + x.n, 0);
           return <>
-            {data.waf.length > 0 && <FilterBar q={wq} setQ={(v) => { setWq(v); setWLim(25); }} placeholder="Search IP, rule or path…" noun="attempts" shown={Math.min(list.length, wLim)} total={list.length} all={data.waf.length} active={wq !== "" || wLv !== "all" || wRange !== "all"} onClear={() => { setWq(""); setWLv("all"); setWRange("all"); setWLim(25); }}
+            {(wafList.all > 0 || list.length > 0) && <FilterBar q={wq} setQ={(v) => { setWq(v); setWLim(25); }} placeholder="Search IP, rule or path…" noun="attempts" shown={list.length} total={wafList.total} all={wafList.all} active={wq !== "" || wLv !== "all" || wRange !== "all"} onClear={() => { setWq(""); setWLv("all"); setWRange("all"); setWLim(25); }}
               lead={<div className="nf-lead">
-                <Chips label="Level" value={wLv} set={(v) => { setWLv(v); setWLim(25); }} items={[{ id: "all", text: "All", n: data.waf.length }, ...LEVELS.slice().reverse().filter((l) => lvN(l.n) > 0 || wLv === String(l.n)).map((l) => ({ id: String(l.n), text: <><LvIcon n={l.n} s={16} />L{l.n}</>, n: lvN(l.n), color: l.color }))]} />
+                <Chips label="Level" value={wLv} set={(v) => { setWLv(v); setWLim(25); }} items={[{ id: "all", text: "All", n: lvAll }, ...LEVELS.slice().reverse().filter((l) => lvN(l.n) > 0 || wLv === String(l.n)).map((l) => ({ id: String(l.n), text: <><LvIcon n={l.n} s={16} />L{l.n}</>, n: lvN(l.n), color: l.color }))]} />
                 <Chips label="When" value={wRange} set={(v) => { setWRange(v); setWLim(25); }} items={[{ id: "1h", text: "Last hour" }, { id: "24h", text: "24 hours" }, { id: "7d", text: "7 days" }, { id: "all", text: "Everything" }]} /></div>}
-              sorts={[["newest", "Time"], ["level", "Level"]]} sort={wSort} setSort={setWSort} desc={wDesc} setDesc={setWDesc} />}
-            <div className="rt-scroll">{data.waf.length === 0 ? <div className="noc-empty">None recorded. Attack signatures, cross-site requests and floods are logged here.</div> : list.length === 0 ? <div className="noc-empty">No attempts match these filters.</div> : list.slice(0, wLim).map((w) => (
+              sorts={[["newest", "Time"], ["level", "Level"]]} sort={wSort} setSort={(v) => { setWSort(v); setWLim(25); }} desc={wDesc} setDesc={setWDesc} />}
+            {wafList.err && <div className="noc-msg">{wafList.err}</div>}
+            <div className="rt-scroll">{wafList.all === 0 && !wafList.loading ? <div className="noc-empty">None recorded. Attack signatures, cross-site requests and floods are logged here.</div> : list.length === 0 ? <div className="noc-empty">{wafList.loading ? "Loading attempts…" : "No attempts match these filters."}</div> : list.map((w) => (
               <div key={w.event_id} className="rt-log"><span className={"rt-lv l" + w.level}>L{w.level}</span><span>{w.message}</span><em>{ago(w.created_at)}</em></div>))}</div>
-            {list.length > wLim && <button type="button" className="nbtn ghost nf-more" onClick={() => setWLim(wLim + 25)}>Show more ({list.length - wLim} left)</button>}
+            {wafList.total > list.length && <button type="button" className="nbtn ghost nf-more" onClick={() => setWLim(wLim + 25)}>Show more ({wafList.total - list.length} left)</button>}
           </>;
         })()}
       </section>

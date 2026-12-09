@@ -56,11 +56,11 @@ module.exports = function createNocRoutes({ pool, requireAuth, writeRoles, audit
   }));
 
   router.get('/security', requireAuth, wrap(async (req, res) => {
-    const [listeners] = await pool.query('SELECT listener_id, proto, bind_addr, port, process, approved, first_seen, last_seen FROM noc_listeners ORDER BY approved ASC, port ASC LIMIT 300');
+    // the listener and intrusion lists are served (searched, filtered, paged) by /api/noc/list/*; only the totals are needed here
+    const [[lc]] = await pool.query('SELECT COUNT(*) AS n, COALESCE(SUM(approved=0),0) AS unapproved FROM noc_listeners');
     const [blocklist] = await pool.query('SELECT ip, reason, banned_by, created_at, expires_at FROM noc_blocklist WHERE expires_at IS NULL OR expires_at > NOW() ORDER BY created_at DESC LIMIT 200');
-    const [waf] = await pool.query("SELECT event_id, level, message, created_at FROM noc_events WHERE source='waf' ORDER BY event_id DESC LIMIT 60");
     const [[c]] = await pool.query("SELECT SUM(source='waf' AND created_at > DATE_SUB(NOW(), INTERVAL 24 HOUR)) AS waf24, SUM(source='sensor' AND status='open') AS sensor_open FROM noc_events");
-    res.json({ listeners, blocklist, waf, counts: { waf_24h: Number(c.waf24 || 0), sensor_open: Number(c.sensor_open || 0), banned: blocklist.length, unapproved_listeners: listeners.filter((l) => !l.approved).length } });
+    res.json({ listeners: [], blocklist, waf: [], counts: { waf_24h: Number(c.waf24 || 0), sensor_open: Number(c.sensor_open || 0), banned: blocklist.length, unapproved_listeners: Number(lc.unapproved), listeners: Number(lc.n) } });
   }));
   router.post('/listeners/:id/approve', requireAuth, writeRoles, wrap(async (req, res) => {
     const n = id(req.params.id); if (!n) return bad(res, 'Bad id');
@@ -164,5 +164,6 @@ module.exports = function createNocRoutes({ pool, requireAuth, writeRoles, audit
     await audit(req, 'NOC_ERROR_DISMISSED', `error ${e}`); res.json({ ok: true });
   }));
 
+  require('./noc-list.cjs')(router, { pool, wrap });   // server-side search/filter/sort/paging for every list
   return router;
 };
