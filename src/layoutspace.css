@@ -431,3 +431,28 @@
   .ntr,.nth,.ntable>*{min-width:0 !important;width:auto !important;max-width:100%}
   .ntable{min-width:0 !important}
 }
+
+/* Listening ports: taller list for 280+ rows, no clipped search/buttons; wider Level column */
+.ls-bar{flex-wrap:wrap !important;gap:8px !important}
+.ls-bar .pf-in{flex:1 1 220px !important;min-width:0 !important;width:auto !important;text-overflow:ellipsis}
+.ls-scroll{max-height:400px !important;scrollbar-gutter:stable}
+.ls-scroll.ls-tall{max-height:min(760px,78vh) !important}
+.ls-table{width:100%;table-layout:auto}
+.ls-table th,.ls-table td{padding:10px 12px !important;white-space:nowrap;vertical-align:middle}
+.ls-table td:nth-child(2) small{white-space:normal;opacity:.7}
+.ls-table td:last-child{text-align:right;width:1%;padding-right:18px !important}
+.ls-table .nbtn{padding:6px 14px !important;font-size:14px !important;white-space:nowrap}
+.ls-more{margin-top:12px}
+.nth.ev,.ntr.ev{grid-template-columns:170px 56px 110px minmax(0,1fr) 54px 200px !important}
+.ntr.ev .lv{max-width:100%}
+@media (max-width:600px){.ls-scroll,.ls-scroll.ls-tall{max-height:none !important}.ntr.ev{grid-template-columns:repeat(6,minmax(0,1fr)) !important}}
+.ls-table th,.ls-table td{padding:10px 8px !important}
+.ls-table td:last-child{padding-right:12px !important}
+.ls-scroll{overflow-x:hidden !important}
+
+/* Company page: pipeline steps line up on the dashed line; highlighted step no longer shifts sideways */
+.cs-pipe{gap:12px !important}
+.cs-pipe::before{left:20px !important}
+.cs-node{padding:10px 14px !important;gap:16px !important;translate:none !important;box-sizing:border-box}
+.cs-node.on{translate:none !important}
+.cs-node i{margin-left:0 !important;flex:0 0 12px}
