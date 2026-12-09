@@ -17,7 +17,7 @@ export const CATS = [
   { id: "item", name: "Item or equipment", icon: "📦", hint: "Missing, damaged or needed equipment" },
   { id: "other", name: "Other", icon: "✎", hint: "Anything that does not fit above" },
 ] as const;
-export const IMPACTS = ["Single user", "Team or department", "Whole site", "Entire organization"] as const;
+export const IMPACTS = ["One user (PAN, BAN, HAN)", "Local zone (LAN, NAN, CAN)", "City or town (MAN)", "Region or state-wide (WAN)", "Global (GAN)"] as const;
 export const SLA_TEXT: Record<number, string> = { 5: "15 minutes", 4: "1 hour", 3: "4 hours", 2: "24 hours", 1: "No deadline" };
 const WHEN: Record<number, string> = {
   5: "Outage or active attack. Everything else waits.",
@@ -52,7 +52,7 @@ export function TicketDetails({ t }: { t: Tk }) {
   </>;
 }
 
-const suggest = (impact: string, cat: string) => Math.min(5, Math.max(1, IMPACTS.indexOf(impact as (typeof IMPACTS)[number]) + 2 + (cat === "security" ? 1 : 0)));
+const suggest = (impact: string, cat: string) => Math.min(5, Math.max(1, IMPACTS.indexOf(impact as (typeof IMPACTS)[number]) + 1));
 
 function TicketForm({ snap, act, done }: { snap: Snap; act: Act; done: () => void }) {
   const [subject, setSubject] = useState(""), [cat, setCat] = useState("hardware"), [impact, setImpact] = useState<string>(IMPACTS[0]);

@@ -22,10 +22,10 @@ export interface NocApi {
   dismiss(id: number): Promise<void>;
 }
 export const LEVELS = [
-  { n: 1, name: "Minuscule", color: "#3dd5f3", hint: "Informational; no action needed" },
-  { n: 2, name: "Low", color: "#3dffa0", hint: "Watch; review within a day" },
-  { n: 3, name: "Moderate", color: "#ffd24a", hint: "Investigate this shift (ticket opened)" },
-  { n: 4, name: "High", color: "#ff8a2a", hint: "Respond within the hour" },
-  { n: 5, name: "Critical", color: "#ff3b5c", hint: "Immediate response, on-call paged" },
+  { n: 1, name: "Minuscule", color: "#3dd5f3", hint: "One user (PAN, BAN, HAN): support helps that person" },
+  { n: 2, name: "Low", color: "#3dffa0", hint: "Local zone (LAN, NAN, CAN): a tech visits the area" },
+  { n: 3, name: "Moderate", color: "#ffd24a", hint: "City or town (MAN): area techs and engineers deployed" },
+  { n: 4, name: "High", color: "#ff8a2a", hint: "Region or state-wide (WAN): may spread nationwide" },
+  { n: 5, name: "Critical", color: "#ff3b5c", hint: "Global (GAN): all hands, every tech and engineer" },
 ];
 export const SLA_MIN: Record<number, number | null> = { 5: 15, 4: 60, 3: 240, 2: 1440, 1: null };

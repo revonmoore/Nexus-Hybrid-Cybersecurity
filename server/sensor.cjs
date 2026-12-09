@@ -19,7 +19,9 @@ let knownNeighbours = new Set(), firstScan = true;
 const TEMP_PORT = 49152;                 // ports at or above this are the OS's temporary (ephemeral) range
 const TEMP_EVERY = 10 * 60 * 1000, OK_EVERY = 30 * 60 * 1000;
 const tempBuf = { n: 0, procs: new Map() }; let lastTempFlush = Date.now(), lastOk = 0;
-const lastUp = new Map();                // device_id -> was answering ping on the previous cycle
+const lastUp = new Map();
+// threat level = how far the issue reaches: 1 one user/device, 2 local zone (LAN), 3 city/town (MAN), 4 region (WAN), 5 global (GAN)
+const scopeLevel = (label) => (label === 'gateway' ? 2 : /^dns/.test(label) ? 3 : /^internet/.test(label) ? 4 : 2);                // device_id -> was answering ping on the previous cycle
 
 async function bytes() {
   if (WIN) return P.parseNetstatE(await sh('netstat', ['-e']));
@@ -70,10 +72,10 @@ async function cycle(pool) {
     const id = await ensureDevice(pool, `${w.label}`, w.host, w.type);
     await pool.execute("INSERT INTO network_metrics (device_id, availability, latency_ms, source) VALUES (?,?,?, 'icmp')", [id, r.ok, r.ms]);
     await pool.execute("UPDATE monitored_devices SET status=? WHERE device_id=?", [r.ok ? 'Online' : 'Offline', id]);
-    if (r.ok && lastUp.get(id) === false) await event(pool, 2, 'recovered', `${w.label} (${w.host}) is answering ping again`, id);
+    if (r.ok && lastUp.get(id) === false) await event(pool, scopeLevel(w.label), 'recovered', `${w.label} (${w.host}) is answering ping again`, id);
     lastUp.set(id, !!r.ok);
-    if (!r.ok) await event(pool, w.label === 'gateway' ? 5 : 4, 'connectivity', `${w.label} (${w.host}) is not answering ping`, id);
-    else if (r.ms > 250) await event(pool, 3, 'latency', `${w.label} (${w.host}) latency ${r.ms} ms`, id);
+    if (!r.ok) await event(pool, scopeLevel(w.label), 'connectivity', `${w.label} (${w.host}) is not answering ping`, id);
+    else if (r.ms > 250) await event(pool, scopeLevel(w.label), 'latency', `${w.label} (${w.host}) latency ${r.ms} ms`, id);
   }
 
   // this host
@@ -92,7 +94,7 @@ async function cycle(pool) {
   const rows = est.slice(0, 300).map((s) => { const priv = P.isPrivate(s.remote.host); const risky = P.RISKY_PORTS.has(s.remote.port) || P.RISKY_PORTS.has(s.local.port);
     return [s.proto, s.local.host, s.local.port, s.remote.host, s.remote.port, s.state, s.pid, (names.get(s.pid) || s.name || '').slice(0, 80), priv, risky]; });
   if (rows.length) await pool.query('INSERT INTO noc_connections (proto, local_addr, local_port, remote_addr, remote_port, state, pid, process, is_private, risky) VALUES ?', [rows]);
-  for (const r of rows) if (r[9]) await event(pool, 4, 'suspicious-port', `Connection to remote ${r[3]}:${r[4]} from ${r[7] || 'pid ' + r[6]} uses a port associated with malware/backdoors`, hostDevice);
+  for (const r of rows) if (r[9]) await event(pool, 1, 'suspicious-port', `Connection to remote ${r[3]}:${r[4]} from ${r[7] || 'pid ' + r[6]} uses a port associated with malware/backdoors`, hostDevice);
 
   // listeners: a NEW listener is flagged until someone approves it in the Security tab
   for (const s of lis) {
@@ -101,12 +103,12 @@ async function cycle(pool) {
     if (res.affectedRows === 1 && !firstScan && exposed) {
       const proc = names.get(s.pid) || s.name || 'unknown process';
       if (s.local.port >= TEMP_PORT) { tempBuf.n++; tempBuf.procs.set(proc, (tempBuf.procs.get(proc) || 0) + 1); }   // temporary port: grouped below, not one event each
-      else await event(pool, 3, 'new-listener', `New ${s.proto} listener on ${s.local.host}:${s.local.port} (${proc}) reachable from the network`, hostDevice);
+      else await event(pool, 1, 'new-listener', `New ${s.proto} listener on ${s.local.host}:${s.local.port} (${proc}) reachable from the network`, hostDevice);
     }
   }
   if (tempBuf.n && Date.now() - lastTempFlush >= TEMP_EVERY) {
     const top = [...tempBuf.procs.entries()].sort((a, b) => b[1] - a[1]).slice(0, 3).map(([p, c]) => `${p} x${c}`).join(', ');
-    await event(pool, tempBuf.n >= 200 ? 2 : 1, 'temporary-listeners', `${tempBuf.n} new temporary listeners on ports ${TEMP_PORT}+ in the last ${Math.round((Date.now() - lastTempFlush) / 60000)} min (${top}). Normal for apps that open short-lived ports.`, hostDevice);
+    await event(pool, 1, 'temporary-listeners', `${tempBuf.n} new temporary listeners on ports ${TEMP_PORT}+ in the last ${Math.round((Date.now() - lastTempFlush) / 60000)} min (${top}). Normal for apps that open short-lived ports.`, hostDevice);
     tempBuf.n = 0; tempBuf.procs.clear(); lastTempFlush = Date.now();
   } else if (!tempBuf.n) lastTempFlush = Date.now();
   // neighbours on the LAN
@@ -115,12 +117,12 @@ async function cycle(pool) {
     if (!knownNeighbours.has(n.mac)) {
       knownNeighbours.add(n.mac);
       await ensureDevice(pool, 'lan-' + n.ip.replace(/\./g, '-'), n.ip, 'Other', n.mac);
-      if (!firstScan) await event(pool, 3, 'new-device', `New device on the local network: ${n.ip} (${n.mac})`, null);
+      if (!firstScan) await event(pool, 2, 'new-device', `New device on the local network: ${n.ip} (${n.mac})`, null);
     }
   }
   firstScan = false;
   if (results.every((x) => x.r.ok) && Date.now() - lastOk >= OK_EVERY) { lastOk = Date.now(); await event(pool, 1, 'sensor-ok', `Sensor cycle healthy: ${results.length} targets answering, ${est.length} connections, ${lis.length} listening ports`, hostDevice); }
-  await pool.query("UPDATE noc_events SET status='resolved' WHERE source='sensor' AND level<=2 AND status='open' AND created_at < DATE_SUB(NOW(), INTERVAL 24 HOUR)");
+  await pool.query("UPDATE noc_events SET status='resolved' WHERE source='sensor' AND category IN ('sensor-ok','recovered','temporary-listeners','listener-approved') AND status='open' AND created_at < DATE_SUB(NOW(), INTERVAL 24 HOUR)");
   await pool.query("DELETE FROM noc_traffic_samples WHERE sampled_at < DATE_SUB(NOW(), INTERVAL 7 DAY)");
   return { rxBps, txBps, est: est.length, lis: lis.length, targets: results.map((x) => `${x.w.label}:${x.r.ok ? x.r.ms + 'ms' : 'DOWN'}`) };
 }
