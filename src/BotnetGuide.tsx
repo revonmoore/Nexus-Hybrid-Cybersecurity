@@ -23,7 +23,7 @@ export const FEAT_PLAIN: Record<string, string> = {
 const STEPS = [
   { t: "1. Infect", d: "Malware reaches ordinary computers and devices through a bad link, attachment or unpatched flaw. The owner usually notices nothing.", c: "#ffb020" },
   { t: "2. Phone home", d: "Each infected device (a bot) quietly contacts the attacker's command server every so often, like a heartbeat. This steady check-in is traffic a detector can see.", c: "#d56bff" },
-  { t: "3. Take orders", d: "The attacker sends commands to every bot at once: send spam, steal data, or attack a target.", c: "#ff6b8a" },
+  { t: "3. Take orders", d: "Like a queen bee directing the hive, the attacker sends commands to every bot at once: send spam, steal data, or attack a target.", c: "#ff6b8a" },
   { t: "4. Attack together", d: "Thousands of bots act at the same moment. Together they can knock a service offline (a DDoS) or leak data, and each bot alone looks small.", c: "#ff4d6d" },
 ];
 export function BotnetExplainer() {
@@ -39,40 +39,60 @@ export function BotnetExplainer() {
       <div className="bg-steps">{STEPS.map((x, k) => <button key={k} className={"bg-step" + (i === k ? " on" : "")} style={{ "--c": x.c } as React.CSSProperties} onClick={() => setI(k)}>{x.t}</button>)}</div>
       <svg viewBox="0 0 640 300" className="bg-svg" role="img" aria-label={s.t}>
         <defs>
-          <marker id="bgarr" markerWidth="8" markerHeight="8" refX="6" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8z" fill={s.c} /></marker>
           <filter id="bgglow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="3" result="b" /><feMerge><feMergeNode in="b" /><feMergeNode in="SourceGraphic" /></feMerge></filter>
+          <pattern id="bggrid" width="20" height="20" patternUnits="userSpaceOnUse"><path d="M20 0H0V20" fill="none" stroke="#fff" strokeOpacity=".04" /></pattern>
+          <linearGradient id="bgbot" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#1b2a5c" /><stop offset="1" stopColor="#0a1230" /></linearGradient>
+          <radialGradient id="bgaura"><stop offset="0" stopColor={s.c} stopOpacity=".38" /><stop offset="1" stopColor={s.c} stopOpacity="0" /></radialGradient>
+          <radialGradient id="bgheat"><stop offset="0" stopColor="#ff4d6d" stopOpacity=".5" /><stop offset="1" stopColor="#ff4d6d" stopOpacity="0" /></radialGradient>
         </defs>
-        <rect x="14" y="36" width="236" height="228" rx="14" strokeDasharray="5 6" {...zone(i <= 1)} />
-        <rect x="270" y="36" width="120" height="228" rx="14" strokeDasharray="5 6" {...zone(i === 1 || i === 2)} />
-        <rect x="410" y="36" width="216" height="228" rx="14" strokeDasharray="5 6" {...zone(i === 3)} />
-        <text x="132" y="28" textAnchor="middle" fill="#8fa2c9" fontSize="12" fontFamily="monospace" letterSpacing="2">INFECTED BOTS</text>
-        <text x="330" y="28" textAnchor="middle" fill="#8fa2c9" fontSize="12" fontFamily="monospace" letterSpacing="2">ATTACKER</text>
-        <text x="518" y="28" textAnchor="middle" fill="#8fa2c9" fontSize="12" fontFamily="monospace" letterSpacing="2">TARGET</text>
-        {i === 1 && bots.map((b, k) => <path key={"u" + k} d={`M${b.x + 20},${b.y} L282,150`} stroke={s.c} strokeOpacity=".35" strokeWidth="1.2" fill="none" strokeDasharray="3 5" />)}
-        {i === 2 && bots.map((b, k) => <path key={"d" + k} d={`M378,150 L${b.x + 20},${b.y}`} stroke={s.c} strokeOpacity=".35" strokeWidth="1.2" fill="none" strokeDasharray="3 5" />)}
-        {i === 3 && bots.map((b, k) => <path key={"a" + k} d={`M${b.x + 20},${b.y} Q340,${b.r === 0 ? 62 : 250} 462,150`} stroke={s.c} strokeOpacity=".3" strokeWidth="1.2" fill="none" />)}
-        {i === 1 && bots.map((b, k) => <g key={"p" + k} filter="url(#bgglow)"><animateMotion dur="1.8s" begin={`${(k * 0.2).toFixed(1)}s`} repeatCount="indefinite" path={`M${b.x + 20},${b.y} L282,150`} /><circle r="6.5" fill={s.c} fillOpacity=".22" /><circle r="3.4" fill={s.c} stroke="#fff" strokeOpacity=".8" strokeWidth=".7" /><circle cx="-1" cy="-1" r="1.1" fill="#fff" /></g>)}
-        {i === 2 && bots.map((b, k) => <g key={"q" + k} filter="url(#bgglow)"><animateMotion dur="1.8s" begin={`${(k * 0.2).toFixed(1)}s`} repeatCount="indefinite" rotate="auto" path={`M378,150 L${b.x + 20},${b.y}`} /><circle r="6.5" fill={s.c} fillOpacity=".2" /><polygon points="7,0 -4,-3.6 -1.4,0 -4,3.6" fill={s.c} stroke="#fff" strokeOpacity=".8" strokeWidth=".6" /></g>)}
-        {i === 3 && bots.map((b, k) => [0, 0.45].map((o) => <g key={"x" + k + o} filter="url(#bgglow)"><animateMotion dur=".9s" begin={`${(k * 0.07 + o).toFixed(2)}s`} repeatCount="indefinite" path={`M${b.x + 20},${b.y} Q340,${b.r === 0 ? 62 : 250} 462,150`} /><g><animateTransform attributeName="transform" type="rotate" from="0" to="360" dur=".8s" repeatCount="indefinite" /><polygon points="0,-6.5 1.8,-1.8 6.5,0 1.8,1.8 0,6.5 -1.8,1.8 -6.5,0 -1.8,-1.8" fill={s.c} stroke="#fff" strokeOpacity=".7" strokeWidth=".5" /></g></g>))}
-        {bots.map((b, k) => { const inf = i >= 1 || i === 0; return (
+        <rect x="0" y="0" width="640" height="300" fill="url(#bggrid)" />
+        {[[14, 36, 236], [270, 36, 120], [410, 36, 216]].map(([zx, zy, zw], zi) => { const on = zi === 0 ? i <= 1 : zi === 1 ? i === 1 || i === 2 : i === 3, c = on ? s.c : "rgba(255,255,255,.22)", h = 228;
+          return <g key={"z" + zi}><rect x={zx} y={zy} width={zw} height={h} rx="14" strokeDasharray="5 6" {...zone(on)} /><path d={`M${zx},${zy! + 12} v-12 h12 M${zx! + zw! - 12},${zy} h12 v12 M${zx! + zw!},${zy! + h - 12} v12 h-12 M${zx! + 12},${zy! + h} h-12 v-12`} fill="none" stroke={c} strokeWidth="2" strokeLinecap="round" /></g>; })}
+        {[[132, "INFECTED BOTS", i <= 1], [330, "ATTACKER", i === 1 || i === 2], [518, "TARGET", i === 3]].map(([lx, lt, on]) => <g key={lt as string}><text x={lx as number} y="28" textAnchor="middle" fill={on ? s.c : "#8fa2c9"} fontSize="12" fontFamily="monospace" letterSpacing="2">{lt as string}</text>{on && <circle cx={(lx as number) - (lt as string).length * 4.9 - 10} cy="24.5" r="2.4" fill={s.c}><animate attributeName="opacity" values="1;.2;1" dur="1.2s" repeatCount="indefinite" /></circle>}</g>)}
+        {(i === 1 || i === 2) && <circle cx="330" cy="150" r="74" fill="url(#bgaura)"><animate attributeName="r" values="62;82;62" dur="2.6s" repeatCount="indefinite" /></circle>}
+        {i === 3 && <circle cx="518" cy="150" r="92" fill="url(#bgheat)"><animate attributeName="r" values="70;100;70" dur=".9s" repeatCount="indefinite" /></circle>}
+        {i === 1 && bots.map((b, k) => <path key={"u" + k} d={`M${b.x + 22},${b.y} L282,150`} stroke={s.c} strokeOpacity=".4" strokeWidth="1.2" fill="none" strokeDasharray="3 5"><animate attributeName="stroke-dashoffset" values="0;-16" dur="1s" repeatCount="indefinite" /></path>)}
+        {i === 2 && bots.map((b, k) => <path key={"d" + k} d={`M378,150 L${b.x + 22},${b.y}`} stroke={s.c} strokeOpacity=".4" strokeWidth="1.2" fill="none" strokeDasharray="3 5"><animate attributeName="stroke-dashoffset" values="0;16" dur="1s" repeatCount="indefinite" /></path>)}
+        {i === 3 && bots.map((b, k) => <path key={"a" + k} d={`M${b.x + 22},${b.y} Q340,${b.r === 0 ? 62 : 250} 462,150`} stroke={s.c} strokeOpacity=".28" strokeWidth="1.2" fill="none" />)}
+        {i === 1 && bots.map((b, k) => [0.16, 0.1, 0.05, 0].map((o, j) => <circle key={"p" + k + j} r={5.2 - j * 1.1} fill={s.c} fillOpacity={0.2 + (3 - j) * 0.2} filter={j === 3 ? "url(#bgglow)" : undefined}><animateMotion dur="1.8s" begin={`${(k * 0.2 + o).toFixed(2)}s`} repeatCount="indefinite" path={`M${b.x + 22},${b.y} L282,150`} /></circle>))}
+        {i === 2 && bots.map((b, k) => <g key={"q" + k} filter="url(#bgglow)"><animateMotion dur="1.8s" begin={`${(k * 0.2).toFixed(1)}s`} repeatCount="indefinite" rotate="auto" path={`M378,150 L${b.x + 22},${b.y}`} /><path d="M-16,0 L-4,-2.4 L-4,2.4z" fill={s.c} fillOpacity=".35" /><polygon points="8,0 -4,-4.2 -1.4,0 -4,4.2" fill={s.c} stroke="#fff" strokeOpacity=".85" strokeWidth=".6" /></g>)}
+        {i === 3 && bots.map((b, k) => [0, 0.45].map((o) => <g key={"x" + k + o}>{[0.1, 0.05].map((l, j) => <circle key={j} r={4.4 - j * 1.4} fill="#ff4d6d" fillOpacity={0.3 - j * 0.1}><animateMotion dur=".9s" begin={`${(k * 0.07 + o + l).toFixed(2)}s`} repeatCount="indefinite" path={`M${b.x + 22},${b.y} Q340,${b.r === 0 ? 62 : 250} 462,150`} /></circle>)}<g filter="url(#bgglow)"><animateMotion dur=".9s" begin={`${(k * 0.07 + o).toFixed(2)}s`} repeatCount="indefinite" path={`M${b.x + 22},${b.y} Q340,${b.r === 0 ? 62 : 250} 462,150`} /><g><animateTransform attributeName="transform" type="rotate" from="0" to="360" dur=".8s" repeatCount="indefinite" /><polygon points="0,-6.5 1.8,-1.8 6.5,0 1.8,1.8 0,6.5 -1.8,1.8 -6.5,0 -1.8,-1.8" fill="#ffb066" stroke="#fff" strokeOpacity=".8" strokeWidth=".5" /></g></g></g>))}
+        {i === 3 && [0, 0.33, 0.66].map((o) => <circle key={"rp" + o} cx="466" cy="150" r="6" fill="none" stroke="#ff4d6d" strokeWidth="1.8"><animate attributeName="r" values="6;34" dur="1s" begin={`${o}s`} repeatCount="indefinite" /><animate attributeName="opacity" values=".85;0" dur="1s" begin={`${o}s`} repeatCount="indefinite" /></circle>)}
+        {bots.map((b, k) => { const col = i === 0 ? s.c : i >= 1 ? "#ff4d6d" : "#6b7cb0", eye = i === 0 ? s.c : "#ffd24a", d0 = `${(k * 0.28).toFixed(2)}s`; return (
           <g key={k}>
-            {i === 0 && <circle cx={b.x} cy={b.y} r="18" fill="none" stroke={s.c} strokeWidth="1.5"><animate attributeName="r" values="16;30" dur="2.4s" begin={`${(k * 0.28).toFixed(2)}s`} repeatCount="indefinite" /><animate attributeName="opacity" values=".7;0" dur="2.4s" begin={`${(k * 0.28).toFixed(2)}s`} repeatCount="indefinite" /></circle>}
-            <line x1={b.x} y1={b.y - 14} x2={b.x} y2={b.y - 20} stroke={inf && i > 0 ? "#ff4d6d" : "#6b7cb0"} strokeWidth="1.6" /><circle cx={b.x} cy={b.y - 22} r="2" fill={i > 0 ? "#ff4d6d" : "#6b7cb0"} />
-            <rect x={b.x - 20} y={b.y - 14} width="40" height="28" rx="7" fill="#0c1430" stroke={i === 0 ? s.c : i >= 1 ? "#ff4d6d" : "#6b7cb0"} strokeWidth="1.8" filter={i >= 1 ? "url(#bgglow)" : undefined} />
-            <rect x={b.x - 11} y={b.y - 5} width="7" height="7" rx="1.5" fill={i === 0 ? s.c : "#ffd24a"} /><rect x={b.x + 4} y={b.y - 5} width="7" height="7" rx="1.5" fill={i === 0 ? s.c : "#ffd24a"} />
+            {i === 0 && <circle cx={b.x} cy={b.y} r="18" fill="none" stroke={s.c} strokeWidth="1.5"><animate attributeName="r" values="16;32" dur="2.4s" begin={d0} repeatCount="indefinite" /><animate attributeName="opacity" values=".7;0" dur="2.4s" begin={d0} repeatCount="indefinite" /></circle>}
+            {i === 0 && [-10, 0, 10].map((dx, j) => <circle key={"s" + j} cx={b.x + dx} r="1.7" fill={s.c}><animate attributeName="cy" values={`${b.y - 8};${b.y - 36}`} dur="2.2s" begin={`${(k * 0.28 + j * 0.7).toFixed(2)}s`} repeatCount="indefinite" /><animate attributeName="opacity" values=".9;0" dur="2.2s" begin={`${(k * 0.28 + j * 0.7).toFixed(2)}s`} repeatCount="indefinite" /></circle>)}
+            <line x1={b.x} y1={b.y - 15} x2={b.x} y2={b.y - 22} stroke={col} strokeWidth="1.6" /><circle cx={b.x} cy={b.y - 24} r="2.4" fill={col}>{i > 0 && <animate attributeName="r" values="2;3.6;2" dur="1.3s" begin={d0} repeatCount="indefinite" />}</circle>
+            <rect x={b.x - 26} y={b.y - 5} width="5" height="11" rx="2" fill={col} fillOpacity=".7" /><rect x={b.x + 21} y={b.y - 5} width="5" height="11" rx="2" fill={col} fillOpacity=".7" />
+            <rect x={b.x - 22} y={b.y - 15} width="44" height="31" rx="9" fill="url(#bgbot)" stroke={col} strokeWidth="1.8" filter={i >= 1 ? "url(#bgglow)" : undefined} />
+            <rect x={b.x - 17} y={b.y - 11} width="34" height="15" rx="6" fill="#050a1c" stroke={col} strokeOpacity=".5" strokeWidth=".8" />
+            {[-9, 3].map((dx) => <rect key={dx} x={b.x + dx} y={b.y - 8} width="6" height="8" rx="2" fill={eye}><animate attributeName="height" values="8;8;1.5;8" keyTimes="0;.9;.94;1" dur="3.6s" begin={d0} repeatCount="indefinite" /><animate attributeName="y" values={`${b.y - 8};${b.y - 8};${b.y - 4.5};${b.y - 8}`} keyTimes="0;.9;.94;1" dur="3.6s" begin={d0} repeatCount="indefinite" /></rect>)}
+            <path d={`M${b.x - 6},${b.y + 9} v4 M${b.x - 2},${b.y + 9} v4 M${b.x + 2},${b.y + 9} v4 M${b.x + 6},${b.y + 9} v4`} stroke={col} strokeOpacity=".7" strokeWidth="1.2" strokeLinecap="round" />
+            <rect x={b.x - 18} y={b.y - 14} width="36" height="4" rx="2" fill="#fff" fillOpacity=".07" />
           </g>); })}
+        {(() => { const on = i === 1 || i === 2, col = on ? s.c : i === 3 ? "#ff4d6d" : "#6b7cb0", eye = on ? s.c : i === 3 ? "#ff4d6d" : "#8fa2c9"; return (
         <g>
-          <rect x="282" y="114" width="96" height="72" rx="12" fill="#0c1430" stroke={i === 1 || i === 2 ? s.c : "#6b7cb0"} strokeWidth="2.2" filter={i === 1 || i === 2 ? "url(#bgglow)" : undefined} />
-          <path d="M318,134 a12,12 0 0 1 24,0" fill="none" stroke={i === 1 || i === 2 ? s.c : "#6b7cb0"} strokeWidth="2" /><path d="M312,134 a18,18 0 0 1 36,0" fill="none" stroke={i === 1 || i === 2 ? s.c : "#6b7cb0"} strokeWidth="1.4" opacity=".6" />
-          <circle cx="330" cy="140" r="3" fill={i === 1 || i === 2 ? s.c : "#6b7cb0"} />
-          <text x="330" y="162" textAnchor="middle" fill="#e9f1ff" fontSize="12" fontWeight="700" fontFamily="monospace">COMMAND</text><text x="330" y="177" textAnchor="middle" fill="#8fa2c9" fontSize="10" fontFamily="monospace">C2 server</text>
-        </g>
+          {[-1, 1].map((d) => <ellipse key={d} cx={330 + d * 24} cy="124" rx="15" ry="7" fill={col} fillOpacity={on ? 0.2 : 0.1} stroke={col} strokeOpacity=".5" strokeWidth=".8" transform={`rotate(${d * -28} ${330 + d * 24} 124)`}>{on && <animateTransform attributeName="transform" type="rotate" values={`${d * -28} ${330 + d * 24} 124;${d * -14} ${330 + d * 24} 124;${d * -28} ${330 + d * 24} 124`} dur=".35s" repeatCount="indefinite" />}</ellipse>)}
+          {on && [14, 22, 30].map((r, j) => <path key={r} d={`M${330 - r},84 a${r},${r} 0 0 1 ${r * 2},0`} fill="none" stroke={s.c} strokeWidth="1.8" strokeLinecap="round"><animate attributeName="opacity" values="1;.1;1" dur="1.4s" begin={`${j * 0.22}s`} repeatCount="indefinite" /></path>)}
+          <path d="M310,150 C307,122 316,103 330,103 C344,103 353,122 350,150 Z" fill="url(#bgbot)" stroke={col} strokeWidth="2" />
+          <ellipse cx="330" cy="127" rx="10" ry="11.5" fill="#02050f" stroke={col} strokeOpacity=".4" strokeWidth=".8" />
+          {[-4.6, 4.6].map((dx) => <rect key={dx} x={330 + dx - 2.8} y="124.5" width="5.6" height="3" rx="1.5" fill={eye} filter="url(#bgglow)"><animate attributeName="height" values="3;3;.6;3" keyTimes="0;.9;.94;1" dur="3.2s" repeatCount="indefinite" /></rect>)}
+          <path d="M320,99 L322.5,89 L326.5,95 L330,86 L333.5,95 L337.5,89 L340,99 Z" fill="#ffd24a" stroke="#fff" strokeOpacity=".6" strokeWidth=".6" filter="url(#bgglow)" />
+          {on && <polygon points="303,142 357,142 348,112 312,112" fill={s.c} fillOpacity=".1" />}
+          <rect x="298" y="141" width="64" height="33" rx="4" fill="url(#bgbot)" stroke={col} strokeWidth="2" filter={on ? "url(#bgglow)" : undefined} />
+          <path d="M330,149 l7,4 v8 l-7,4 l-7,-4 v-8 z" fill={col} fillOpacity={on ? 0.28 : 0.12} stroke={col} strokeWidth="1.4">{on && <animate attributeName="fill-opacity" values=".15;.55;.15" dur="1s" repeatCount="indefinite" />}</path>
+          <path d="M292,178 H368 L363,174 H297 Z" fill="#0a1230" stroke={col} strokeWidth="1.4" strokeLinejoin="round" />
+          {on && [0, 1, 2, 3, 4].map((k) => <rect key={k} x={304 + k * 12} y="175.8" width="6" height="1.6" rx=".8" fill={s.c}><animate attributeName="opacity" values="1;.15;1" dur={`${0.3 + k * 0.07}s`} repeatCount="indefinite" /></rect>)}
+          <ellipse cx="301" cy="176" rx="6" ry="3.2" fill="#0a1230" stroke={col} strokeOpacity=".7" strokeWidth="1" /><ellipse cx="359" cy="176" rx="6" ry="3.2" fill="#0a1230" stroke={col} strokeOpacity=".7" strokeWidth="1" />
+          <text x="330" y="204" textAnchor="middle" fill="#e9f1ff" fontSize="12" fontWeight="700" fontFamily="monospace">COMMAND</text><text x="330" y="219" textAnchor="middle" fill="#8fa2c9" fontSize="10" fontFamily="monospace">C2 server</text>
+        </g>); })()}
         <g style={i === 3 ? { animation: "bgshake .35s linear infinite" } : undefined}>
-          <rect x="468" y="96" width="100" height="108" rx="12" fill="#0c1430" stroke={i === 3 ? "#ff4d6d" : "#6b7cb0"} strokeWidth="2.2" filter={i === 3 ? "url(#bgglow)" : undefined} />
-          {[0, 1, 2].map((r) => <g key={r}><rect x="480" y={108 + r * 24} width="76" height="16" rx="4" fill="#0a1020" stroke={i === 3 ? "#ff4d6d" : "#3b4a78"} strokeWidth="1" /><circle cx="490" cy={116 + r * 24} r="2.6" fill={i === 3 ? "#ff4d6d" : "#3ddc97"} /></g>)}
+          <rect x="468" y="96" width="100" height="108" rx="12" fill="url(#bgbot)" stroke={i === 3 ? "#ff4d6d" : "#6b7cb0"} strokeWidth="2.2" filter={i === 3 ? "url(#bgglow)" : undefined} />
+          {[0, 1, 2].map((r) => <g key={r}><rect x="480" y={108 + r * 24} width="76" height="16" rx="4" fill="#0a1020" stroke={i === 3 ? "#ff4d6d" : "#3b4a78"} strokeWidth="1">{i === 3 && <animate attributeName="fill" values="#0a1020;#3a0f1c;#0a1020" dur=".5s" begin={`${r * 0.12}s`} repeatCount="indefinite" />}</rect><circle cx="490" cy={116 + r * 24} r="2.6" fill={i === 3 ? "#ff4d6d" : "#3ddc97"}><animate attributeName="opacity" values="1;.25;1" dur={i === 3 ? ".35s" : `${1.4 + r * 0.5}s`} repeatCount="indefinite" /></circle>{[0, 1, 2, 3].map((q) => <rect key={q} x={512 + q * 10} y={113 + r * 24} width="6" height="6" rx="1" fill={i === 3 ? "#ff4d6d" : "#3b4a78"} fillOpacity={i === 3 ? 0.8 : 0.5} />)}</g>)}
           <text x="518" y="192" textAnchor="middle" fill="#e9f1ff" fontSize="12" fontWeight="700" fontFamily="monospace">SERVER</text>
         </g>
-        {i === 3 && <text x="518" y="226" textAnchor="middle" fill="#ff4d6d" fontSize="12" fontWeight="700" fontFamily="monospace">OVERLOADED</text>}
+        {i === 3 && <g><text x="518" y="226" textAnchor="middle" fill="#ff4d6d" fontSize="12" fontWeight="700" fontFamily="monospace"><animate attributeName="opacity" values="1;.35;1" dur=".6s" repeatCount="indefinite" />OVERLOADED</text>
+          <rect x="478" y="236" width="80" height="7" rx="3.5" fill="#1a0f1c" stroke="#ff4d6d" strokeOpacity=".5" /><rect x="479" y="237" width="0" height="5" rx="2.5" fill="#ff4d6d"><animate attributeName="width" values="4;78;78" keyTimes="0;.8;1" dur="2.4s" repeatCount="indefinite" /></rect></g>}
         <text x="320" y="288" textAnchor="middle" fill={s.c} fontSize="13" fontFamily="monospace">{NOTE[i]}</text>
       </svg>
       <p className="bg-cap" style={{ borderColor: s.c }}><b style={{ color: s.c }}>{s.t}.</b> {s.d}</p>
@@ -128,8 +148,8 @@ export function Glossary() {
   const [open, setOpen] = useState<string | null>("Precision");
   return (
     <div className="nm-card">
-      <h2>Words used on this page</h2>
-      <div className="sub">Tap a term for a one-line explanation.</div>
+      <h2>Key terms, in plain English</h2>
+      <div className="sub">New to this? Tap any term to see what it means.</div>
       <div className="bg-gl">{GLOSS.map(([k, v]) => (
         <button key={k} className={"bg-g" + (open === k ? " on" : "")} onClick={() => setOpen(open === k ? null : k)}><b>{k}</b>{open === k && <span>{v}</span>}</button>))}</div>
     </div>

@@ -103,7 +103,8 @@ export function XssGlossary() {
   const [open, setOpen] = useState<string | null>("Escaping");
   return (
     <div className="nm-card">
-      <h2>Words used on this page</h2>
+      <h2>Key terms, in plain English</h2>
+      <div className="sub">New to this? Tap any term to see what it means.</div>
       <div className="bg-gl">{GL.map(([k, v]) => <button key={k} className={"bg-g" + (open === k ? " on" : "")} onClick={() => setOpen(open === k ? null : k)}><b>{k}</b>{open === k && <span>{v}</span>}</button>)}</div>
     </div>
   );

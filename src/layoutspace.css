@@ -134,3 +134,7 @@
 
 /* Threat Model quiz: the shape key sits between the map and the question with even gaps */
 .tg-stage+.orb-key{margin:16px 4px 18px;gap:10px 22px}
+
+/* glossary heading spacing */
+.bg-gl{margin-top:16px}
+.nm-card>h2+.bg-gl{margin-top:16px}
