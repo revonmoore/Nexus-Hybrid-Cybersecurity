@@ -457,19 +457,58 @@
 .cs-node.on{translate:none !important}
 .cs-node i{margin-left:0 !important;flex:0 0 12px}
 
-/* Network Operations filter bar: search, filters, sort, count */
-.nf-bar{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;margin:4px 0 14px}
-.nf-bar .nf-q{flex:1 1 240px;min-width:0 !important;width:auto !important}
-.nf-bar .nf-sel{flex:0 1 auto;min-width:0;max-width:100%}
-.nf-sort{display:inline-flex;gap:6px;align-items:center}
-.nf-dir{min-width:38px;padding:7px 10px !important;font-size:16px !important;line-height:1}
-.nf-count{margin-left:auto;font-size:14px;opacity:.7;white-space:nowrap}
-.nf-clear{white-space:nowrap}
+/* Network Operations filter bar: search on top, filters in an even grid, count + clear underneath */
+.nf-bar{display:grid;gap:10px;margin:2px 0 14px}
+.nf-bar .nf-q{width:100% !important;min-width:0 !important;box-sizing:border-box}
+.nf-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;align-items:stretch}
+.nf-row .nf-sel{width:100% !important;min-width:0;box-sizing:border-box}
+.nf-sort{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:stretch;min-width:0}
+.nf-dir{min-width:44px;padding:0 12px !important;font-size:18px !important;line-height:1;display:inline-flex;align-items:center;justify-content:center}
+.nf-foot{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:28px;padding:0 2px}
+.nf-count{font-size:14px;opacity:.72}
+.nf-clear{white-space:nowrap;padding:5px 12px !important}
 .nf-more{display:block;width:100%;margin-top:12px}
 @media (max-width:600px){
-  .nf-bar{gap:8px}
-  .nf-bar .nf-q{flex:1 1 100%}
-  .nf-bar .nf-sel{flex:1 1 calc(50% - 4px)}
-  .nf-sort{flex:1 1 100%}.nf-sort .nf-sel{flex:1 1 auto}
-  .nf-count{margin-left:0;flex:1 1 100%;white-space:normal}
+  .nf-row{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .nf-sort{grid-column:1/-1}
+  .nf-foot{flex-wrap:wrap}
 }
+/* tables: every column left-aligned under its heading; long addresses shorten with the port always visible */
+.noc-table th,.noc-table td{text-align:left}
+.conn-table{table-layout:fixed;width:100%}
+.conn-table th:nth-child(1){width:9%}.conn-table th:nth-child(2){width:28%}.conn-table th:nth-child(3){width:28%}.conn-table th:nth-child(4){width:20%}.conn-table th:nth-child(5){width:15%}
+.conn-table td{padding:10px 8px !important;vertical-align:middle;white-space:nowrap}
+.conn-table th{padding:10px 8px !important}
+.conn-table .ad{display:flex;min-width:0}
+.conn-table .ad>span{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}
+.conn-table .ad>b{flex:none;font-weight:400;opacity:.85}
+.conn-table td:last-child{overflow:hidden;text-overflow:ellipsis}
+@media (max-width:600px){.conn-table{table-layout:auto}.conn-table td{white-space:normal;max-width:100%;min-width:0}.conn-table td .ad{max-width:100%}}
+/* Traffic tab: connections get the full width so IPv6 addresses fit; busiest programs sit underneath */
+.rt-two:has(.conn-table){grid-template-columns:minmax(0,1fr) !important}
+.conn-table th:nth-child(1){width:7%}.conn-table th:nth-child(2){width:31%}.conn-table th:nth-child(3){width:31%}.conn-table th:nth-child(4){width:17%}.conn-table th:nth-child(5){width:14%}
+.conn-table td{font-size:14.5px}
+.conn-table th:nth-child(1){width:6%}.conn-table th:nth-child(2){width:34%}.conn-table th:nth-child(3){width:31%}.conn-table th:nth-child(4){width:16%}.conn-table th:nth-child(5){width:13%}
+@media (max-width:600px){.conn-table td{font-size:14px}}
+.conn-table th:nth-child(3){width:28%}.conn-table th:nth-child(4){width:19%}
+@media (max-width:600px){
+  .conn-table tr{display:grid !important;grid-template-columns:auto minmax(0,1fr);gap:3px 10px;padding:10px 0 !important}
+  .conn-table td:nth-child(1){grid-area:1/1;font-weight:700}
+  .conn-table td:nth-child(5){grid-area:1/2;text-align:right;opacity:.85}
+  .conn-table td:nth-child(2){grid-area:2/1/3/3}.conn-table td:nth-child(3){grid-area:3/1/4/3}.conn-table td:nth-child(4){grid-area:4/1/5/3;opacity:.8}
+  .conn-table td:nth-child(2)::before{content:"from ";opacity:.55}.conn-table td:nth-child(3)::before{content:"to ";opacity:.55}.conn-table td:nth-child(4)::before{content:"program ";opacity:.55}
+  .conn-table td{display:flex !important;gap:4px;white-space:nowrap}
+  .conn-table td .ad{flex:1 1 auto;min-width:0}
+}
+@media (max-width:600px){.conn-table td{padding:0 !important;min-height:0}.conn-table tr{padding:9px 0 !important}}
+
+/* quick-filter pills (Security: blocklist expiry, intrusion level and time window) */
+.nf-lead{display:grid;gap:8px}
+.nf-chips{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px}
+.nf-chips-l{min-width:52px;font-size:13px;letter-spacing:.12em;text-transform:uppercase;opacity:.6}
+.nf-chip{display:inline-flex;align-items:center;gap:6px;padding:5px 12px;border-radius:999px;border:1px solid var(--c,var(--glass-border-col));background:transparent;color:var(--c,var(--secondary-foreground));font:700 14px var(--font-mono);cursor:pointer;transition:background .2s}
+.nf-chip em{font-style:normal;opacity:.75;font-weight:400}
+.nf-chip:hover{background:color-mix(in srgb,var(--c,var(--primary)) 14%,transparent)}
+.nf-chip.on{background:color-mix(in srgb,var(--c,var(--primary)) 24%,transparent);color:#fff;box-shadow:0 0 0 1px var(--c,var(--primary)) inset}
+.nf-chip .lvi{flex:none}
+@media (max-width:600px){.nf-chips-l{flex:1 1 100%;min-width:0}}
