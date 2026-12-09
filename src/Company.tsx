@@ -57,7 +57,7 @@ export default function CompanySections({ go }: { go: (id: string) => void }) {
         <div className="cs-tabs">{FEATURES.map((x, i) => <button key={x.id} className={i === tab ? "on" : ""} onClick={() => setTab(i)}>{x.name}</button>)}</div>
         <div className="cs-feat" key={f.id}><div><h3>{f.h}</h3><p>{f.p}</p><ul>{f.pts.map((p) => <li key={p}>{p}</li>)}</ul>
           <button className="nm-btn ghost" onClick={() => go(tab === 3 ? "monitor" : "platform")}>See it live →</button></div>
-          <div className="cs-pipe">{["Capture", "Analyse", "Detect", "Respond"].map((n, i) => <div key={n} className={"cs-node" + (i === tab ? " on" : "")}><i style={{ animationDelay: i * 0.4 + "s" }} />{n}</div>)}</div></div>
+          <div className="cs-pipe">{["Capture", "Analyse", "Detect", "Respond"].map((n, i) => <div key={n} className={"cs-node" + (i === [0, 2, 3, 1][tab] ? " on" : "")}><i style={{ animationDelay: i * 0.4 + "s" }} />{n}</div>)}</div></div>
       </section>
 
       <section className="cs-sec">
