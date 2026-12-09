@@ -67,7 +67,7 @@ const statsFor = (m: ModelSource | null): [string, string][] => [
   [m ? String(m.models.length) : "…", "detection models compared"],
   [m ? m.best.f1.toFixed(3) : "…", m ? `best F1 score (${m.best.model})` : "best F1 score"],
   [m ? m.testRows.toLocaleString("en-US") : "…", "held-out test flows"],
-  ["5", "threat levels, minuscule to critical"],
+  ["5", "threat levels, one user to global"],
 ];
 
 const FEATURES: { id: string; t: string; d: string; icon: string }[] = [
@@ -135,7 +135,7 @@ export default function Landing({ go, avatar, ops = false }: { go: Go; avatar?: 
           <ol className="ld-steps">
             <li><b>Measure</b><span>A sensor on your network records throughput, connections, listening ports and ping times to your gateway and DNS.</span></li>
             <li><b>Detect</b><span>Rules and models flag new listeners, suspicious ports, unreachable devices and attack signatures.</span></li>
-            <li><b>Respond</b><span>Each event gets a level from 1 to 5, opens a ticket with an SLA, and runs through a job queue with a visible error queue.</span></li>
+            <li><b>Respond</b><span>Each event gets a level from 1 (one user) to 5 (global) by how far it reaches, opens a ticket with an SLA, and runs through a job queue with a visible error queue.</span></li>
           </ol>
           {ops && <button className="ld-btn primary" onClick={() => open("database")}>See the Operations Center</button>}
         </div>

@@ -1239,7 +1239,7 @@ function getReplyCore(raw: string, page: Page, lastTopicKey: string | null): Rep
     return { text: "The Live Console shows how network activity, devices, alerts and threats can be monitored and triaged. Its traffic is a simulated demo feed; the Network Monitor page measures your real connection to this site." };
   }
   if (has(q, "threat level", "explain threat level", "what is threat level", "what does threat level mean")) {
-    return { text: "The threat level represents the simulated security condition of the network. A higher level means more suspicious activity or security events have been detected." };
+    return { text: "It depends on the page. On the simulated security dashboard, the threat level is the overall condition of the demo network: a higher level means more suspicious activity. In Network Operations, the level (1 to 5) measures how far an issue reaches: 1 is one user (PAN, BAN or HAN) and support helps that person; 2 is a local zone (LAN, NAN or CAN) where a tech visits the area; 3 is a city or town (MAN) with the area\u2019s techs and engineers deployed; 4 is regional or state-wide (WAN) and may spread nationwide; 5 is global (GAN), all hands on deck." };
   }
   if (has(q, "network status", "what is network status", "what does network status mean", "system status", "what is system status")) {
     return { text: "Network status shows whether the simulated network and its core systems are currently online and operating normally. It gives a quick overview of overall system health." };

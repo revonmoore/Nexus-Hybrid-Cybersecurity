@@ -1,7 +1,7 @@
 'use strict';
 /* Queue core shared by the API, the worker and the self-test.
    Semantics: priority 5 is claimed first; failed jobs retry with exponential backoff (5s, 10s, 20s ...);
-   after max_attempts a job is moved to noc_error_queue (dead letter) and a level-4 event is raised. */
+   after max_attempts a job is moved to noc_error_queue (dead letter) and a level-1 event (it affects only the monitoring system) is raised. */
 const LEVEL_NAMES = ['', 'Minuscule', 'Low', 'Moderate', 'High', 'Critical'];
 const SLA_MINUTES = { 5: 15, 4: 60, 3: 240, 2: 1440, 1: null };
 const JOB_TYPES = ['event.triage', 'ticket.sla_check', 'device.probe', 'notify.oncall', 'test.ok', 'test.fail'];

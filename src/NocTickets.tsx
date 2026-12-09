@@ -21,11 +21,11 @@ export const CATS = [
 export const IMPACTS = ["One user (PAN, BAN, HAN)", "Local zone (LAN, NAN, CAN)", "City or town (MAN)", "Region or state-wide (WAN)", "Global (GAN)"] as const;
 export const SLA_TEXT: Record<number, string> = { 5: "15 minutes", 4: "1 hour", 3: "4 hours", 2: "24 hours", 1: "No deadline" };
 const WHEN: Record<number, string> = {
-  5: "Outage or active attack. Everything else waits.",
-  4: "Major function down or at risk for many people.",
-  3: "Real problem with a workaround. Handle this shift.",
-  2: "Minor fault or request. Plan it within the day.",
-  1: "Question or note. No action needed.",
+  5: "Global (GAN). All hands: every tech, engineer and support person.",
+  4: "Region or state-wide (WAN). Techs and engineers respond; can grow to L5.",
+  3: "City or town (MAN). The area's techs, engineers and support are deployed.",
+  2: "Local zone (LAN, NAN, CAN). A tech goes out to look at it.",
+  1: "One user (PAN, BAN, HAN). Support helps that person.",
 };
 const STAGES: [TStatus, string][] = [["new", "New"], ["triaged", "Triaged"], ["in_progress", "In progress"], ["resolved", "Resolved"]];
 const lc = (n: number) => LEVELS[Math.min(5, Math.max(1, n)) - 1]!.color;
@@ -115,13 +115,13 @@ export function TicketsView({ snap, tickets, canWrite, act, site, byName, selId,
   return <>
     <div className="noc-kpis tk-kpis">
       <div className="nk"><span>ACTIVE TICKETS</span><b>{active.length}</b><small>new, triaged or in progress</small></div>
-      <div className="nk"><span>HIGH OR CRITICAL</span><b style={{ color: crit ? "#ff8a2a" : "#3dffa0" }}>{crit}</b><small>level 4 and 5</small></div>
+      <div className="nk"><span>HIGH OR CRITICAL</span><b style={{ color: crit ? "#ff8a2a" : "#3dffa0" }}>{crit}</b><small>region or global (L4–L5)</small></div>
       <div className="nk"><span>PAST DEADLINE</span><b className={over ? "bad" : ""} style={over ? undefined : { color: "#3dffa0" }}>{over}</b><small>response target missed</small></div>
       <div className="nk"><span>UNASSIGNED</span><b style={{ color: unassigned ? "#ffd24a" : "#3dffa0" }}>{unassigned}</b><small>nobody owns these yet</small></div>
       <div className="nk"><span>RESOLVED</span><b>{resolved}</b><small>resolved or closed</small></div>
     </div>
     <div className="noc-grid2 tk-top">
-      <section className="noc-card"><h2>Priority scale <small>how fast each level must be looked at</small></h2>
+      <section className="noc-card"><h2>Priority scale <small>how far each level reaches and how fast it is handled</small></h2>
         <div className="tk-scale">{LEVELS.slice().reverse().map((l) => <div key={l.n} style={{ ["--c" as string]: l.color }}><b>{l.n}</b><span>{l.name}</span><em>{SLA_TEXT[l.n]}</em><small>{WHEN[l.n]}</small></div>)}</div></section>
       <section className="noc-card"><h2>Work next <small>highest priority first, then oldest</small></h2>
         {next.length === 0 ? <div className="noc-empty">The queue is clear. New tickets appear here in the order they should be handled.</div> :
