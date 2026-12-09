@@ -186,3 +186,70 @@
 .bf-badges b{font:800 14px 'JetBrains Mono',ui-monospace,monospace;color:#fff}
 .bf-badges span.on b{color:#ffd166}
 .bf-badges em{font-style:normal;font-size:13px;line-height:1.35;color:rgba(233,241,255,.7)}
+
+/* Phone header: keep theme picker, SIGN IN and the menu button on screen */
+@media (max-width:520px){
+  .nexus-nav-inner{padding:0 8px !important;gap:4px !important;min-height:64px}
+  .nexus-nav-inner .nav-brand{max-width:none !important;flex:0 1 auto;min-width:0;white-space:nowrap !important}
+  .nav-brand .brand-text small{display:none !important}
+  .nav-brand .brand-text b{font-size:15px;letter-spacing:.14em}
+  .nexus-nav-controls{flex:1 1 auto !important;min-width:0;gap:4px !important;justify-content:flex-end}
+  .nexus-account-controls{gap:4px !important}
+  .theme-sel-root{margin:0 !important}
+  .theme-sel-root>button{padding:6px 8px !important}
+  .theme-sel-root>button>span:first-of-type{display:none !important}
+  .auth-btn{padding:7px 10px;font-size:13px;letter-spacing:.04em;white-space:nowrap}
+  .nexus-nav-controls .hamburger{flex:0 0 auto}
+  .mobile-nav{max-height:calc(100dvh - 64px) !important;padding-bottom:96px}
+}
+
+/* Phone: the menu is a compact dropdown card, and the three floating buttons sit in one small row */
+@media (max-width:700px){
+  .mobile-nav{left:auto !important;right:8px !important;top:68px !important;width:min(300px,calc(100vw - 16px)) !important;max-height:min(72dvh,560px) !important;padding:8px !important;border:1px solid rgba(140,60,220,.35) !important;border-radius:12px;box-shadow:0 14px 40px rgba(0,0,0,.6);gap:2px !important;overflow-y:auto}
+  .mobile-nav .nav-link{font-size:16.5px !important;padding:9px 12px !important}
+  div:has(>.nexus-fab){right:10px !important;bottom:10px !important}
+  div:has(>.nexus-sec-fab){left:auto !important;right:62px !important;bottom:10px !important}
+  .nx-music-fab{left:auto !important;right:114px !important;bottom:10px !important}
+  .nexus-fab,.nexus-sec-fab,.nx-music-fab{width:44px !important;height:44px !important;font-size:20px}
+  .nexus-fab svg,.nexus-sec-fab svg{width:22px;height:22px}
+  .nx-music{bottom:64px !important}
+}
+
+/* Phone: chat/security/music panels are smaller, and the round buttons slide to the right edge while one is open */
+@media (max-width:700px){
+  .nx-panel{zoom:.82;left:auto !important;right:calc(52px / .82) !important;bottom:calc(10px / .82) !important;width:calc((100vw - 64px) / .82) !important;height:calc(min(58dvh, 470px) / .82) !important;max-height:none !important}
+  body:has(.nx-panel,.nx-music) div:has(>.nexus-fab){right:6px !important;bottom:10px !important}
+  body{--nx-ai:0;--nx-sec:0}
+  body:has(.nexus-fab,button[aria-label="Expand NEXUS AI"]){--nx-ai:1}
+  body:has(.nexus-sec-fab,button[aria-label="Expand NEXUS Security"]){--nx-sec:1}
+  body:has(.nx-panel,.nx-music) div:has(>.nexus-sec-fab){right:6px !important;bottom:calc(10px + 48px * var(--nx-ai)) !important}
+  body:has(.nx-panel,.nx-music) .nx-music-fab{right:6px !important;bottom:calc(10px + 48px * (var(--nx-ai) + var(--nx-sec))) !important}
+  body:has(.nx-panel,.nx-music) .nexus-fab,body:has(.nx-panel,.nx-music) .nexus-sec-fab,body:has(.nx-panel,.nx-music) .nx-music-fab{width:38px !important;height:38px !important}
+  .nx-music{left:8px !important;right:52px !important;width:auto !important;bottom:10px !important;max-height:58dvh !important}
+}
+@media (max-width:700px){
+  /* minimised AI / Security pills become small round icons */
+  button[aria-label="Expand NEXUS AI"],button[aria-label="Expand NEXUS Security"]{width:44px;height:44px;padding:0 !important;justify-content:center;border-radius:50% !important}
+  button[aria-label="Expand NEXUS AI"]>span,button[aria-label="Expand NEXUS Security"]>span{display:none !important}
+  div:has(>button[aria-label="Expand NEXUS AI"]){right:10px !important;bottom:10px !important}
+  div:has(>button[aria-label="Expand NEXUS Security"]){left:auto !important;right:62px !important;bottom:10px !important}
+  body:has(.nx-panel,.nx-music) div:has(>button[aria-label="Expand NEXUS AI"]){right:6px !important}
+  body:has(.nx-panel,.nx-music) div:has(>button[aria-label="Expand NEXUS Security"]){right:6px !important;bottom:calc(10px + 48px * var(--nx-ai)) !important}
+  .nx-tip{display:none !important}
+}
+@media (max-width:700px){
+  .nx-sec-status{display:none !important}
+  .nx-sec-title{flex:1 1 auto}
+  .nx-sec-wbtn{color:#dce8fb !important;font-size:22px !important;min-width:34px;min-height:34px;border:1px solid rgba(255,255,255,.22) !important;border-radius:8px !important;background:rgba(255,255,255,.06) !important}
+}
+@media (max-width:700px){
+  /* the button of the panel that is open disappears; the others close the gap */
+  html body:has([aria-label="NEXUS AI Chat"]){--nx-ai:0}
+  body:has([aria-label="NEXUS AI Chat"]) .nexus-fab{display:none !important}
+  html body:has(.nx-panel[data-nx="sec"]){--nx-sec:0}
+  body:has(.nx-panel[data-nx="sec"]) .nexus-sec-fab{display:none !important}
+  body:has(.nx-music) .nx-music-fab{display:none !important}
+}
+@media (max-width:700px){
+  [aria-label="NEXUS AI Chat"] button[aria-label="Minimize NEXUS AI"],[aria-label="NEXUS AI Chat"] button[aria-label="Clear conversation"],[aria-label="NEXUS AI Chat"] button[aria-label="Close NEXUS AI"]{width:32px !important;height:32px !important;min-width:32px;border:1px solid rgba(255,255,255,.25) !important;border-radius:8px !important;background:rgba(255,255,255,.07) !important;color:#dce8fb !important;font-size:18px !important;display:inline-flex !important;align-items:center;justify-content:center;padding:0 !important}
+}
