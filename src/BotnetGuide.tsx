@@ -70,21 +70,39 @@ export function BotnetExplainer() {
             <path d={`M${b.x - 6},${b.y + 9} v4 M${b.x - 2},${b.y + 9} v4 M${b.x + 2},${b.y + 9} v4 M${b.x + 6},${b.y + 9} v4`} stroke={col} strokeOpacity=".7" strokeWidth="1.2" strokeLinecap="round" />
             <rect x={b.x - 18} y={b.y - 14} width="36" height="4" rx="2" fill="#fff" fillOpacity=".07" />
           </g>); })}
-        {(() => { const on = i === 1 || i === 2, col = on ? s.c : i === 3 ? "#ff4d6d" : "#6b7cb0", eye = on ? s.c : i === 3 ? "#ff4d6d" : "#8fa2c9"; return (
+        {(() => { const on = i === 1 || i === 2, act = i >= 1, col = on ? s.c : i === 3 ? "#ff4d6d" : "#6b7cb0", eye = on ? s.c : i === 3 ? "#ff4d6d" : "#8fa2c9";
+          const hx = (cx: number, cy: number, r: number) => Array.from({ length: 6 }, (_, k) => { const a = (Math.PI / 3) * k + Math.PI / 6; return `${k ? "L" : "M"}${(cx + Math.cos(a) * r).toFixed(1)},${(cy + Math.sin(a) * r).toFixed(1)}`; }).join(" ") + "Z";
+          return (
         <g>
-          {[-1, 1].map((d) => <ellipse key={d} cx={330 + d * 24} cy="124" rx="15" ry="7" fill={col} fillOpacity={on ? 0.2 : 0.1} stroke={col} strokeOpacity=".5" strokeWidth=".8" transform={`rotate(${d * -28} ${330 + d * 24} 124)`}>{on && <animateTransform attributeName="transform" type="rotate" values={`${d * -28} ${330 + d * 24} 124;${d * -14} ${330 + d * 24} 124;${d * -28} ${330 + d * 24} 124`} dur=".35s" repeatCount="indefinite" />}</ellipse>)}
-          {on && [14, 22, 30].map((r, j) => <path key={r} d={`M${330 - r},84 a${r},${r} 0 0 1 ${r * 2},0`} fill="none" stroke={s.c} strokeWidth="1.8" strokeLinecap="round"><animate attributeName="opacity" values="1;.1;1" dur="1.4s" begin={`${j * 0.22}s`} repeatCount="indefinite" /></path>)}
-          <path d="M310,150 C307,122 316,103 330,103 C344,103 353,122 350,150 Z" fill="url(#bgbot)" stroke={col} strokeWidth="2" />
-          <ellipse cx="330" cy="127" rx="10" ry="11.5" fill="#02050f" stroke={col} strokeOpacity=".4" strokeWidth=".8" />
-          {[-4.6, 4.6].map((dx) => <rect key={dx} x={330 + dx - 2.8} y="124.5" width="5.6" height="3" rx="1.5" fill={eye} filter="url(#bgglow)"><animate attributeName="height" values="3;3;.6;3" keyTimes="0;.9;.94;1" dur="3.2s" repeatCount="indefinite" /></rect>)}
-          <path d="M320,99 L322.5,89 L326.5,95 L330,86 L333.5,95 L337.5,89 L340,99 Z" fill="#ffd24a" stroke="#fff" strokeOpacity=".6" strokeWidth=".6" filter="url(#bgglow)" />
-          {on && <polygon points="303,142 357,142 348,112 312,112" fill={s.c} fillOpacity=".1" />}
-          <rect x="298" y="141" width="64" height="33" rx="4" fill="url(#bgbot)" stroke={col} strokeWidth="2" filter={on ? "url(#bgglow)" : undefined} />
-          <path d="M330,149 l7,4 v8 l-7,4 l-7,-4 v-8 z" fill={col} fillOpacity={on ? 0.28 : 0.12} stroke={col} strokeWidth="1.4">{on && <animate attributeName="fill-opacity" values=".15;.55;.15" dur="1s" repeatCount="indefinite" />}</path>
-          <path d="M292,178 H368 L363,174 H297 Z" fill="#0a1230" stroke={col} strokeWidth="1.4" strokeLinejoin="round" />
-          {on && [0, 1, 2, 3, 4].map((k) => <rect key={k} x={304 + k * 12} y="175.8" width="6" height="1.6" rx=".8" fill={s.c}><animate attributeName="opacity" values="1;.15;1" dur={`${0.3 + k * 0.07}s`} repeatCount="indefinite" /></rect>)}
-          <ellipse cx="301" cy="176" rx="6" ry="3.2" fill="#0a1230" stroke={col} strokeOpacity=".7" strokeWidth="1" /><ellipse cx="359" cy="176" rx="6" ry="3.2" fill="#0a1230" stroke={col} strokeOpacity=".7" strokeWidth="1" />
-          <text x="330" y="204" textAnchor="middle" fill="#e9f1ff" fontSize="12" fontWeight="700" fontFamily="monospace">COMMAND</text><text x="330" y="219" textAnchor="middle" fill="#8fa2c9" fontSize="10" fontFamily="monospace">C2 server</text>
+          {[[290, 74, 11], [374, 66, 8], [288, 238, 9], [372, 242, 12], [372, 100, 6]].map(([hx0, hy0, hr], k) => <path key={k} d={hx(hx0!, hy0!, hr!)} fill={col} fillOpacity=".05" stroke={col} strokeOpacity={act ? 0.35 : 0.15} strokeWidth="1">{act && <animate attributeName="stroke-opacity" values=".15;.5;.15" dur="2.4s" begin={`${k * 0.4}s`} repeatCount="indefinite" />}</path>)}
+          {on && [14, 22, 30].map((r, j) => <path key={r} d={`M${330 - r},82 a${r},${r} 0 0 1 ${r * 2},0`} fill="none" stroke={s.c} strokeWidth="1.8" strokeLinecap="round"><animate attributeName="opacity" values="1;.1;1" dur="1.4s" begin={`${j * 0.22}s`} repeatCount="indefinite" /></path>)}
+          <ellipse cx="330" cy="184" rx="46" ry="6" fill={col} fillOpacity={act ? 0.2 : 0.1} />
+          <g transform="translate(330 150) scale(1.12) translate(-330 -150)">
+            {[-1, 1].map((d) => <g key={d} transform={`translate(${330 + d * 11} 128) scale(${d} 1) rotate(-34)`}><g>{act && <animateTransform attributeName="transform" type="rotate" values="0;-12;0" dur=".3s" repeatCount="indefinite" />}
+              <path d="M0,0 C-8,-20 -34,-24 -40,-8 C-43,5 -20,10 0,0Z" fill="#ffd24a" fillOpacity={act ? 0.34 : 0.16} stroke="#ffd24a" strokeOpacity=".8" strokeWidth=".9" />
+              <path d="M-2,-1 L-32,-10 M-3,0 L-34,-1 M-1,-2 L-22,-17" stroke="#ffd24a" strokeOpacity=".4" strokeWidth=".6" fill="none" /></g></g>)}
+            <path d="M293,153 C296,136 312,127 330,127 C348,127 364,136 367,153 Z" fill="url(#bgbot)" stroke={col} strokeWidth="1.8" />
+            <path d="M310,150 C307,122 316,103 330,103 C344,103 353,122 350,150 Z" fill="url(#bgbot)" stroke={col} strokeWidth="2" />
+            <path d="M313,148 C311,124 318,108 330,106" fill="none" stroke="#fff" strokeOpacity=".16" strokeWidth="1.2" strokeLinecap="round" />
+            <path d="M320,114 C318,126 320,138 324,147 M340,114 C342,126 340,138 336,147" fill="none" stroke={col} strokeOpacity=".3" strokeWidth=".9" />
+            <ellipse cx="330" cy="127" rx="10" ry="11.5" fill="#02050f" stroke={col} strokeOpacity=".4" strokeWidth=".8" />
+            {act && <ellipse cx="330" cy="136" rx="8" ry="3.4" fill={col} fillOpacity=".25" />}
+            {["322,123.6 329,125.8 329,127.6 322,126.6", "338,123.6 331,125.8 331,127.6 338,126.6"].map((pt) => <polygon key={pt} points={pt} fill={eye} filter="url(#bgglow)"><animate attributeName="opacity" values="1;1;.1;1" keyTimes="0;.9;.94;1" dur="3.2s" repeatCount="indefinite" /></polygon>)}
+            <path d="M324,133 q6,4 12,0" fill="none" stroke={eye} strokeOpacity=".85" strokeWidth="1.1" strokeLinecap="round" />
+            {[-1, 1].map((d) => <g key={d}><path d={`M${330 + d * 7},105 C${330 + d * 12},98 ${330 + d * 15},92 ${330 + d * 14},85`} fill="none" stroke={col} strokeWidth="1.3" strokeLinecap="round" /><circle cx={330 + d * 14} cy="84" r="2.2" fill="#ffd24a"><animate attributeName="opacity" values="1;.3;1" dur="1.3s" begin={d > 0 ? ".4s" : "0s"} repeatCount="indefinite" /></circle></g>)}
+            <path d="M320,99 L322.5,89 L326.5,95 L330,86 L333.5,95 L337.5,89 L340,99 Z" fill="#ffd24a" stroke="#fff" strokeOpacity=".6" strokeWidth=".6" filter="url(#bgglow)" />
+            {act && <polygon points="303,142 357,142 348,114 312,114" fill={col} fillOpacity=".09" />}
+            <rect x="297" y="141" width="66" height="34" rx="4.5" fill="url(#bgbot)" stroke={col} strokeWidth="2" filter={act ? "url(#bgglow)" : undefined} />
+            <path d="M301,143.4 H359" stroke="#fff" strokeOpacity=".22" strokeWidth="1" strokeLinecap="round" />
+            <path d="M303,153 H316 M344,153 H357 M303,163 H316 M344,163 H357" stroke="#ffd24a" strokeOpacity={act ? 0.55 : 0.25} strokeWidth="1.8" strokeLinecap="round" />
+            <path d={hx(330, 158, 9)} fill={col} fillOpacity={act ? 0.3 : 0.12} stroke={col} strokeWidth="1.5">{act && <animate attributeName="fill-opacity" values=".15;.6;.15" dur="1s" repeatCount="indefinite" />}</path>
+            <circle cx="330" cy="158" r="2.6" fill="#ffd24a" fillOpacity={act ? 0.95 : 0.5} />
+            <path d="M290,179 H370 L364,175 H296 Z" fill="#0a1230" stroke={col} strokeWidth="1.5" strokeLinejoin="round" />
+            {act && [0, 1, 2, 3, 4, 5].map((k) => <rect key={k} x={301 + k * 11.4} y="176.4" width="6" height="1.6" rx=".8" fill={col}><animate attributeName="opacity" values="1;.12;1" dur={`${0.28 + k * 0.06}s`} repeatCount="indefinite" /></rect>)}
+            {[-1, 1].map((d) => <g key={d}><ellipse cx={330 + d * 33} cy="177" rx="6.5" ry="3.4" fill="#0a1230" stroke={col} strokeOpacity=".8" strokeWidth="1" /><path d={`M${330 + d * 30},175.6 v-1.8 M${330 + d * 33},175.2 v-2.2 M${330 + d * 36},175.6 v-1.8`} stroke={col} strokeOpacity=".6" strokeWidth="1.2" strokeLinecap="round" /></g>)}
+          </g>
+          {act && ["01", "10", "</>", "{ }"].map((t, k) => <text key={t} x={[291, 369, 297, 363][k]} fontSize="8" fill={col} fontFamily="monospace" fontWeight="700" textAnchor="middle"><animate attributeName="y" values="150;106" dur="2.4s" begin={`${k * 0.6}s`} repeatCount="indefinite" /><animate attributeName="opacity" values="0;.9;0" dur="2.4s" begin={`${k * 0.6}s`} repeatCount="indefinite" />{t}</text>)}
+          <rect x="288" y="194" width="84" height="32" rx="7" fill="#0a1020" fillOpacity=".88" stroke={col} strokeOpacity=".25" /><text x="330" y="206" textAnchor="middle" fill="#e9f1ff" fontSize="12" fontWeight="700" fontFamily="monospace">COMMAND</text><text x="330" y="221" textAnchor="middle" fill="#8fa2c9" fontSize="10" fontFamily="monospace">C2 server</text>
         </g>); })()}
         <g style={i === 3 ? { animation: "bgshake .35s linear infinite" } : undefined}>
           <rect x="468" y="96" width="100" height="108" rx="12" fill="url(#bgbot)" stroke={i === 3 ? "#ff4d6d" : "#6b7cb0"} strokeWidth="2.2" filter={i === 3 ? "url(#bgglow)" : undefined} />
