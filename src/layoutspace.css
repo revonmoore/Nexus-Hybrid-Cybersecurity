@@ -456,3 +456,20 @@
 .cs-node{padding:10px 14px !important;gap:16px !important;translate:none !important;box-sizing:border-box}
 .cs-node.on{translate:none !important}
 .cs-node i{margin-left:0 !important;flex:0 0 12px}
+
+/* Network Operations filter bar: search, filters, sort, count */
+.nf-bar{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;margin:4px 0 14px}
+.nf-bar .nf-q{flex:1 1 240px;min-width:0 !important;width:auto !important}
+.nf-bar .nf-sel{flex:0 1 auto;min-width:0;max-width:100%}
+.nf-sort{display:inline-flex;gap:6px;align-items:center}
+.nf-dir{min-width:38px;padding:7px 10px !important;font-size:16px !important;line-height:1}
+.nf-count{margin-left:auto;font-size:14px;opacity:.7;white-space:nowrap}
+.nf-clear{white-space:nowrap}
+.nf-more{display:block;width:100%;margin-top:12px}
+@media (max-width:600px){
+  .nf-bar{gap:8px}
+  .nf-bar .nf-q{flex:1 1 100%}
+  .nf-bar .nf-sel{flex:1 1 calc(50% - 4px)}
+  .nf-sort{flex:1 1 100%}.nf-sort .nf-sel{flex:1 1 auto}
+  .nf-count{margin-left:0;flex:1 1 100%;white-space:normal}
+}

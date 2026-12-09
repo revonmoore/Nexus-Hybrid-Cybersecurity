@@ -1,3 +1,4 @@
+import { FilterBar, byKey, has } from "./NocFilter";
 import { useMemo, useState, type ReactNode } from "react";
 import { LEVELS, type Snap, type NocApi, type Tk, type TStatus } from "./nocTypes";
 
@@ -95,6 +96,7 @@ export function TicketsView({ snap, tickets, canWrite, act, site, byName, selId,
   snap: Snap; tickets: Tk[]; canWrite: boolean; act: Act; site: number | null; byName: Map<number, { site_id: number | null }>; selId: number | null; onOpen: (id: number) => void; sla: (t: Tk) => ReactNode;
 }) {
   const [open, setOpen] = useState(false), [q, setQ] = useState(""), [catF, setCatF] = useState("all"), [lvF, setLvF] = useState(0);
+  const [stF, setStF] = useState("all"), [asgF, setAsgF] = useState("all"), [slaF, setSlaF] = useState("all"), [sort, setSort] = useState("priority"), [desc, setDesc] = useState(true), [cl, setCl] = useState(14);
   const scoped = useMemo(() => tickets.filter((t) => site === null || t.device_id === null || byName.get(t.device_id)?.site_id === site), [tickets, site, byName]);
   const active = scoped.filter((t) => ["new", "triaged", "in_progress"].includes(t.status));
   const order = (a: Tk, b: Tk) => b.level - a.level || Date.parse(a.created_at) - Date.parse(b.created_at);
@@ -103,7 +105,12 @@ export function TicketsView({ snap, tickets, canWrite, act, site, byName, selId,
   const unassigned = active.filter((t) => !t.assignee).length;
   const crit = active.filter((t) => t.level >= 4).length;
   const resolved = scoped.filter((t) => t.status === "resolved" || t.status === "closed").length;
-  const show = (t: Tk) => { const p = parseTicket(t.description); return (catF === "all" || p.cat?.id === catF) && (!lvF || t.level === lvF) && (!q || `${t.ticket_id} ${t.subject} ${t.description}`.toLowerCase().includes(q.toLowerCase())); };
+  const show = (t: Tk) => { const p = parseTicket(t.description); const late = !!t.sla_due && Date.parse(t.sla_due) < Date.now() && ["new", "triaged", "in_progress"].includes(t.status);
+    return (catF === "all" || p.cat?.id === catF) && (!lvF || t.level === lvF) && (stF === "all" || t.status === stF) && (asgF === "all" || (asgF === "none" ? !t.assignee : t.assignee === asgF)) && (slaF === "all" || (slaF === "over" ? late : !t.sla_due))
+      && has(`#${t.ticket_id} ${t.ticket_id} ${t.subject} ${t.description} ${t.assignee ?? "unassigned"} L${t.level} ${t.status}`, q); };
+  const tkKey: Record<string, (t: Tk) => number | string> = { priority: (t) => t.level * 1e14 - Date.parse(t.created_at), newest: (t) => Date.parse(t.created_at), deadline: (t) => (t.sla_due ? Date.parse(t.sla_due) : 9e15), number: (t) => t.ticket_id, assignee: (t) => t.assignee ?? "~", level: (t) => t.level };
+  const cmp = byKey(tkKey[sort]!, desc); const assignees = [...new Set(scoped.map((t) => t.assignee).filter((x): x is string => !!x))].sort();
+  const matched = scoped.filter(show).length; const filtersOn = q !== "" || catF !== "all" || lvF !== 0 || stF !== "all" || asgF !== "all" || slaF !== "all";
   const next = active.slice().sort(order).slice(0, 4);
   return <>
     <div className="noc-kpis tk-kpis">
@@ -122,19 +129,22 @@ export function TicketsView({ snap, tickets, canWrite, act, site, byName, selId,
     </div>
     {open ? <TicketForm snap={snap} act={act} done={() => setOpen(false)} /> : null}
     <section className="noc-card">
-      <div className="noc-row tk-bar"><h2>Ticket board</h2>
-        <input className="pf-in" placeholder="Search title, number or description…" value={q} onChange={(e) => setQ(e.target.value)} />
-        <select className="nsel" value={catF} onChange={(e) => setCatF(e.target.value)}><option value="all">All categories</option>{CATS.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select>
-        <select className="nsel" value={lvF} onChange={(e) => setLvF(+e.target.value)}><option value={0}>All priorities</option>{LEVELS.slice().reverse().map((l) => <option key={l.n} value={l.n}>Level {l.n} · {l.name}</option>)}</select>
-        {!open && <button className="nbtn tk-new" disabled={!canWrite} title={canWrite ? "" : "Sign in first"} onClick={() => setOpen(true)}>＋ New ticket</button>}
-      </div>
-      <div className="kanban tk-board">{STAGES.map(([s, label]) => { const col = scoped.filter((t) => t.status === s && show(t)).sort(order);
+      <div className="noc-row tk-bar"><h2>Ticket board</h2>{!open && <button className="nbtn tk-new" disabled={!canWrite} title={canWrite ? "" : "Sign in first"} onClick={() => setOpen(true)}>＋ New ticket</button>}</div>
+      <FilterBar q={q} setQ={(v) => { setQ(v); setCl(14); }} placeholder="Search title, #number, description, assignee…" noun="tickets" shown={matched} total={matched} all={scoped.length} active={filtersOn}
+        onClear={() => { setQ(""); setCatF("all"); setLvF(0); setStF("all"); setAsgF("all"); setSlaF("all"); setCl(14); }}
+        selects={[{ label: "Category", value: catF, set: setCatF, options: [["all", "All categories"], ...CATS.map((c): [string, string] => [c.id, c.name])] },
+          { label: "Priority", value: String(lvF), set: (v) => setLvF(+v), options: [["0", "All priorities"], ...LEVELS.slice().reverse().map((l): [string, string] => [String(l.n), `Level ${l.n} · ${l.name}`])] },
+          { label: "Stage", value: stF, set: setStF, options: [["all", "All stages"], ...STAGES.map(([v, l]): [string, string] => [v, l])] },
+          { label: "Assignee", value: asgF, set: setAsgF, options: [["all", "Anyone"], ["none", "Unassigned"], ...assignees.map((a): [string, string] => [a, a])] },
+          { label: "Deadline", value: slaF, set: setSlaF, options: [["all", "Any deadline"], ["over", "Past deadline"], ["none", "No deadline"]] }]}
+        sorts={[["priority", "Priority"], ["newest", "Created"], ["deadline", "Deadline"], ["number", "Ticket number"], ["assignee", "Assignee"]]} sort={sort} setSort={setSort} desc={desc} setDesc={setDesc} />
+      <div className="kanban tk-board">{STAGES.map(([s, label]) => { const col = scoped.filter((t) => t.status === s && show(t)).sort(cmp);
         return <div key={s} className="kcol"><h3>{label} <em>{col.length}</em></h3>
-          {col.slice(0, 14).map((t) => { const p = parseTicket(t.description); return <div key={t.ticket_id} className={"kcard" + (selId === t.ticket_id ? " sel" : "")} style={{ ["--c" as string]: lc(t.level) }} onClick={() => onOpen(t.ticket_id)}>
+          {col.slice(0, cl).map((t) => { const p = parseTicket(t.description); return <div key={t.ticket_id} className={"kcard" + (selId === t.ticket_id ? " sel" : "")} style={{ ["--c" as string]: lc(t.level) }} onClick={() => onOpen(t.ticket_id)}>
             <div className="kh"><b>#{t.ticket_id}{rank.has(t.ticket_id) && <small className="tk-rank"> · queue {rank.get(t.ticket_id)}</small>}</b><span className="lv" style={{ ["--c" as string]: lc(t.level) }}>L{t.level} {ln(t.level)}</span></div>
             {p.cat && <div className="tk-chip"><span>{p.cat.icon}</span>{p.cat.name}</div>}
             <p>{t.subject}</p><div className="kf"><span>{t.assignee ?? "unassigned"}</span>{sla(t)}</div></div>; })}
-          {col.length === 0 && <div className="tk-none">Nothing in this stage.</div>}</div>; })}</div>
+          {col.length === 0 && <div className="tk-none">{filtersOn ? "No tickets match." : "Nothing in this stage."}</div>}{col.length > cl && <button type="button" className="nbtn ghost nf-more" onClick={() => setCl(cl + 14)}>Show more ({col.length - cl})</button>}</div>; })}</div>
     </section>
   </>;
 }
