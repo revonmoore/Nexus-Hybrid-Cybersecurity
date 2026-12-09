@@ -10,6 +10,7 @@ import { decodeCountries, drawLand, type Topo } from "./worldmap";
 import { orb, grit, type OrbKind } from "./gritfx";
 import { OrbKey, Shape, LvIcon, LV_KIND } from "./OrbKey";
 import "./nocart.css";
+import { NODES } from "./trafficSim";
 
 const lc = (n: number) => LEVELS[Math.min(5, Math.max(1, n)) - 1]!.color;
 const ln = (n: number) => LEVELS[Math.min(5, Math.max(1, n)) - 1]!.name;
@@ -89,11 +90,21 @@ function SiteGlobe({ snap, site, onSite }: { snap: Snap; site: number | null; on
       ctx.save(); ctx.translate(cx, cy); ctx.rotate(still ? 0 : now / 14000); ctx.strokeStyle = pc; ctx.globalAlpha = 0.38; ctx.lineWidth = dpr;
       for (let i = 0; i < 72; i++) { const a = (i / 72) * 6.2832, r1 = R * 1.07, r2 = R * (i % 6 === 0 ? 1.13 : 1.1); ctx.beginPath(); ctx.moveTo(Math.cos(a) * r1, Math.sin(a) * r1); ctx.lineTo(Math.cos(a) * r2, Math.sin(a) * r2); ctx.stroke(); }
       ctx.restore();
+      // where the issues are: each open event sits at its site; events with no site belong to the home network (first city on the Live Console globe)
+      const HOME = NODES[0]!; const sById = new Map(s.sites.map((x) => [x.site_id, x]));
+      const loc = new Map<string, { lat: number; lon: number; name: string; home: boolean; top: number; lv: Record<number, number> }>();
+      s.events.filter((e) => e.status !== "resolved").forEach((e) => { const st = e.site_id != null ? sById.get(e.site_id) : undefined; const key = st ? "s" + st.site_id : "home";
+        let o = loc.get(key); if (!o) { o = { lat: st ? st.latitude : HOME.lat, lon: st ? st.longitude : HOME.lon, name: st ? st.code : "Home network", home: !st, top: 0, lv: {} }; loc.set(key, o); }
+        o.top = Math.max(o.top, e.level); o.lv[e.level] = (o.lv[e.level] ?? 0) + 1; });
+      const locs = [...loc.values()];
       s.by_level.filter((b) => b.n > 0 && b.level >= 1 && b.level <= 5).forEach((b) => {
         const L = b.level; const a = L * 1.37 + (still ? 0 : now / (9000 - L * 1100)); const q = orbPt(a, L % 2 ? 1 : 0.78);
         if (q.z < 0 && Math.hypot(q.x - cx, q.y - cy) < R) return; const col = lc(L); ctx.globalAlpha = q.z < 0 ? 0.55 : 1;
+        { const o = locs.find((m) => m.lv[L]) ?? locs[0]; const tp = o ? P(V(o.lat, o.lon), R, cx, cy) : null; // dashed line from the orbiting icon to where its issues are
+          if (tp && tp.z > 0.05) { ctx.save(); ctx.strokeStyle = col; ctx.globalAlpha = 0.4; ctx.lineWidth = dpr; ctx.setLineDash([2 * dpr, 5 * dpr]); ctx.beginPath(); ctx.moveTo(q.x, q.y); ctx.lineTo(tp.x, tp.y); ctx.stroke(); ctx.restore(); } }
         orb(ctx, LV_KIND[L]!, q.x, q.y, (2.4 + L * 0.5) * dpr * (q.z < 0 ? 0.8 : 1), col, now, a + 1.57);
-        ctx.fillStyle = col; ctx.font = `700 ${12 * dpr}px JetBrains Mono, monospace`; ctx.fillText(`L${L} · ${compact(b.n)}`, q.x + (11 + L * 1.6) * dpr, q.y + 4 * dpr); ctx.globalAlpha = 1;
+        ctx.fillStyle = col; ctx.font = `700 ${12 * dpr}px JetBrains Mono, monospace`; const lt = `L${L} · ${compact(b.n)}`; const lw = ctx.measureText(lt).width, off = (11 + L * 1.6) * dpr;
+        ctx.fillText(lt, q.x + off + lw > w - 4 * dpr ? q.x - off - lw : q.x + off, q.y + 4 * dpr); ctx.globalAlpha = 1; // flip to the left near the edge so it is never cut off
       });
       const devSite = new Map(s.devices.map((d) => [d.device_id, d])); const byId = new Map(s.sites.map((x) => [x.site_id, x]));
       const seen = new Set<string>();
@@ -108,6 +119,26 @@ function SiteGlobe({ snap, site, onSite }: { snap: Snap; site: number | null; on
         orb(ctx, siteKind(hl), p.x, p.y, (x.is_hq ? 5.2 : 4) * dpr, hl.color, now);
         if (selRef.current === x.site_id) { ctx.strokeStyle = "#fff"; ctx.lineWidth = 2 * dpr; ctx.strokeRect(p.x - 11 * dpr, p.y - 11 * dpr, 22 * dpr, 22 * dpr); }
         ctx.fillStyle = "#fff"; ctx.globalAlpha = 0.85; ctx.font = `${14 * dpr}px JetBrains Mono, monospace`; ctx.fillText(x.code, p.x + 10 * dpr, p.y - 8 * dpr); ctx.globalAlpha = 1; });
+      { // issue markers and city names, same city set as the Home and Live Console globes
+        const placed: number[][] = []; ctx.font = `${12 * dpr}px JetBrains Mono, monospace`; ctx.textBaseline = "alphabetic";
+        const blocked = (x0: number, y0: number, x1: number, y1: number) => x0 < 4 * dpr || x1 > w - 4 * dpr || placed.some((b) => x0 < b[2]! && x1 > b[0]! && y0 < b[3]! && y1 > b[1]!);
+        const label = (txt: string, px: number, py: number, col: string, bold: boolean, alpha: number) => { ctx.font = `${bold ? 700 : 400} ${12 * dpr}px JetBrains Mono, monospace`; const tw = ctx.measureText(txt).width, th = 16 * dpr;
+          const spots: [number, number][] = [[9 * dpr, 0], [-9 * dpr - tw, 0], [9 * dpr, 17 * dpr], [-9 * dpr - tw, 17 * dpr], [9 * dpr, -17 * dpr], [-9 * dpr - tw, -17 * dpr]];
+          const sp = spots.find(([dx, dy]) => !blocked(px + dx - 3 * dpr, py + dy - 12 * dpr, px + dx + tw + 3 * dpr, py + dy + 4 * dpr)); if (!sp) return false;
+          const lx = px + sp[0], ly = py + sp[1]; placed.push([lx - 3 * dpr, ly - 12 * dpr, lx + tw + 3 * dpr, ly + 4 * dpr]); ctx.globalAlpha = alpha; ctx.fillStyle = "rgba(4,8,22,.7)"; ctx.fillRect(lx - 3 * dpr, ly - 12 * dpr, tw + 6 * dpr, th); ctx.fillStyle = col; ctx.fillText(txt, lx, ly); ctx.globalAlpha = 1; return true; };
+        s.sites.forEach((x) => { const p = P(V(x.latitude, x.longitude), R, cx, cy); if (p.z > 0) placed.push([p.x + 6 * dpr, p.y - 24 * dpr, p.x + 14 * dpr + ctx.measureText(x.code).width, p.y - 4 * dpr]); });
+        locs.forEach((o, i) => { const p = P(V(o.lat, o.lon), R, cx, cy); if (p.z <= 0.05) return; const col = lc(o.top); const pulse = (Math.sin(now / 380 + i) + 1) / 2;
+          ctx.strokeStyle = col; ctx.globalAlpha = 0.6 - pulse * 0.4; ctx.lineWidth = 1.5 * dpr; ctx.beginPath(); ctx.arc(p.x, p.y, (9 + pulse * 12) * dpr, 0, 7); ctx.stroke(); ctx.globalAlpha = 1;
+          orb(ctx, LV_KIND[o.top]!, p.x, p.y, 6.5 * dpr, col, now); placed.push([p.x - 9 * dpr, p.y - 9 * dpr, p.x + 9 * dpr, p.y + 9 * dpr]); label(`${o.name} · L${o.top}`, p.x, p.y, col, true, 1); });
+        const homeHasIssue = locs.some((o) => o.home);
+        NODES.map((n, i) => ({ n, i, p: P(V(n.lat, n.lon), R, cx, cy) })).filter((o) => o.p.z > 0.22).sort((a, b) => b.p.z - a.p.z).forEach(({ n, i, p }) => {
+          if (s.sites.some((x) => Math.abs(x.latitude - n.lat) < 2 && Math.abs(x.longitude - n.lon) < 2)) return; if (i === 0 && homeHasIssue) return;
+          const home = i === 0; const col = home ? "#3dffa0" : pc; const fade = Math.min(1, (p.z - 0.22) * 3);
+          if (home) { const pulse = (Math.sin(now / 420) + 1) / 2; ctx.strokeStyle = col; ctx.globalAlpha = (0.5 - pulse * 0.3) * fade; ctx.lineWidth = dpr; ctx.beginPath(); ctx.arc(p.x, p.y, (7 + pulse * 9) * dpr, 0, 7); ctx.stroke(); }
+          ctx.globalAlpha = 0.95 * fade; ctx.fillStyle = col; ctx.beginPath(); ctx.arc(p.x, p.y, (home ? 4.6 : 2.8) * dpr, 0, 7); ctx.fill(); ctx.globalAlpha = 1;
+          label(home ? "Home network" : n.name, p.x, p.y, home ? "#3dffa0" : "#fff", home, 0.9 * fade); });
+        ctx.globalAlpha = 1;
+      }
       grit(ctx, w, h, { grain: 0.06, scan: 0.08, vig: 0.5 });
       raf = requestAnimationFrame(draw);
     };
@@ -212,7 +243,7 @@ export default function NocCenter() {
               <div className="nk"><span>TRAFFIC (SAMPLED)</span><b>{bps(devs.reduce((a, d) => a + (d.bandwidth_in_bps ?? 0), 0))}</b><small>inbound, all devices</small></div>
             </div>
             <div className="noc-grid2">
-              <section className="noc-card"><h2>Global network</h2><SiteGlobe snap={snap} site={site} onSite={setSite} /><div className="noc-hint">{snap.sites.length ? "DRAG TO ROTATE · CLICK A SITE TO FILTER EVERYTHING · RED = OUTAGE OR LEVEL 5" : `NO SITES REGISTERED YET · SITES APPEAR ON THE GLOBE ONCE ADDED · ${snap.devices.length} DEVICES ARE LISTED UNDER TOPOLOGY`}</div><LevelKey /></section>
+              <section className="noc-card"><h2>Global network</h2><SiteGlobe snap={snap} site={site} onSite={setSite} /><div className="noc-hint">{snap.sites.length ? "DRAG TO ROTATE · CLICK A SITE TO FILTER EVERYTHING · RED = OUTAGE OR LEVEL 5" : `ORBITING ICONS = OPEN ISSUES BY LEVEL · DASHED LINES POINT TO WHERE THEY ARE · NO SITES ADDED YET, SO ISSUES SHOW AT THE HOME NETWORK · ${snap.devices.length} DEVICES UNDER TOPOLOGY`}</div><LevelKey /></section>
               <section className="noc-card"><h2>Threat levels <small>unresolved</small></h2>
                 <div className="lvbars">{LEVELS.slice().reverse().map((l) => { const n = snap.by_level.find((b) => b.level === l.n)?.n ?? 0; const max = Math.max(1, ...snap.by_level.map((b) => b.n)); return <button key={l.n} onClick={() => { setLvFilter(l.n); setTab("threats"); }} style={{ ["--c" as string]: l.color }}><b><LvIcon n={l.n} s={22} /></b><span>L{l.n} {l.name}</span><i><u style={{ width: (n / max) * 100 + "%" }} /></i><em>{n}</em></button>; })}</div>
                 <h2 style={{ marginTop: 14 }}>Live events</h2>
