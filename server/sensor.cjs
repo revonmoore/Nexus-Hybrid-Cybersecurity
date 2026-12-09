@@ -20,6 +20,8 @@ const TEMP_PORT = 49152;                 // ports at or above this are the OS's 
 const TEMP_EVERY = 10 * 60 * 1000, OK_EVERY = 30 * 60 * 1000;
 const tempBuf = { n: 0, procs: new Map() }; let lastTempFlush = Date.now(), lastOk = 0;
 const lastUp = new Map();
+const Q = require('./noc-queue.cjs');
+const TICKET_CATS = new Set(['connectivity', 'suspicious-port', 'new-device']);
 // threat level = how far the issue reaches: 1 one user/device, 2 local zone (LAN), 3 city/town (MAN), 4 region (WAN), 5 global (GAN)
 const scopeLevel = (label) => (label === 'gateway' ? 2 : /^dns/.test(label) ? 3 : /^internet/.test(label) ? 4 : 2);                // device_id -> was answering ping on the previous cycle
 
@@ -50,7 +52,12 @@ async function event(pool, level, category, message, deviceId) {
   // de-duplicate: same message open in the last 30 minutes is not repeated
   const [[d]] = await pool.execute("SELECT COUNT(*) AS n FROM noc_events WHERE message=? AND status<>'resolved' AND created_at > DATE_SUB(NOW(), INTERVAL 30 MINUTE)", [message.slice(0, 300)]);
   if (d.n) return;
-  await pool.execute("INSERT INTO noc_events (device_id, level, category, message, source) VALUES (?,?,?,?, 'sensor')", [deviceId || null, level, category, message.slice(0, 300)]);
+  const [ins] = await pool.execute("INSERT INTO noc_events (device_id, level, category, message, source) VALUES (?,?,?,?, 'sensor')", [deviceId || null, level, category, message.slice(0, 300)]);
+  // problems someone has to act on get a ticket automatically (once per open problem); routine facts do not
+  if (TICKET_CATS.has(category)) {
+    const [[t]] = await pool.execute("SELECT COUNT(*) AS n FROM noc_tickets tk JOIN noc_events ev ON ev.event_id=tk.event_id WHERE ev.message=? AND tk.status NOT IN ('resolved','closed')", [message.slice(0, 300)]);
+    if (!t.n) await Q.enqueue(pool, { queue: 'triage', type: 'event.triage', payload: { event_id: ins.insertId }, priority: level });
+  }
 }
 
 async function cycle(pool) {

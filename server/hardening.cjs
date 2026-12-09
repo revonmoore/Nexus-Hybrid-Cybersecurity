@@ -71,8 +71,8 @@ function createHardening({ pool, maxPerMinute = 300, strikesToBan = 3, banMinute
   }
   async function strike(ip, rule, req) {
     const t = now(); const arr = (strikes.get(ip) || []).filter((x) => t - x < 600000); arr.push(t); strikes.set(ip, arr);
-    await report(arr.length >= strikesToBan ? 4 : 3, `Blocked ${rule} attempt from ${ip} on ${req.method} ${String(req.path).slice(0, 80)} (strike ${arr.length}/${strikesToBan})`);
-    if (arr.length >= strikesToBan) { await ban(ip, `auto-ban: repeated ${rule}`); await report(4, `IP ${ip} banned for ${banMinutes} min after ${arr.length} attack signatures`); }
+    await report(arr.length >= strikesToBan ? 2 : 1, `Blocked ${rule} attempt from ${ip} on ${req.method} ${String(req.path).slice(0, 80)} (strike ${arr.length}/${strikesToBan})`);
+    if (arr.length >= strikesToBan) { await ban(ip, `auto-ban: repeated ${rule}`); await report(2, `IP ${ip} banned for ${banMinutes} min after ${arr.length} attack signatures`); }
   }
 
   async function middleware(req, res, next) {

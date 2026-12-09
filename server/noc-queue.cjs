@@ -50,7 +50,7 @@ async function fail(pool, job, err) {
         [job.job_id, job.queue, job.type, job.payload === null || job.payload === undefined ? null : JSON.stringify(job.payload), job.priority, msg, job.attempts]
       );
       await conn.execute(
-        "INSERT INTO noc_events(level,category,message,source) VALUES(4,'queue',?, 'worker')",
+        "INSERT INTO noc_events(level,category,message,source) VALUES(1,'queue',?, 'worker')",
         [`Job #${job.job_id} (${job.type}) moved to the error queue after ${job.attempts} attempts: ${msg}`.slice(0, 300)]
       );
       await conn.commit();
@@ -87,14 +87,13 @@ const handlers = {
       if (x && x.criticality >= 5 && level < 5 && level >= 3) level += 1;
     }
     if (level !== ev.level) await pool.execute('UPDATE noc_events SET level=? WHERE event_id=?', [level, id]);
-    if (level < 3) return;
-    const mins = SLA_MINUTES[level];
-    const [r] = await pool.execute(
-      "INSERT INTO noc_tickets(event_id,device_id,subject,description,level,status,sla_due) VALUES(?,?,?,?,?,'new',DATE_ADD(NOW(), INTERVAL ? MINUTE))",
-      [id, ev.device_id, `[${LEVEL_NAMES[level]}] ${ev.category}: ${ev.message}`.slice(0, 160), ev.message, level, mins]
-    );
+    // every level gets a ticket: L1 one user, L2 local zone, L3 city, L4 region, L5 global (L1 has no deadline)
+    const mins = SLA_MINUTES[level]; const subj = `[${LEVEL_NAMES[level]}] ${ev.category}: ${ev.message}`.slice(0, 160);
+    const [r] = mins === null
+      ? await pool.execute("INSERT INTO noc_tickets(event_id,device_id,subject,description,level,status) VALUES(?,?,?,?,?,'new')", [id, ev.device_id, subj, ev.message, level])
+      : await pool.execute("INSERT INTO noc_tickets(event_id,device_id,subject,description,level,status,sla_due) VALUES(?,?,?,?,?,'new',DATE_ADD(NOW(), INTERVAL ? MINUTE))", [id, ev.device_id, subj, ev.message, level, mins]);
     await pool.execute('UPDATE noc_events SET ticket_id=? WHERE event_id=?', [r.insertId, id]);
-    await addActivity(pool, r.insertId, 'triage-worker', 'created', `Opened automatically from event #${id} at level ${level} (${LEVEL_NAMES[level]}). SLA ${mins} minutes.`);
+    await addActivity(pool, r.insertId, 'triage-worker', 'created', `Opened automatically from event #${id} at level ${level} (${LEVEL_NAMES[level]}). SLA ${mins === null ? 'none' : mins + ' minutes'}.`);
     if (level === 5) await enqueue(pool, { queue: 'alerts', type: 'notify.oncall', payload: { ticket_id: r.insertId }, priority: 5 });
   },
   /* Escalate tickets that are past their SLA and still not resolved. */

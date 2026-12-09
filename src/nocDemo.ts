@@ -57,9 +57,8 @@ class Demo {
     if (j.type === "event.triage") {
       const e = this.events.find((x) => x.event_id === p.event_id); if (!e) throw new Error("event " + p.event_id + " not found"); if (e.ticket_id) return;
       const d = this.devices.find((x) => x.device_id === e.device_id); if (d && (d.criticality ?? 0) >= 5 && e.level >= 3 && e.level < 5) e.level++;
-      if (e.level < 3) return;
-      const mins = SLA_MIN[e.level]!; const t: Tk = { ticket_id: this.id++, event_id: e.event_id, device_id: e.device_id, subject: `[${this.lvName(e.level)}] ${e.category}: ${e.message}`.slice(0, 160), description: e.message, level: e.level, status: "new", assignee: null, sla_due: iso(Date.now() + mins * 60000), escalated: 0, created_at: iso(Date.now()), updated_at: iso(Date.now()), resolved_at: null };
-      this.tickets.unshift(t); e.ticket_id = t.ticket_id; this.act(t.ticket_id, "triage-worker", "created", `Opened automatically from event #${e.event_id} at level ${e.level} (${this.lvName(e.level)}). SLA ${mins} minutes.`);
+      const mins = SLA_MIN[e.level] ?? null; const t: Tk = { ticket_id: this.id++, event_id: e.event_id, device_id: e.device_id, subject: `[${this.lvName(e.level)}] ${e.category}: ${e.message}`.slice(0, 160), description: e.message, level: e.level, status: "new", assignee: null, sla_due: mins === null ? null : iso(Date.now() + mins * 60000), escalated: 0, created_at: iso(Date.now()), updated_at: iso(Date.now()), resolved_at: null };
+      this.tickets.unshift(t); e.ticket_id = t.ticket_id; this.act(t.ticket_id, "triage-worker", "created", `Opened automatically from event #${e.event_id} at level ${e.level} (${this.lvName(e.level)}). SLA ${mins === null ? "none" : mins + " minutes"}.`);
       if (e.level === 5) this.enqueue("notify.oncall", 5, { ticket_id: t.ticket_id }, 3, "alerts");
     } else if (j.type === "ticket.sla_check") {
       for (const t of this.tickets) if (["new", "triaged", "in_progress"].includes(t.status) && t.sla_due && Date.parse(t.sla_due) < Date.now() && t.level < 5 && t.escalated < 3) { t.level++; t.escalated++; t.sla_due = iso(Date.now() + SLA_MIN[t.level]! * 60000); this.act(t.ticket_id, "sla-monitor", "escalate", `SLA breached. Escalated to level ${t.level} (${this.lvName(t.level)}).`); }
