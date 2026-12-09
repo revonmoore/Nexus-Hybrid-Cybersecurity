@@ -253,3 +253,42 @@
 @media (max-width:700px){
   [aria-label="NEXUS AI Chat"] button[aria-label="Minimize NEXUS AI"],[aria-label="NEXUS AI Chat"] button[aria-label="Clear conversation"],[aria-label="NEXUS AI Chat"] button[aria-label="Close NEXUS AI"]{width:32px !important;height:32px !important;min-width:32px;border:1px solid rgba(255,255,255,.25) !important;border-radius:8px !important;background:rgba(255,255,255,.07) !important;color:#dce8fb !important;font-size:18px !important;display:inline-flex !important;align-items:center;justify-content:center;padding:0 !important}
 }
+@media (max-width:700px){
+  /* panels follow the on-screen keyboard; inputs are 16px on screen so iPhones don't zoom in */
+  .nx-panel{bottom:calc((10px + var(--nx-kb, 0px)) / .82) !important;height:calc(min(58dvh, 470px, var(--nx-vvh, 100dvh) - 90px) / .82) !important}
+  .nx-music{bottom:calc(10px + var(--nx-kb, 0px)) !important;max-height:min(58dvh, var(--nx-vvh, 100dvh) - 90px) !important;overflow-y:auto}
+  .nx-panel input,.nx-panel textarea{font-size:calc(16px / .82) !important}
+  .nx-music input,.nx-music textarea{font-size:16px !important}
+  .auth-form input{font-size:16px !important}
+}
+
+/* Phone: tighter frames, service-health rows and top-talkers that no longer collide */
+@media (max-width:600px){
+  .nm-card,.pf-pad{padding:12px !important}
+  .nm-card h2,.pf-pad h2{font-size:18px !important;margin-bottom:6px}
+  #nm-svc table,#nm-svc tbody{display:block;width:100%}
+  #nm-svc thead{display:none}
+  #nm-svc tr{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:4px 10px;align-items:center;padding:9px 0;border-bottom:1px solid rgba(255,255,255,.08)}
+  #nm-svc td{padding:0 !important;border:0 !important;font-size:15px}
+  #nm-svc td:first-child{overflow-wrap:anywhere;line-height:1.3}
+  #nm-svc td:first-child>div{font-size:13px !important;line-height:1.3;margin-top:1px}
+  #nm-svc td:last-child{min-width:48px;text-align:right}
+  .pf-tk{grid-template-columns:minmax(0,1fr) auto auto !important;gap:4px 10px !important;margin-bottom:12px !important;font-size:14.5px !important}
+  .pf-tk>span{grid-area:1/1;overflow-wrap:anywhere}
+  .pf-tk>em{grid-area:1/2;font-size:14px}
+  .pf-tk>button{grid-area:1/3;font-size:13px !important;padding:3px 8px !important}
+  .pf-tk>i{grid-area:2/1/3/4}
+}
+@media (max-width:600px){
+  .nm-wrap{grid-template-columns:minmax(0,1fr) !important}
+  .nm-wrap>*,.nm-card{min-width:0;max-width:100%;box-sizing:border-box}
+}
+@media (max-width:600px){
+  .ag-st{grid-template-columns:repeat(3,minmax(0,1fr)) !important;gap:8px !important}
+  .ag-st>div{min-width:0}
+  .ag-st .ag-sw{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:8px}
+}
+@media (max-width:600px){
+  .ag-sw .lb-sw{padding:4px 10px !important;gap:6px !important}
+  .ag-sw .lb-sw b{font-size:14px !important}
+}
