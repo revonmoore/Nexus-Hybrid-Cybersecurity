@@ -166,3 +166,23 @@
   .bb-stage .bb-ov>small{font-size:11px !important}
   .bb-stage .bb-ov .bf-diff{gap:6px}
 }
+
+/* Bit Fighter: touch bomb button, progress + badges */
+.bf-tbomb{display:none}
+@media (pointer:coarse),(max-width:700px){
+  .bf-tbomb{display:flex;flex-direction:column;align-items:center;justify-content:center;position:absolute;right:12px;bottom:14px;width:76px;height:76px;border-radius:50%;z-index:3;border:2px solid #ff4d6d;background:rgba(255,77,109,.2);color:#fff;font:800 13px 'JetBrains Mono',ui-monospace,monospace;box-shadow:0 0 18px rgba(255,77,109,.45);touch-action:manipulation;cursor:pointer}
+  .bf-tbomb small{font-size:15px;color:#ffd166;line-height:1}
+  .bf-tbomb:disabled{opacity:.35;box-shadow:none}
+}
+.bf-prog{margin-top:12px;padding:12px 14px;border-radius:12px;background:rgba(0,0,0,.28);border:1px solid rgba(255,255,255,.08);display:flex;flex-direction:column;gap:8px}
+.bf-prog>small{font:700 12px 'JetBrains Mono',ui-monospace,monospace;letter-spacing:.14em;text-transform:uppercase;color:rgba(233,241,255,.55)}
+.bf-bests{display:flex;gap:10px;flex-wrap:wrap}
+.bf-bests span{display:flex;flex-direction:column;min-width:96px;padding:8px 12px;border-radius:10px;background:rgba(255,255,255,.05)}
+.bf-bests b{font:800 18px 'JetBrains Mono',ui-monospace,monospace;color:#fff}
+.bf-bests i{font:600 12px 'JetBrains Mono',ui-monospace,monospace;font-style:normal;text-transform:capitalize;color:rgba(233,241,255,.55)}
+.bf-badges{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:8px}
+.bf-badges span{display:flex;flex-direction:column;gap:2px;padding:8px 12px;border-radius:10px;border:1px dashed rgba(255,255,255,.16);opacity:.5}
+.bf-badges span.on{opacity:1;border:1px solid #ffd166;background:rgba(255,209,102,.1)}
+.bf-badges b{font:800 14px 'JetBrains Mono',ui-monospace,monospace;color:#fff}
+.bf-badges span.on b{color:#ffd166}
+.bf-badges em{font-style:normal;font-size:13px;line-height:1.35;color:rgba(233,241,255,.7)}
