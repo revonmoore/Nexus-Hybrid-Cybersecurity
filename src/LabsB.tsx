@@ -86,7 +86,7 @@ export function ThreatGame() {
   const nextRef = useRef(() => {}); nextRef.current = () => { if (pickd) setI(i + 1); };
 
   useEffect(() => {
-    const c = cv.current!; const ctx = c.getContext("2d")!; let k = fitCanvas(c, TW, TH); const rs = () => { k = fitCanvas(c, TW, TH); }; addEventListener("resize", rs);
+    const c = cv.current!; const ctx = c.getContext("2d")!; let k = fitCanvas(c, TW, TH); const dprv = Math.min(2, devicePixelRatio || 1); const fz = (f: string) => f.replace(/(\d+(?:\.\d+)?)px/, (_m, n) => Math.max(Number(n), 8.5 / (k / dprv)).toFixed(1) + "px"); const rs = () => { k = fitCanvas(c, TW, TH); }; addEventListener("resize", rs);
     let vis = true; const io = new IntersectionObserver(([e]) => { vis = !!e?.isIntersecting; }, { threshold: 0.1 }); io.observe(c);
     let clock = 0, last = performance.now(), raf = 0, shake = 0;
     let fx: { x: number; y: number; vx: number; vy: number; l: number; c: string }[] = [], rings: { x: number; y: number; c: string; l: number; m: number }[] = [], pops: { x: number; y: number; t: string; c: string; l: number }[] = [];
@@ -115,7 +115,7 @@ export function ThreatGame() {
       const g2 = ctx.createRadialGradient(NP.db.x, NP.db.y, 0, NP.db.x, NP.db.y, 340); g2.addColorStop(0, "rgba(40,255,220,.13)"); g2.addColorStop(1, "rgba(40,255,220,0)"); ctx.fillStyle = g2; ctx.fillRect(0, 0, TW, TH);
       ctx.strokeStyle = "rgba(138,164,208,.07)"; ctx.lineWidth = 1; for (let x = 0; x < TW; x += 40) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, TH); ctx.stroke(); } for (let y = 0; y < TH; y += 40) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(TW, y); ctx.stroke(); }
       ctx.fillStyle = "rgba(190,215,255,.35)"; for (const d of dust) ctx.fillRect(d.x, d.y, d.r, d.r); em.draw(ctx); em2.draw(ctx);
-      ctx.font = "700 12px 'JetBrains Mono',monospace"; ctx.textAlign = "left"; ctx.fillStyle = "rgba(255,120,140,.55)"; ctx.fillText("THE INTERNET", 18, 24); ctx.fillStyle = "rgba(100,230,220,.6)"; ctx.fillText("YOUR APPLICATION", 470, 24);
+      ctx.font = fz("700 12px 'JetBrains Mono',monospace"); ctx.textAlign = "left"; ctx.fillStyle = "rgba(255,120,140,.55)"; ctx.fillText("THE INTERNET", 18, 24); ctx.fillStyle = "rgba(100,230,220,.6)"; ctx.fillText("YOUR APPLICATION", 470, 24);
       // architecture links with data flowing
       ctx.save(); ctx.setLineDash([8, 10]); ctx.lineDashOffset = -clock * 28; ctx.strokeStyle = "rgba(120,170,230,.38)"; ctx.lineWidth = 2; for (const [a, b] of [["browser", "api"], ["admin", "api"], ["api", "db"]] as [NodeId, NodeId][]) { ctx.beginPath(); ctx.moveTo(NP[a].x, NP[a].y); ctx.lineTo(NP[b].x, NP[b].y); ctx.stroke(); } ctx.restore();
       // attack route
@@ -126,7 +126,7 @@ export function ThreatGame() {
       ctx.translate(Math.random() < 0.04 ? (Math.random() - 0.5) * 8 : 0, 0); ctx.shadowColor = "#ff4d6d"; ctx.shadowBlur = 18; ctx.fillStyle = "rgba(24,4,12,.97)"; ctx.strokeStyle = "#ff4d6d"; ctx.lineWidth = 2.6; ctx.lineJoin = "round";
       ctx.beginPath(); ctx.moveTo(0, -42); ctx.quadraticCurveTo(34, -32, 36, 10); ctx.lineTo(20, 40); ctx.lineTo(-20, 40); ctx.lineTo(-36, 10); ctx.quadraticCurveTo(-34, -32, 0, -42); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.shadowBlur = 0;
       ctx.fillStyle = "#000"; ctx.beginPath(); ctx.ellipse(0, -4, 17, 21, 0, 0, 7); ctx.fill(); ctx.fillStyle = "#ff4d6d"; ctx.shadowColor = "#ff4d6d"; ctx.shadowBlur = 12; for (const s of [-1, 1]) { ctx.beginPath(); ctx.moveTo(s * 12, -9); ctx.lineTo(s * 3, -5); ctx.lineTo(s * 12, -2); ctx.closePath(); ctx.fill(); } ctx.shadowBlur = 0;
-      ctx.fillStyle = "#ffb3c0"; ctx.font = "800 14px 'JetBrains Mono',monospace"; ctx.textAlign = "center"; ctx.fillText("ATTACKER", 0, 68); ctx.restore();
+      ctx.fillStyle = "#ffb3c0"; ctx.font = fz("800 14px 'JetBrains Mono',monospace"); ctx.textAlign = "center"; ctx.fillText("ATTACKER", 0, 68); ctx.restore();
       // nodes
       for (const id of ids) {
         const P = NP[id]; const isT = !!cu && cu.node === id && cu.st !== "done"; const sh = G.shield[id] !== undefined, hu = G.hurt[id] !== undefined; const col = hu ? "#ff3b5c" : sh ? "#3dffa0" : isT ? "#ff4d6d" : "#8fb4e8";
@@ -140,7 +140,7 @@ export function ThreatGame() {
           ctx.save(); ctx.rotate(clock * 0.6); ctx.strokeStyle = "#ff4d6d"; ctx.lineWidth = 3; for (let n = 0; n < 4; n++) { ctx.rotate(Math.PI / 2); ctx.beginPath(); ctx.moveTo(-58, -32); ctx.lineTo(-58, -58); ctx.lineTo(-32, -58); ctx.stroke(); } ctx.restore();
           ctx.strokeStyle = "rgba(255,255,255,.1)"; ctx.lineWidth = 5; ctx.beginPath(); ctx.arc(0, 0, 70, 0, 7); ctx.stroke(); ctx.strokeStyle = tc; ctx.shadowColor = tc; ctx.shadowBlur = 10; ctx.beginPath(); ctx.arc(0, 0, 70, -Math.PI / 2, -Math.PI / 2 + 6.2832 * frac); ctx.stroke(); ctx.shadowBlur = 0;
         }
-        ctx.fillStyle = hu ? "#ff9aab" : "#e4eeff"; ctx.font = "700 15px 'JetBrains Mono',monospace"; ctx.textAlign = "center"; ctx.fillText(id === "admin" ? "Admin panel" : id === "api" ? "API" : id === "db" ? "Database" : "Browser", 0, 74); ctx.restore();
+        ctx.fillStyle = hu ? "#ff9aab" : "#e4eeff"; ctx.font = fz("700 15px 'JetBrains Mono',monospace"); ctx.textAlign = "center"; ctx.fillText(id === "admin" ? "Admin panel" : id === "api" ? "API" : id === "db" ? "Database" : "Browser", 0, 74); ctx.restore();
       }
       // the incoming attack
       if (cu && cu.st !== "done") {

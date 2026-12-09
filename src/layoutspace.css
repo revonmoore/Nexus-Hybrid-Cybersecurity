@@ -158,11 +158,11 @@
 .bf-combos>span.on{background:color-mix(in srgb,var(--c) 16%,transparent);border-color:var(--c);box-shadow:0 0 16px color-mix(in srgb,var(--c) 35%,transparent)}
 .bf-combos>.bf-note{grid-column:1/-1;margin:2px 0 0;font-size:15px;line-height:1.5;opacity:.85}
 
-/* Bit Fighter start screen: fit inside the small canvas on narrow screens */
+/* Arcade start screens: fit inside the small canvas on narrow screens */
 @media (max-width:700px){
-  .bf-stage .bb-ov{padding:10px 12px;gap:8px;overflow:auto;justify-content:flex-start}
-  .bf-stage .bb-ov>b{font-size:20px !important;letter-spacing:.06em}
-  .bf-stage .bb-ov>span{font-size:13px !important;line-height:1.4 !important}
-  .bf-stage .bb-ov>small{font-size:11px !important}
-  .bf-stage .bb-ov .bf-diff{gap:6px}
+  .bb-stage .bb-ov{padding:10px 12px;gap:8px;overflow:auto;justify-content:flex-start}
+  .bb-stage .bb-ov>b{font-size:20px !important;letter-spacing:.06em}
+  .bb-stage .bb-ov>span{font-size:13px !important;line-height:1.4 !important}
+  .bb-stage .bb-ov>small{font-size:11px !important}
+  .bb-stage .bb-ov .bf-diff{gap:6px}
 }

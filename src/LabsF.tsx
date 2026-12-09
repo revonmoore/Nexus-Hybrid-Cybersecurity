@@ -114,7 +114,7 @@ export function ThreatLive() {
   const [h, setH] = useState<Hud>({ health: 100, score: 0, wave: 1, combo: 0, run: false, over: false, blocked: 0, missed: [0, 0, 0, 0, 0, 0], tip: "", cd: [0, 0, 0, 0, 0, 0], best: bestGet(), seen: 0 });
 
   useEffect(() => {
-    const c = cv.current!; const ctx = c.getContext("2d")!; let sc = fit(c);
+    const c = cv.current!; const ctx = c.getContext("2d")!; let sc = fit(c); const dprv = Math.min(2, devicePixelRatio || 1); const fz = (f: string) => f.replace(/(\d+(?:\.\d+)?)px/, (_m, n) => Math.min(Number(n) * 2, Math.max(Number(n), 7.5 / (sc / dprv))).toFixed(1) + "px");
     const rs = () => { sc = fit(c); }; addEventListener("resize", rs);
     let vis = true; const io = new IntersectionObserver(([e]) => { vis = !!e?.isIntersecting; }, { threshold: 0.1 }); io.observe(c);
     let th: Th[] = [], fx: Fx[] = [], beams: { x: number; y: number; col: string; t: number }[] = [];
@@ -210,7 +210,7 @@ export function ThreatLive() {
         ctx.fillStyle = "rgba(190,215,255,.35)"; for (const d of dust) ctx.fillRect(d.x, d.y, d.r, d.r);
         ctx.fillStyle = "rgba(60,240,220,.08)"; ctx.font = "10px 'JetBrains Mono',monospace"; ctx.textAlign = "left"; for (let i = 0; i < 14; i++) { const x = WALL + 40 + i * 36, y = ((clock * (20 + (i % 5) * 9) + i * 97) % (H + 40)) - 20; ctx.fillText(i % 2 ? "1011" : "0110", x, y); }
         em1.draw(ctx); em2.draw(ctx); }
-      ctx.font = "700 11px 'JetBrains Mono',monospace"; ctx.textAlign = "left"; ctx.fillStyle = "rgba(255,120,140,.55)"; ctx.fillText("THE INTERNET", 18, 24); ctx.fillStyle = "rgba(100,230,220,.6)"; ctx.fillText("YOUR APPLICATION", WALL + 60, 24);
+      ctx.font = fz("700 11px 'JetBrains Mono',monospace"); ctx.textAlign = "left"; ctx.fillStyle = "rgba(255,120,140,.55)"; ctx.fillText("THE INTERNET", 18, 24); ctx.fillStyle = "rgba(100,230,220,.6)"; ctx.fillText("YOUR APPLICATION", WALL + 60, 24);
       // lane guides
       ctx.strokeStyle = "rgba(255,255,255,.04)"; for (const l of lanes) { ctx.beginPath(); ctx.moveTo(0, l); ctx.lineTo(WALL, l); ctx.stroke(); }
       // firewall
@@ -224,7 +224,7 @@ export function ThreatLive() {
       const hc = over ? "#ff4d6d" : health > 55 ? "#22e58a" : health > 25 ? "#ffb020" : "#ff4d6d";
       ctx.globalAlpha = over ? (Math.random() < 0.12 ? 0.12 : 0.5) : 1; ctx.save(); ctx.translate(SX, SY); ctx.shadowColor = hc; ctx.shadowBlur = clock - flash < 0.3 ? 40 : 18; ctx.fillStyle = "rgba(6,12,30,.95)"; ctx.strokeStyle = hc; ctx.lineWidth = 3; ctx.beginPath(); for (let i = 0; i < 6; i++) { const a = Math.PI / 3 * i + Math.PI / 6; ctx.lineTo(Math.cos(a) * 62, Math.sin(a) * 62); } ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.shadowBlur = 0;
       ctx.strokeStyle = hc; ctx.lineWidth = 2; for (let i = 0; i < 3; i++) ctx.strokeRect(-22, -26 + i * 18, 44, 14); ctx.fillStyle = hc; for (let i = 0; i < 3; i++) { ctx.beginPath(); ctx.arc(14, -19 + i * 18, 2.2, 0, 7); ctx.fill(); }
-      ctx.restore(); ctx.textAlign = "center"; ctx.fillStyle = "#e4eeff"; ctx.font = "700 12px 'JetBrains Mono',monospace"; ctx.fillText("APP + DATABASE", SX, SY + 86); ctx.fillStyle = hc; ctx.fillText(over ? "OFFLINE" : `${Math.round(health)}% healthy`, SX, SY + 102); ctx.globalAlpha = 1;
+      ctx.restore(); ctx.textAlign = "center"; ctx.fillStyle = "#e4eeff"; ctx.font = fz("700 12px 'JetBrains Mono',monospace"); ctx.fillText("APP + DATABASE", SX, SY + 86); ctx.fillStyle = hc; ctx.fillText(over ? "OFFLINE" : `${Math.round(health)}% healthy`, SX, SY + 102); ctx.globalAlpha = 1;
       ctx.strokeStyle = hc; ctx.globalAlpha = 0.5; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(SX, SY, 80, -Math.PI / 2, -Math.PI / 2 + (Math.PI * 2 * health) / 100); ctx.stroke(); ctx.globalAlpha = 1;
       ctx.save(); ctx.translate(SX, SY); ctx.rotate(clock * 0.4); ctx.setLineDash([10, 14]); ctx.strokeStyle = hc; ctx.globalAlpha = 0.35; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(0, 0, 94, 0, 7); ctx.stroke(); ctx.restore();
       if (!over) { const pr = (clock * 0.9) % 1; ctx.strokeStyle = hc; ctx.globalAlpha = (1 - pr) * 0.35; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(SX, SY, 62 + pr * 44, 0, 7); ctx.stroke(); ctx.globalAlpha = 1; }
@@ -262,7 +262,7 @@ export function ThreatLive() {
         ctx.fillStyle = col; ctx.font = `800 ${q.boss ? 15 : 12}px 'JetBrains Mono',monospace`; ctx.textAlign = "center"; ctx.fillText(cat.k, R * 0.78, -R * 0.78 + (q.boss ? 5 : 4));
         if (q.state === "probe") { const tot = q.boss ? Math.max(1.5, 3.2 - wave * 0.2) * 2.4 : Math.max(1.5, 3.2 - wave * 0.2); ctx.strokeStyle = "#ff4d6d"; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(0, 0, R + 9, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.min(1, q.t / tot)); ctx.stroke(); }
         ctx.restore();
-        ctx.textAlign = "center"; ctx.fillStyle = "#e4eeff"; ctx.font = "600 11px 'JetBrains Mono',monospace"; ctx.fillText(q.text, X, Y + R + 17);
+        ctx.textAlign = "center"; ctx.fillStyle = "#e4eeff"; ctx.font = fz("600 11px 'JetBrains Mono',monospace"); if (sc / dprv >= 0.5) ctx.fillText(q.text, X, Y + R + 17);
         if (q.boss) { for (let s = 0; s < q.chain.length; s++) { ctx.fillStyle = s < q.step ? "rgba(255,255,255,.15)" : CATS[q.chain[s]!]!.col; ctx.beginPath(); ctx.arc(X - 22 + s * 22, Y - R - 14, s === q.step ? 8 : 5, 0, 7); ctx.fill(); } }
       }
       for (const f of fx) { ctx.globalAlpha = Math.max(0, Math.min(1, f.l * 1.6)); ctx.fillStyle = f.c; const sz = 2 + f.l * 3; ctx.fillRect(f.x - sz / 2, f.y - sz / 2, sz, sz); } ctx.globalAlpha = 1;
