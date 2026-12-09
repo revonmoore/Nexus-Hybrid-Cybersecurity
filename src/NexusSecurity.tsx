@@ -744,7 +744,7 @@ export default function NexusSecurity({ activeTheme: _activeTheme }: NexusSecuri
     return (
       <div style={{ position: "fixed", bottom: 24, left: 24, zIndex: 499, isolation: "isolate" }}>
         {showTooltip && !minimized && (
-          <div style={{
+          <div className="nx-tip" style={{
             position: "absolute", bottom: 66, left: 0, whiteSpace: "nowrap",
             background: "rgba(2,5,18,0.96)", border: `1px solid ${statusColor}55`,
             borderRadius: 4, padding: "5px 10px",
@@ -758,6 +758,7 @@ export default function NexusSecurity({ activeTheme: _activeTheme }: NexusSecuri
         {minimized ? (
           <button
             onClick={() => setMinimized(false)}
+            aria-label="Expand NEXUS Security"
             style={{
               display: "flex", alignItems: "center", gap: 10,
               background: "#050a1c", border: `1px solid ${statusColor}88`,
@@ -807,7 +808,7 @@ export default function NexusSecurity({ activeTheme: _activeTheme }: NexusSecuri
 
   return (
     <div style={{ position: "fixed", bottom: 24, left: 24, zIndex: 499 }}>
-      <div style={panelStyle}>
+      <div className="nx-panel" data-nx="sec" style={panelStyle}>
         {/* Header */}
         <div style={{
           padding: "10px 14px 8px",
@@ -815,7 +816,7 @@ export default function NexusSecurity({ activeTheme: _activeTheme }: NexusSecuri
           display: "flex", alignItems: "center", justifyContent: "space-between",
           flexShrink: 0,
         }}>
-          <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+          <div className="nx-sec-title" style={{ display: "flex", alignItems: "center", gap: 10, minWidth: 0 }}>
             {/* Animated shield */}
             <div style={{ position: "relative", width: 32, height: 32, display: "flex", alignItems: "center", justifyContent: "center", ["--ns" as string]: statusColor }}>
               <span className="nexus-sec-scan-ring" style={{
@@ -837,7 +838,7 @@ export default function NexusSecurity({ activeTheme: _activeTheme }: NexusSecuri
             </div>
           </div>
           <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-            <span style={{
+            <span className="nx-sec-status" style={{
               fontFamily: monoFont, fontSize: 12, fontWeight: 700, whiteSpace: "nowrap",
               color: statusColor, letterSpacing: "0.06em",
               padding: "2px 7px", borderRadius: 3,
@@ -846,8 +847,8 @@ export default function NexusSecurity({ activeTheme: _activeTheme }: NexusSecuri
             }}>
               ● {statusLevel === "NORMAL" ? "PROTECTION ACTIVE" : statusLevel}
             </span>
-            <button onClick={() => setMinimized(true)} title="Minimize" style={{ background: "none", border: "none", cursor: "pointer", color: "#555", fontSize: 17.6, padding: "2px 4px", lineHeight: 1 }}>─</button>
-            <button onClick={() => setOpen(false)} title="Close" style={{ background: "none", border: "none", cursor: "pointer", color: "#555", fontSize: 17.6, padding: "2px 4px", lineHeight: 1 }}>×</button>
+            <button className="nx-sec-wbtn" onClick={() => setMinimized(true)} title="Minimize" aria-label="Minimize" style={{ background: "none", border: "none", cursor: "pointer", color: "#555", fontSize: 17.6, padding: "2px 4px", lineHeight: 1 }}>─</button>
+            <button className="nx-sec-wbtn" onClick={() => setOpen(false)} title="Close" aria-label="Close" style={{ background: "none", border: "none", cursor: "pointer", color: "#555", fontSize: 17.6, padding: "2px 4px", lineHeight: 1 }}>×</button>
           </div>
         </div>
 

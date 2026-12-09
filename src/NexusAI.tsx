@@ -2086,7 +2086,7 @@ export default function NexusAI({ page, setPage, onThemeChange }: NexusAIProps) 
     return (
       <div style={{ position: "fixed", bottom: 24, right: 24, zIndex: 500 }}>
         {showTooltip && (
-          <div style={{
+          <div className="nx-tip" style={{
             position: "absolute", bottom: 66, right: 0, whiteSpace: "nowrap",
             background: "rgba(3,6,22,0.95)", border: "1px solid var(--glass-border-col,rgba(155,93,229,0.32))",
             borderRadius: 4, padding: "5px 10px",
@@ -2139,7 +2139,7 @@ export default function NexusAI({ page, setPage, onThemeChange }: NexusAIProps) 
           <OnlineDot />
         </button>
       ) : (
-        <div style={panelStyle} role="dialog" aria-label="NEXUS AI Chat">
+        <div className="nx-panel" style={panelStyle} role="dialog" aria-label="NEXUS AI Chat">
           {/* Header */}
           <div style={{ padding: "12px 14px 10px", borderBottom: "1px solid rgba(255,255,255,0.06)", background: "rgba(0,0,0,0.25)", flexShrink: 0 }}>
             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
