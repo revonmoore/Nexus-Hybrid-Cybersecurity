@@ -79,12 +79,20 @@ export function GlobeViz({ className = "" }: { className?: string }) {
 }
 
 /* ---------- per-page signature animations (SVG, loop smoothly) ---------- */
-export type Kind = "radar" | "layers" | "spike" | "shield" | "botnet" | "bars" | "pulse" | "topo" | "terminal" | "orbit" | "globe" | "network" | "bot" | "paper";
+export type Kind = "radar" | "layers" | "spike" | "shield" | "botnet" | "bars" | "pulse" | "topo" | "terminal" | "orbit" | "globe" | "network" | "bot" | "paper" | "phish";
 const P = "var(--primary)", R = "#ff4d6d", G = "#3dffa0";
 
 export function SigViz({ kind }: { kind: Kind }) {
   const m = !still();
   const wl = useRef<SVGGElement>(null), wr = useRef<SVGGElement>(null);
+  /* model-comparison banner: new random scores every few seconds, bars glide to them, the crown jumps to the tallest bar */
+  const [rv, setRv] = useState({ b: [0.9, 0.75, 0.62, 0.5, 0.36, 0.24], s: [0.45, 0.6, 0.35, 0.5] });
+  useEffect(() => {
+    if (kind !== "bars" || still()) return;
+    const gen = () => { let b: number[]; do { b = Array.from({ length: 6 }, () => 0.2 + Math.random() * 0.75); } while ([...b].sort((x, y) => y - x).reduce((ok, v, i, a) => ok && (i === 0 || a[i - 1]! - v > 0.04), true) === false); return { b, s: Array.from({ length: 4 }, () => 0.2 + Math.random() * 0.8) }; };
+    setRv(gen()); const id = setInterval(() => { if (!document.hidden) setRv(gen()); }, 3200); return () => clearInterval(id);
+  }, [kind]);
+  const barTop = Math.max(...rv.b), barWin = rv.b.indexOf(barTop), EZ = "cubic-bezier(.3,1.35,.5,1)";
   /* centre each side panel vertically inside the frame (frame inner area is y 14..146, so its middle is 80) */
   useEffect(() => {
     const fit = (g: SVGGElement | null, dx: number) => {
@@ -134,6 +142,8 @@ export function SigViz({ kind }: { kind: Kind }) {
           {m && [0, 1, 2, 3, 4, 5, 6].map((k) => <circle key={k} cx={250 + k * 9} r="1.4" fill="#ffd9a0"><animate attributeName="cy" values="124;24" dur={`${2.2 + (k % 3) * 0.7}s`} begin={`${k * 0.45}s`} repeatCount="indefinite" /><animate attributeName="opacity" values="0;1;0" dur={`${2.2 + (k % 3) * 0.7}s`} begin={`${k * 0.45}s`} repeatCount="indefinite" /></circle>)}</g>];
       case "spike": return [<g>{T(-74, 24, "NORMAL")}{[0, 1, 2].map((k) => <line key={k} x1="-74" y1={88 + k * 8} x2="4" y2={88 + k * 8} stroke={P} strokeOpacity=".08" />)}<polyline points="-72,100 -58,96 -44,102 -30,95 -16,99 -2,94" fill="none" stroke={G} strokeOpacity=".3" strokeWidth="5" strokeLinejoin="round" /><polyline points="-72,100 -58,96 -44,102 -30,95 -16,99 -2,94" fill="none" stroke={G} strokeWidth="1.8" strokeLinejoin="round" />{m && <circle r="2.6" fill="#fff"><animateMotion dur="3s" repeatCount="indefinite" path="M-72,100 L-58,96 L-44,102 L-30,95 L-16,99 L-2,94" /></circle>}<line x1="-74" y1="114" x2="4" y2="114" stroke={P} strokeOpacity=".35" />{T(-74, 128, "TRAFFIC / TIME")}</g>,
         <g>{T(246, 24, "ATTACK")}<polyline points="244,108 262,104 274,44 290,98 304,40 312,62" fill="none" stroke={R} strokeOpacity=".3" strokeWidth="6" strokeLinejoin="round" /><polyline points="244,108 262,104 274,44 290,98 304,40 312,62" fill="none" stroke={R} strokeWidth="1.8" strokeLinejoin="round" />{m && <circle r="2.6" fill="#fff"><animateMotion dur="2.4s" repeatCount="indefinite" path="M244,108 L262,104 L274,44 L290,98 L304,40 L312,62" /></circle>}<line x1="244" y1="72" x2="312" y2="72" stroke="#ffd24a" strokeDasharray="4 3">{m && <animate attributeName="stroke-dashoffset" values="0;-14" dur="1.2s" repeatCount="indefinite" />}</line><line x1="246" y1="116" x2="260" y2="116" stroke="#ffd24a" strokeDasharray="3 2" />{T(266, 119, "LIMIT", "start", 0.8, "#ffd24a")}<rect x="246" y="124" width="52" height="13" rx="3" fill={R} fillOpacity=".14" stroke={R} strokeOpacity=".8">{m && <animate attributeName="fill-opacity" values=".1;.4;.1" dur="1.1s" repeatCount="indefinite" />}</rect>{T(272, 133.5, "BLOCKED", "middle", 0.95, "#ffd0d8")}</g>];
+      case "phish": return [<g>{T(-74, 24, "INBOX")}{[["boss@corp", 0], ["hr@corp", 0], ["paypa1.co", 1], ["it-desk", 0]].map(([t, bad], k) => { const c = bad ? R : G; return <g key={k}><rect x="-71" y={36 + k * 24} width="13" height="9" rx="1.5" fill="none" stroke={c} strokeOpacity=".85" /><path d={`M-71,${36 + k * 24} l6.5,5 l6.5,-5`} fill="none" stroke={c} strokeOpacity=".85" />{T(-53, 44 + k * 24, t as string, "start", bad ? 1 : 0.8, c)}{bad ? <rect x="-74" y={32 + k * 24} width="68" height="17" rx="3" fill="none" stroke={R} strokeOpacity=".7">{m && <animate attributeName="stroke-opacity" values=".9;.15;.9" dur="1.4s" repeatCount="indefinite" />}</rect> : null}</g>; })}</g>,
+        <g>{T(246, 24, "CHECK")}{[["sender", 1], ["link", 0], ["urgent", 0], ["file", 1]].map(([t, ok], k) => <g key={k}>{T(246, 44 + k * 24, t as string, "start", 0.85)}{T(302, 44 + k * 24, ok ? "✓" : "✗", "end", 1, ok ? G : R)}<rect x="246" y={50 + k * 24} width="58" height="2.5" rx="1.2" fill={ok ? G : R} fillOpacity=".5">{m && !ok && <animate attributeName="fill-opacity" values=".7;.15;.7" dur="1.4s" begin={`${k * 0.25}s`} repeatCount="indefinite" />}</rect></g>)}</g>];
       case "shield": return [<g>{T(-74, 24, "ESCAPE")}{[["<", "&lt;"], [">", "&gt;"], ["&", "&amp;"], ["\"", "&quot;"]].map(([a, b], k) => <g key={k}>{T(-70, 46 + k * 22, a as string, "start", 0.95)}{T(-52, 46 + k * 22, "→", "start", 0.5)}{T(-36, 46 + k * 22, b as string, "start", 0.95, G)}</g>)}</g>,
         <g>{T(246, 24, "CSP")}{[["all", "self"], ["script", "self"], ["object", "none"]].map(([a, b], k) => <g key={k}>{T(246, 44 + k * 32, a as string, "start", 0.8)}{chip(246, 49 + k * 32, 42, b as string, G)}</g>)}</g>];
       case "botnet": return [<g>{T(-74, 24, "COMMAND")}{chip(-70, 32, 40, "C2", R)}<path d="M-50,32 v-7 M-55,27 h10" stroke={R} strokeOpacity=".8" strokeWidth="1.2" />{m && <circle cx="-50" cy="25" r="2" fill="none" stroke={R}><animate attributeName="r" values="2;9" dur="1.8s" repeatCount="indefinite" /><animate attributeName="opacity" values=".8;0" dur="1.8s" repeatCount="indefinite" /></circle>}{[0, 1, 2].map((k) => <g key={k}><line x1="-30" y1="39" x2="-4" y2={62 + k * 26} stroke={R} strokeOpacity=".4" strokeDasharray="2 3" />{dot(-4, 62 + k * 26, R, 1.2 + k * 0.4)}{m && <circle r="1.9" fill="#fff"><animateMotion dur={`${1.5 + k * 0.3}s`} begin={`${k * 0.4}s`} repeatCount="indefinite" path={`M-30,39 L-4,${62 + k * 26}`} /></circle>}</g>)}</g>,
@@ -160,7 +170,7 @@ export function SigViz({ kind }: { kind: Kind }) {
       case "paper": return [<g>{T(-74, 24, "REFERENCES")}{[1, 2, 3, 4, 5].map((k) => <g key={k}><rect x="-76" y={14 + k * 18} width="74" height="14" rx="3" fill={P} fillOpacity="0">{m && <animate attributeName="fill-opacity" values="0;.2;0" dur="7.5s" begin={`${k * 1.5}s`} repeatCount="indefinite" />}</rect>{T(-72, 42 + k * 18 - 18, `[${k}]`, "start", 0.8)}<rect x="-52" y={37 + k * 18 - 18} width={[44, 52, 36, 48, 40][k - 1]} height="4" rx="2" fill={P} fillOpacity=".5" /><circle cx={-52 + [44, 52, 36, 48, 40][k - 1]! + 4} cy={39 + k * 18 - 18} r="1.6" fill="#ffd24a" /></g>)}</g>,
         <g>{T(246, 24, "FIGURES")}{[0, 1, 2].map((t) => <line key={t} x1="246" y1={91 - t * 20} x2="312" y2={91 - t * 20} stroke={P} strokeOpacity=".1" />)}{[0, 1, 2, 3].map((k) => bar(250 + k * 15, 90, 10, 16 + k * 8, 24 + ((k * 13) % 5) * 7, 2 + k * 0.3))}<line x1="246" y1="91" x2="312" y2="91" stroke={P} strokeOpacity=".4" />{T(246, 108, "TABLES")}{[0, 1].map((r) => [0, 1, 2].map((c) => <rect key={`${r}${c}`} x={246 + c * 22} y={114 + r * 12} width="20" height="9" rx="2" fill={P} fillOpacity="0" stroke={P} strokeOpacity=".5">{m && (r + c) % 2 === 1 && <animate attributeName="fill-opacity" values="0;.35;0" dur="3.2s" begin={`${(r * 3 + c) * 0.5}s`} repeatCount="indefinite" />}</rect>))}</g>];
       case "bars": return [<g>{T(-74, 24, "LEGEND")}{[["A", G], ["B", "#ffd24a"], ["C", R], ["D", P]].map(([t, c], k) => <g key={t as string}><rect x="-70" y={34 + k * 22} width="10" height="10" rx="2" fill={c as string} fillOpacity=".8" stroke="#fff" strokeOpacity=".3" /><rect x="-69" y={35 + k * 22} width="8" height="3" rx="1" fill="#fff" fillOpacity=".35" />{m && <circle cx="-65" cy={39 + k * 22} r="5" fill="none" stroke={c as string}><animate attributeName="r" values="5;11" dur="2.6s" begin={`${k * 0.6}s`} repeatCount="indefinite" /><animate attributeName="opacity" values=".6;0" dur="2.6s" begin={`${k * 0.6}s`} repeatCount="indefinite" /></circle>}{T(-54, 42 + k * 22, `MODEL ${t}`, "start", 0.8)}</g>)}</g>,
-        <g>{T(246, 24, "SCORES")}{rows(4, 34, 22).map((y, k) => <g key={y}><rect x="246" y={y + 8} width="66" height="3" rx="1.5" fill="#fff" fillOpacity=".08" /><rect x="246" y={y + 8} width="30" height="3" rx="1.5" fill="#ff8a3d" fillOpacity=".85">{m && <animate attributeName="width" values={`${24 + k * 5};${60 - k * 6};${24 + k * 5}`} dur={`${3 + k * 0.5}s`} repeatCount="indefinite" />}</rect>{T(246, y + 6, ["PRECISION", "RECALL", "F1", "SPEED"][k]!, "start", 0.7)}</g>)}</g>];
+        <g>{T(246, 24, "SCORES")}{rows(4, 34, 22).map((y, k) => <g key={y}><rect x="246" y={y + 8} width="66" height="3" rx="1.5" fill="#fff" fillOpacity=".08" /><rect x="246" y={y + 8} width={rv.s[k]! * 66} height="3" rx="1.5" fill="#ff8a3d" fillOpacity=".85" style={{ width: rv.s[k]! * 66, transition: "width 1s cubic-bezier(.3,1.2,.5,1)" } as React.CSSProperties} />{T(246, y + 6, ["PRECISION", "RECALL", "F1", "SPEED"][k]!, "start", 0.7)}</g>)}</g>];
       default: return [<g>{[34, 80, 126].map((y) => <g key={y}><line x1="4" y1={y} x2="-66" y2={y} stroke={P} strokeOpacity=".3" strokeDasharray="3 4" /><rect x="-70" y={y - 4} width="8" height="8" rx="2" fill="#0b1226" stroke={P} /></g>)}</g>,
         <g>{[34, 80, 126].map((y) => <g key={y}><line x1="236" y1={y} x2="306" y2={y} stroke={P} strokeOpacity=".3" strokeDasharray="3 4" /><rect x="302" y={y - 4} width="8" height="8" rx="2" fill="#0b1226" stroke={P} /></g>)}</g>];
     }
@@ -273,6 +283,31 @@ export function SigViz({ kind }: { kind: Kind }) {
     <circle cx="120" cy="22" r="4" fill="#fff" />{m && <circle cx="120" cy="22" r="4" fill="none" stroke={R} strokeWidth="1.6"><animate attributeName="r" values="4;22" dur="1.8s" repeatCount="indefinite" /><animate attributeName="opacity" values=".9;0" dur="1.8s" repeatCount="indefinite" /></circle>}
     <text x="146" y="22" fontSize="9" fontWeight="800" fill={R} letterSpacing="1">DDoS{m && <animate attributeName="opacity" values="1;.2;1" dur="1.1s" repeatCount="indefinite" />}</text>
   </>); }
+  if (kind === "phish") return box(<>
+    <defs><linearGradient id="phg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#fff" stopOpacity=".16" /><stop offset="1" stopColor="#fff" stopOpacity=".03" /></linearGradient></defs>
+    {Array.from({ length: 24 }, (_, k) => <circle key={k} cx={(k % 8) * 30 + 6} cy={Math.floor(k / 8) * 50 + 30} r="1" fill={R} fillOpacity=".22" />)}
+    <g transform="translate(120 100)">
+      <rect x="-50" y="-34" width="100" height="68" rx="6" fill="url(#phg)" stroke={R} strokeWidth="2" />
+      <g>{m && <animateTransform attributeName="transform" type="translate" values="0 10;0 -16;0 -16;0 10" keyTimes="0;.22;.78;1" dur="6s" repeatCount="indefinite" />}
+        <rect x="-40" y="-26" width="80" height="54" rx="3" fill="#0b1226" stroke={P} strokeOpacity=".55" />
+        <rect x="-33" y="-19" width="40" height="3" rx="1.5" fill={P} fillOpacity=".5" /><rect x="-33" y="-12" width="58" height="3" rx="1.5" fill={P} fillOpacity=".3" />
+        <text x="-33" y="4" fontSize="6.6" fill={R} fontFamily="ui-monospace,monospace" textDecoration="underline">paypa1-secure.co/login</text>
+        <rect x="-33" y="10" width="34" height="9" rx="2" fill={R} fillOpacity=".25" stroke={R} strokeOpacity=".8" /><text x="-16" y="16.8" fontSize="5.8" fill="#fff" textAnchor="middle" fontFamily="ui-monospace,monospace">VERIFY NOW</text>
+      </g>
+      <path d="M-50,34 V-2 L0,22 L50,-2 V34 Z" fill="#0d1428" stroke={R} strokeWidth="2" strokeLinejoin="round" />
+      <path d="M-50,-34 L0,2 L50,-34" fill="none" stroke={R} strokeOpacity=".45" strokeWidth="1.4" />
+    </g>
+    <g>{m && <animateTransform attributeName="transform" type="translate" values="0 -34;0 -6;0 -10;0 -34" keyTimes="0;.3;.6;1" dur="6s" repeatCount="indefinite" />}
+      <line x1="186" y1="0" x2="186" y2="56" stroke="#fff" strokeOpacity=".4" />
+      <path d="M186,56 v14 a7,7 0 1 1 -7,-7" fill="none" stroke="#ffd24a" strokeWidth="2.4" strokeLinecap="round" /><path d="M179,63 l-3,-3" stroke="#ffd24a" strokeWidth="2" strokeLinecap="round" />
+      <g transform="translate(186 82)"><rect x="-17" y="-6" width="34" height="12" rx="3" fill="#0b1226" stroke={R} strokeOpacity=".85" /><text y="3" fontSize="6.4" fill={R} textAnchor="middle" fontFamily="ui-monospace,monospace">••••••</text></g>
+    </g>
+    {m && <g><animateTransform attributeName="transform" type="translate" values="84 108;144 108;144 108;84 108" keyTimes="0;.4;.7;1" dur="6s" repeatCount="indefinite" />
+      <circle r="10" fill="#ffd24a" fillOpacity=".12" stroke="#ffd24a" strokeWidth="2" /><line x1="7" y1="7" x2="15" y2="15" stroke="#ffd24a" strokeWidth="3" strokeLinecap="round" /><path d="M-6,-3 a7,7 0 0 1 6,-4" fill="none" stroke="#fff" strokeOpacity=".7" strokeWidth="1.5" strokeLinecap="round" />
+      <animate attributeName="opacity" values="0;0;1;1;0" keyTimes="0;.25;.32;.72;.8" dur="6s" repeatCount="indefinite" /></g>}
+    <g transform="translate(60 52) rotate(-14)" opacity={m ? 0 : 1}>{m && <animate attributeName="opacity" values="0;0;1;1;0" keyTimes="0;.78;.84;.97;1" dur="6s" repeatCount="indefinite" />}
+      <circle r="17" fill="rgba(61,255,160,.1)" stroke={G} strokeWidth="2" /><path d="M-7,0 l5,5 l10,-11" fill="none" stroke={G} strokeWidth="3" strokeLinecap="round" /><text y="30" fontSize="7" fill={G} textAnchor="middle" fontFamily="ui-monospace,monospace" letterSpacing="1">REPORTED</text></g>
+  </>);
   if (kind === "shield") return box(<>
     <path d="M120,26 L168,44 V84 C168,112 148,130 120,142 C92,130 72,112 72,84 V44 Z" fill="rgba(255,255,255,.04)" stroke={G} strokeWidth="2" />
     <path d="M102,84 l14,14 l26,-30" fill="none" stroke={G} strokeWidth="3" strokeLinecap="round" />
@@ -491,10 +526,13 @@ export function SigViz({ kind }: { kind: Kind }) {
   if (kind === "bars") return box(<>
     <defs><linearGradient id="bg1" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#ffc15a" /><stop offset="1" stopColor="#ff6a2a" stopOpacity=".55" /></linearGradient><linearGradient id="bg2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#fff" stopOpacity=".38" /><stop offset="1" stopColor="#fff" stopOpacity=".05" /></linearGradient></defs>
     {[30, 58, 86, 114].map((y) => <line key={y} x1="14" y1={y} x2="226" y2={y} stroke={P} strokeOpacity=".09" strokeDasharray="2 4" />)}
-    {[0.9, 0.75, 0.62, 0.5, 0.36, 0.24].map((v, i) => { const h = v * 110; return <rect key={i} x={26 + i * 33} y={134 - h} width="22" height={h} rx="5" fill={i === 0 ? "url(#bg1)" : "url(#bg2)"} stroke={i === 0 ? "#ffd24a" : "#fff"} strokeOpacity={i === 0 ? 0.8 : 0.15}>{m && <><animate attributeName="height" values={`${h * 0.35};${h};${h}`} keyTimes="0;.4;1" dur="4.5s" begin={`${i * 0.15}s`} repeatCount="indefinite" /><animate attributeName="y" values={`${134 - h * 0.35};${134 - h};${134 - h}`} keyTimes="0;.4;1" dur="4.5s" begin={`${i * 0.15}s`} repeatCount="indefinite" /></>}</rect>; })}
+    {rv.b.map((v, i) => { const h = v * 110, w = i === barWin; const geo = { y: 134 - h, height: h, transition: `y 1s ${EZ}, height 1s ${EZ}` } as React.CSSProperties;
+      return <g key={i}><rect x={26 + i * 33} y={134 - h} width="22" height={h} rx="5" fill="url(#bg2)" stroke="#fff" strokeOpacity=".15" style={geo} /><rect x={26 + i * 33} y={134 - h} width="22" height={h} rx="5" fill="url(#bg1)" stroke="#ffd24a" strokeOpacity=".8" style={{ ...geo, opacity: w ? 1 : 0, transition: `y 1s ${EZ}, height 1s ${EZ}, opacity .5s` } as React.CSSProperties} /></g>; })}
     {m && <rect x="14" y="20" width="16" height="116" fill="#fff" fillOpacity=".09" transform="skewX(-18)"><animate attributeName="x" values="-10;230" dur="3.8s" repeatCount="indefinite" /></rect>}
-    <path d="M30,30 l3,-8 l5,4 l5,-4 l3,8 z" fill="#ffd24a" opacity={m ? 0 : 1}>{m && <animate attributeName="opacity" values="0;0;1;1" keyTimes="0;.4;.5;1" dur="4.5s" repeatCount="indefinite" />}</path>
-    {m && <circle cx="37" cy="26" r="3" fill="none" stroke="#ffd24a"><animate attributeName="r" values="3;14" dur="2.2s" repeatCount="indefinite" /><animate attributeName="opacity" values=".7;0" dur="2.2s" repeatCount="indefinite" /></circle>}
+    <g style={{ transform: `translate(${barWin * 33}px, ${134 - barTop * 110 - 35}px)`, transition: `transform 1s ${EZ}` } as React.CSSProperties}>
+      <path d="M30,30 l3,-8 l5,4 l5,-4 l3,8 z" fill="#ffd24a" stroke="#fff" strokeOpacity=".45" strokeWidth=".6">{m && <animateTransform attributeName="transform" type="translate" values="0 0;0 -2.5;0 0" dur="1.6s" repeatCount="indefinite" />}</path>
+      {m && <circle cx="37" cy="26" r="3" fill="none" stroke="#ffd24a"><animate attributeName="r" values="3;14" dur="2.2s" repeatCount="indefinite" /><animate attributeName="opacity" values=".7;0" dur="2.2s" repeatCount="indefinite" /></circle>}
+    </g>
     <line x1="14" y1="136" x2="226" y2="136" stroke="rgba(255,255,255,.3)" />
   </>);
   return box(<>

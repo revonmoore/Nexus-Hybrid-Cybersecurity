@@ -24,7 +24,7 @@ const META: Record<string, Meta> = {
   "Model Comparison": { crumb: "Research", icon: "M4 20V10M10 20V4M16 20v-8M22 20H2", stats: [["Same", "test flows for every model"], ["70 / 30", "time-ordered split by block"], ["F1", "primary score, with precision and recall"]] },
 };
 
-const KIND: Record<string, Kind> = { "Network Monitor": "topo", "Live Operations Console": "network", "The Last Lantern": "bot", "Research Paper": "paper", "Network Operations": "globe", "About Me": "terminal", "Technology Interests": "orbit", "Cybersecurity Awareness": "shield", "Threat Model": "radar", "Secure Architecture": "layers", "DoS / DDoS Detection": "spike", "XSS Security": "shield", "Botnet Detection": "botnet", "Model Comparison": "bars", "Network Security Dashboard": "pulse" };
+const KIND: Record<string, Kind> = { "Network Monitor": "topo", "Live Operations Console": "network", "The Last Lantern": "bot", "Research Paper": "paper", "Network Operations": "globe", "About Me": "terminal", "Technology Interests": "orbit", "Cybersecurity Awareness": "phish", "Threat Model": "radar", "Secure Architecture": "layers", "DoS / DDoS Detection": "spike", "XSS Security": "shield", "Botnet Detection": "botnet", "Model Comparison": "bars", "Network Security Dashboard": "pulse" };
 
 export default function PageHero({ title, sub }: { title: string; sub: string }) {
   const m = META[title];
