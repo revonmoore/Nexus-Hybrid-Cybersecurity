@@ -64,7 +64,10 @@ module.exports = function createNocRoutes({ pool, requireAuth, writeRoles, audit
   }));
   router.post('/listeners/:id/approve', requireAuth, writeRoles, wrap(async (req, res) => {
     const n = id(req.params.id); if (!n) return bad(res, 'Bad id');
-    await pool.execute('UPDATE noc_listeners SET approved=TRUE WHERE listener_id=?', [n]); await audit(req, 'noc.listener.approve', String(n)); res.json({ ok: true });
+    const [[lr]] = await pool.execute('SELECT proto, bind_addr, port, process FROM noc_listeners WHERE listener_id=?', [n]);
+    await pool.execute('UPDATE noc_listeners SET approved=TRUE WHERE listener_id=?', [n]); await audit(req, 'noc.listener.approve', String(n));
+    if (lr) await pool.execute("INSERT INTO noc_events(level,category,message,source) VALUES(1,'listener-approved',?,'sensor')", [`Listener approved: ${lr.proto} ${lr.port} (${lr.process || 'unknown process'}) on ${lr.bind_addr}`.slice(0, 300)]);
+    res.json({ ok: true });
   }));
   router.post('/blocklist', requireAuth, writeRoles, wrap(async (req, res) => {
     const ip = clean(req.body?.ip, 45); if (!require('node:net').isIP(ip)) return bad(res, 'Valid IP required');

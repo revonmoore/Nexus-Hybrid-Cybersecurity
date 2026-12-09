@@ -15,6 +15,11 @@ let prev = null;           // previous cumulative bytes {rx,tx,t}
 let targets = [];          // [{host,label,deviceId}]
 let hostDevice = null;
 let knownNeighbours = new Set(), firstScan = true;
+// levels: L3+ = needs a look; L1/L2 = routine facts so the lower levels carry real data (auto-resolved after 24 h)
+const TEMP_PORT = 49152;                 // ports at or above this are the OS's temporary (ephemeral) range
+const TEMP_EVERY = 10 * 60 * 1000, OK_EVERY = 30 * 60 * 1000;
+const tempBuf = { n: 0, procs: new Map() }; let lastTempFlush = Date.now(), lastOk = 0;
+const lastUp = new Map();                // device_id -> was answering ping on the previous cycle
 
 async function bytes() {
   if (WIN) return P.parseNetstatE(await sh('netstat', ['-e']));
@@ -65,6 +70,8 @@ async function cycle(pool) {
     const id = await ensureDevice(pool, `${w.label}`, w.host, w.type);
     await pool.execute("INSERT INTO network_metrics (device_id, availability, latency_ms, source) VALUES (?,?,?, 'icmp')", [id, r.ok, r.ms]);
     await pool.execute("UPDATE monitored_devices SET status=? WHERE device_id=?", [r.ok ? 'Online' : 'Offline', id]);
+    if (r.ok && lastUp.get(id) === false) await event(pool, 2, 'recovered', `${w.label} (${w.host}) is answering ping again`, id);
+    lastUp.set(id, !!r.ok);
     if (!r.ok) await event(pool, w.label === 'gateway' ? 5 : 4, 'connectivity', `${w.label} (${w.host}) is not answering ping`, id);
     else if (r.ms > 250) await event(pool, 3, 'latency', `${w.label} (${w.host}) latency ${r.ms} ms`, id);
   }
@@ -91,8 +98,17 @@ async function cycle(pool) {
   for (const s of lis) {
     const exposed = !['127.0.0.1', '::1'].includes(s.local.host);
     const [res] = await pool.execute('INSERT INTO noc_listeners (proto, bind_addr, port, process) VALUES (?,?,?,?) ON DUPLICATE KEY UPDATE last_seen=NOW(), process=VALUES(process)', [s.proto, s.local.host.slice(0, 45), s.local.port, (names.get(s.pid) || s.name || '').slice(0, 80)]);
-    if (res.affectedRows === 1 && !firstScan && exposed) await event(pool, 3, 'new-listener', `New ${s.proto} listener on ${s.local.host}:${s.local.port} (${names.get(s.pid) || s.name || 'unknown process'}) reachable from the network`, hostDevice);
+    if (res.affectedRows === 1 && !firstScan && exposed) {
+      const proc = names.get(s.pid) || s.name || 'unknown process';
+      if (s.local.port >= TEMP_PORT) { tempBuf.n++; tempBuf.procs.set(proc, (tempBuf.procs.get(proc) || 0) + 1); }   // temporary port: grouped below, not one event each
+      else await event(pool, 3, 'new-listener', `New ${s.proto} listener on ${s.local.host}:${s.local.port} (${proc}) reachable from the network`, hostDevice);
+    }
   }
+  if (tempBuf.n && Date.now() - lastTempFlush >= TEMP_EVERY) {
+    const top = [...tempBuf.procs.entries()].sort((a, b) => b[1] - a[1]).slice(0, 3).map(([p, c]) => `${p} x${c}`).join(', ');
+    await event(pool, tempBuf.n >= 200 ? 2 : 1, 'temporary-listeners', `${tempBuf.n} new temporary listeners on ports ${TEMP_PORT}+ in the last ${Math.round((Date.now() - lastTempFlush) / 60000)} min (${top}). Normal for apps that open short-lived ports.`, hostDevice);
+    tempBuf.n = 0; tempBuf.procs.clear(); lastTempFlush = Date.now();
+  } else if (!tempBuf.n) lastTempFlush = Date.now();
   // neighbours on the LAN
   const neigh = await arp();
   for (const n of neigh) {
@@ -103,6 +119,8 @@ async function cycle(pool) {
     }
   }
   firstScan = false;
+  if (results.every((x) => x.r.ok) && Date.now() - lastOk >= OK_EVERY) { lastOk = Date.now(); await event(pool, 1, 'sensor-ok', `Sensor cycle healthy: ${results.length} targets answering, ${est.length} connections, ${lis.length} listening ports`, hostDevice); }
+  await pool.query("UPDATE noc_events SET status='resolved' WHERE source='sensor' AND level<=2 AND status='open' AND created_at < DATE_SUB(NOW(), INTERVAL 24 HOUR)");
   await pool.query("DELETE FROM noc_traffic_samples WHERE sampled_at < DATE_SUB(NOW(), INTERVAL 7 DAY)");
   return { rxBps, txBps, est: est.length, lis: lis.length, targets: results.map((x) => `${x.w.label}:${x.r.ok ? x.r.ms + 'ms' : 'DOWN'}`) };
 }
