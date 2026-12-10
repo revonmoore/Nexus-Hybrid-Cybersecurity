@@ -1631,7 +1631,7 @@ function NavBar({ page, setPage, activeTheme, onThemeChange, onProfileChange, pr
     { label: "The Last Lantern Film", id: "film" },
   ];
 
-  const projectIds: Page[] = ["paper", "avatar", "film"];
+  const projectIds: Page[] = ["botnet", "models", "paper", "avatar", "film"];
   const dropLinks = moduleLinks.filter((l) => !projectIds.includes(l.id));
   const projectLinks = projectIds.map((id) => moduleLinks.find((l) => l.id === id)!);
   const opsLink = securityLinks[0]!;

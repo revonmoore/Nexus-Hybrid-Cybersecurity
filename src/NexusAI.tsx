@@ -1107,7 +1107,7 @@ function getReplyCore(raw: string, page: Page, lastTopicKey: string | null): Rep
   // ── Help topic: Website Help ──────────────────────────────────────────────
   if (q === "website help" || has(q, "website help", "site help", "navigate the site", "how do i navigate", "how to navigate")) {
     return {
-      text: "The top bar is organised like this:\n\n• Home and Live Console: the main pages\n• Network Operations: the administrator command center (administrators only)\n• Network Monitor: the live monitoring page\n• Profile ▾: About Me, Technology Interests, Cybersecurity Awareness\n• Security Operations ▾: Threat Modeling, Secure Architecture, Botnet Detection, DoS/DDoS Detection, Model Comparison, XSS Security Lab\n• Projects ▾: Research Paper, Digital Assistant, The Last Lantern Film\n\nAsk me to take you anywhere, or tell me what you are interested in and I will suggest a path. NEXUS AI is on every page.",
+      text: "The top bar is organised like this:\n\n• Home and Live Console: the main pages\n• Network Operations: the administrator command center (administrators only)\n• Network Monitor: the live monitoring page\n• Profile ▾: About Me, Technology Interests, Cybersecurity Awareness\n• Security Operations ▾: Threat Modeling, Secure Architecture, DoS/DDoS Detection, XSS Security Lab\n• Projects ▾: Botnet Detection, Model Comparison, Research Paper, Digital Assistant, The Last Lantern Film\n\nAsk me to take you anywhere, or tell me what you are interested in and I will suggest a path. NEXUS AI is on every page.",
       suggestions: ["Where should I start?", "Profile menu", "Security Operations menu", "What can I do on this page?"],
     };
   }
