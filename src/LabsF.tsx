@@ -12,7 +12,7 @@ import { EnemyShape } from "./GameKey";
 
 const W = 1000, H = 540, WALL = 470, SX = 820, SY = 270;
 type Cat = { k: string; name: string; ctl: string; col: string; what: string; items: string[] };
-const CATS: Cat[] = [
+export const CATS: Cat[] = [
   { k: "S", name: "Spoofing", ctl: "MFA", col: "#ff4d6d", what: "pretending to be someone else", items: [
     "Stolen login token|a leaked session token lets an attacker log in as you",
     "Fake admin badge|someone claims to be an admin to get physical or system access",

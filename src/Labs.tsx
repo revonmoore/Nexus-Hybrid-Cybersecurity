@@ -5,7 +5,9 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import "./labs.css";
 import { Frame, useTick } from "./LabFrame";
 import { TermAI, SimHub } from "./LabsA";
-import { ThreatGame, ArchGate, DosGame } from "./LabsB";
+import { ThreatGame, DosGame } from "./LabsB";
+import { Fortress } from "./LabsFort";
+import { ThreatRadar } from "./LabsR";
 import { MlLab, BotLab2 } from "./LabsC";
 
 /* Hands-on labs that sit under each page header. Every lab is a live simulation computed in the browser. */
@@ -274,8 +276,8 @@ export function SubnetLab() {
 
 export default function Lab({ title }: { title: string }) {
   switch (title) {
-    case "Threat Model": return <><ThreatLive /><ThreatGame /></>;
-    case "Secure Architecture": return <ArchGate />;
+    case "Threat Model": return <><ThreatRadar /><ThreatGame /></>;
+    case "Secure Architecture": return <Fortress />;
     case "DoS / DDoS Detection": return <DosGame />;
     case "XSS Security": return <XssLab />;
     case "Botnet Detection": return <BotLab2 />;

@@ -2,7 +2,7 @@ import { useModelData, type ModelSource } from "./ModelData";
 import type { ReactNode } from "react";
 import { GlobeViz, CountUp } from "./Anim";
 import "./landing.css";
-import Playground from "./Playground";
+import Outbreak from "./Outbreak";
 
 /* Home landing: product hero, platform grid, security posture. All figures quoted here are the measured results
    shown on the Model Comparison page or controls that exist in the code; the dashboard picture is labelled as a layout preview. */
@@ -113,7 +113,7 @@ export default function Landing({ go, avatar, ops = false }: { go: Go; avatar?: 
         <div className="ld-hero-viz"><GlobeViz /></div>
       </section>
 
-      <Playground />
+      <Outbreak />
 
       <div className="fx-ticker" aria-hidden="true"><div className="fx-ticker-track">{[0, 1].map((k) => TICKER.map((t) => <span key={k + t}>{t}</span>))}</div></div>
 

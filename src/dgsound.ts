@@ -280,3 +280,15 @@ export const pg = {
   reset() { tone(500, 380, 0.07, "triangle", 0.15); },
   def(onNow: boolean) { ag.gate(onNow); },
 };
+
+/* Fortress (the block-building game): soft clicks while you steer, a thud when a piece lands, a clang when the right control stops an attack. */
+export const ft = {
+  move() { if (gate("ftmove", 40)) tone(260, 240, 0.03, "square", 0.05); },
+  rotate() { tone(420, 540, 0.05, "triangle", 0.12); },
+  lock() { shaped("sine", 140, 70, 0.12, 0.4, { attack: 0.002 }); noise(0.05, 0.2, "lowpass", 900, 200); },
+  slam() { shaped("sine", 110, 45, 0.2, 0.55, { attack: 0.002, wet: 0.15 }); noise(0.1, 0.3, "lowpass", 1200, 150); },
+  warn() { if (!gate("ftwarn", 300)) return; tone(520, 520, 0.08, "square", 0.09); tone(390, 390, 0.08, "square", 0.09, 0.1); },
+  stop() { ag.block(); tone(700, 950, 0.09, "triangle", 0.16, 0.02); },
+  hit() { if (!gate("fthit", 60)) return; noise(0.12, 0.4, "bandpass", 900, 300); shaped("sine", 150, 60, 0.15, 0.4, { attack: 0.002 }); },
+  crumble() { noise(0.35, 0.4, "lowpass", 1800, 150, 0, 0.2); for (let i = 0; i < 5; i++) noise(0.03, 0.3, "bandpass", 700 + Math.random() * 900, 500, 0.03 + i * 0.05, 0.1, 3); shaped("sine", 90, 40, 0.25, 0.5, { attack: 0.003 }); },
+};

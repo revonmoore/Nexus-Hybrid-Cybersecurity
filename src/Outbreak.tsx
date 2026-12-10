@@ -1,0 +1,168 @@
+/* Outbreak: a worm is spreading through a company network. Click an infected machine to clean it, click a healthy one to patch it so the worm cannot jump in.
+   Keep the crown-jewel database safe. The board plays itself as a demo until a visitor starts. Everything runs in the browser. */
+import { useEffect, useRef, useState } from "react";
+import "./labs.css";
+import "./playground.css";
+import { grit } from "./gritfx";
+import { dg as snd, pg, sg, ft, ag, useSound } from "./dgsound";
+
+const W = 1000, H = 520, NN = 30, mono = "'JetBrains Mono',ui-monospace,monospace";
+type N = { x: number; y: number; k: number; st: 0 | 1; v: number; hp: number; imm: number; sp: number; nb: number[]; fl: number; ph: number; iso: number };
+type Pu = { a: number; b: number; t: number; v: number };
+type Rp = { x: number; y: number; t: number; c: string };
+type Pop = { x: number; y: number; t: number; txt: string; c: string };
+type Pt = { x: number; y: number; vx: number; vy: number; l: number; c: string };
+type Hud = { score: number; best: number; wave: number; integrity: number; infected: number; patches: number; run: boolean; over: boolean; tip: string; good: boolean; time: number; cleaned: number; reason: string; isolates: number; mode: number; scanCd: number; byV: number[] };
+const bestGet = () => { try { return Number(localStorage.getItem("nexus-outbreak-best") || 0); } catch { return 0; } };
+const VN = ["Worm", "Ransomware", "Stealth trojan"], VC = ["#ff4d6d", "#ff9a3c", "#c06bff"];
+const KN = ["Laptop", "Server", "Phone", "Customer database", "Camera", "Router"];
+
+export default function Outbreak() {
+  const cv = useRef<HTMLCanvasElement>(null);
+  const api = useRef({ start: () => {}, mode: () => {}, scan: () => {} });
+  const [h, setH] = useState<Hud>({ score: 0, best: bestGet(), wave: 1, integrity: 100, infected: 0, patches: 4, run: false, over: false, tip: "", good: true, time: 0, cleaned: 0, reason: "", isolates: 3, mode: 0, scanCd: 3, byV: [0, 0, 0] });
+  const [sOn, setSOn] = useSound();
+
+  useEffect(() => {
+    const c = cv.current!, ctx = c.getContext("2d")!;
+    let sc = 1; const fit = () => { const dpr = Math.min(2, devicePixelRatio || 1), r = c.getBoundingClientRect(); c.width = Math.max(2, r.width * dpr); c.height = Math.max(2, (r.width * H) / W * dpr); sc = c.width / W; }; fit(); addEventListener("resize", fit);
+    let vis = true; const io = new IntersectionObserver(([e]) => { vis = !!e?.isIntersecting; }); io.observe(c);
+    let nodes: N[] = [], pulses: Pu[] = [], ripples: Rp[] = [], pops: Pop[] = [], pts: Pt[] = [], flow: { e: number; t: number; s: number }[] = [], edges: [number, number][] = [];
+    let run = false, over = false, demo = true, clock = 0, score = 0, integrity = 100, charges = 4, comboT = -9, combo = 0, cleaned = 0, seedT = 2, botT = 1.5, scanT = 5, scan = 0, best = bestGet(), last = performance.now(), hudT = 0, raf = 0, tip = "", good = true, reason = "", hover = -1, mx = W / 2, my = H / 2, shake = 0, tInf = 0, flashI = -9, snT = 0, isoC = 3, scanC = 3, scanCd = 0, mode = 0, lastWave = 1, byV = [0, 0, 0], banner = "", bannerT = -9;
+    const wave = () => 1 + Math.floor(clock / 20), tipSet = (t: string, g: boolean) => { tip = t; good = g; };
+    const build = () => {
+      const ns: N[] = []; let guard = 0;
+      while (ns.length < NN && guard++ < 4000) { const x = 60 + Math.random() * (W - 120), y = 70 + Math.random() * (H - 130); if (ns.every((q) => Math.hypot(q.x - x, q.y - y) > 92)) ns.push({ x, y, k: ns.length === 0 ? 3 : [0, 0, 1, 2, 4][Math.floor(Math.random() * 5)]!, st: 0, v: 0, hp: 1, imm: 0, sp: 0, nb: [], fl: -9, ph: Math.random() * 6, iso: 0 }); }
+      const es = new Set<string>(), add = (a: number, b: number) => { const k = a < b ? a + "-" + b : b + "-" + a; if (a !== b && !es.has(k)) { es.add(k); ns[a]!.nb.push(b); ns[b]!.nb.push(a); } };
+      ns.forEach((n, i) => { const o = ns.map((q, j) => ({ j, d: Math.hypot(q.x - n.x, q.y - n.y) })).filter((q) => q.j !== i).sort((p, q) => p.d - q.d); add(i, o[0]!.j); add(i, o[1]!.j); if (o[2] && o[2].d < 140) add(i, o[2].j); });
+      const comp = (): number[] => { const seen = new Set<number>([0]), st = [0]; while (st.length) { const u = st.pop()!; for (const w of ns[u]!.nb) if (!seen.has(w)) { seen.add(w); st.push(w); } } return [...seen]; };
+      for (let g = 0; g < 40; g++) { const cc = new Set(comp()); if (cc.size === ns.length) break; let bd = 1e9, ba = 0, bb = 0; for (const a of cc) ns.forEach((q, j) => { if (!cc.has(j)) { const d = Math.hypot(q.x - ns[a]!.x, q.y - ns[a]!.y); if (d < bd) { bd = d; ba = a; bb = j; } } }); add(ba, bb); }
+      /* the database sits near the middle */
+      const mid = ns.reduce((bi, q, i) => (Math.hypot(q.x - W / 2, q.y - H / 2) < Math.hypot(ns[bi]!.x - W / 2, ns[bi]!.y - H / 2) ? i : bi), 0); const t = ns[0]!.k; ns[0]!.k = ns[mid]!.k; ns[mid]!.k = t; ns.forEach((q) => { if (q.k === 3) q.k = 1; }); ns[mid]!.k = 3;
+      for (const q of ns.map((z, i) => ({ i, d: z.nb.length })).filter((z) => ns[z.i]!.k !== 3).sort((a, b) => b.d - a.d).slice(0, 2)) ns[q.i]!.k = 5;
+      nodes = ns; edges = []; ns.forEach((n, i) => n.nb.forEach((j) => { if (i < j) edges.push([i, j]); })); flow = Array.from({ length: 40 }, () => ({ e: Math.floor(Math.random() * edges.length), t: Math.random(), s: 0.25 + Math.random() * 0.4 })); pulses = []; ripples = []; pops = []; pts = [];
+    };
+    build();
+    const interval = (v: number) => Math.max(0.95, (3 - wave() * 0.17) / (v === 1 ? 1.7 : 1));
+    const burst = (x: number, y: number, col: string, n: number) => { for (let i = 0; i < n; i++) { const a = Math.random() * 6.283, s = 30 + Math.random() * 150; pts.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, l: 0.5 + Math.random() * 0.5, c: col }); } };
+    const infect = (i: number, v: number) => { const n = nodes[i]!; n.st = 1; n.v = v; n.hp = v === 1 ? 2 : 1; n.sp = interval(v) * 0.7 * (n.k === 5 ? 0.6 : 1); n.fl = clock; burst(n.x, n.y, VC[v]!, 14); ripples.push({ x: n.x, y: n.y, t: clock, c: VC[v]! }); if (clock - snT > 0.25) { snT = clock; pg.inject(); } if (!demo) tipSet(`${VN[v]} spotted on a ${KN[n.k]!.toLowerCase()}. Click it to clean it. Patch its neighbours to stop the spread.`, false); };
+    const seed = () => { const w = wave(), v = w >= 5 && Math.random() < 0.22 ? 2 : w >= 3 && Math.random() < 0.28 ? 1 : 0; const pool = nodes.map((_, i) => i).filter((i) => nodes[i]!.st === 0 && nodes[i]!.imm <= 0 && nodes[i]!.k !== 3); if (!pool.length) return; const b = pick(pool); pulses.push({ a: -1, b, t: 0, v }); };
+    const pick = <T,>(a: T[]): T => a[Math.floor(Math.random() * a.length)]!;
+    const reset = () => { snd.start(); build(); run = true; over = false; demo = false; clock = 0; score = 0; integrity = 100; charges = 4; isoC = 3; scanC = 3; mode = 0; lastWave = 1; byV = [0, 0, 0]; combo = 0; cleaned = 0; seedT = 1.2; scanT = 6; tInf = 0; reason = ""; tipSet("Click a red machine to clean it. Click a healthy one to patch it (blue shield) so the worm cannot jump in.", true); };
+    api.current.start = reset;
+    const clean = (i: number) => {
+      const n = nodes[i]!; if (n.v === 2 && scan <= 0) return; n.hp--; n.fl = clock; burst(n.x, n.y, "#ffffff", 6);
+      if (n.hp > 0) { pops.push({ x: n.x, y: n.y - 26, t: clock, txt: "HIT 1/2", c: VC[n.v]! }); ft.hit(); return; }
+      const v = n.v; n.st = 0; n.imm = 2.5; combo = clock - comboT < 2.2 ? combo + 1 : 1; comboT = clock; const pts2 = (v === 1 ? 25 : 10) * Math.min(5, combo); score += pts2; cleaned++; byV[v]!++; burst(n.x, n.y, "#38e8d0", 18); ripples.push({ x: n.x, y: n.y, t: clock, c: "#38e8d0" }); pops.push({ x: n.x, y: n.y - 26, t: clock, txt: combo > 1 ? `CLEANED +${pts2} x${Math.min(5, combo)}` : `CLEANED +${pts2}`, c: "#38e8d0" }); pg.openPort(); if (combo > 0 && combo % 4 === 0) sg.streak();
+      tipSet(`CLEANED · ${VN[v]} removed. ${v === 1 ? "Ransomware encrypts files and needs a quick, second strike. " : v === 2 ? "Trojans hide. A scan sweep reveals them for a moment. " : "Antivirus and isolation stop worms. "}Patch the neighbours so it cannot return.`, true);
+    };
+    const patchNode = (i: number) => { const n = nodes[i]!; if (charges < 1) { tipSet("Out of patches. They recharge every few seconds.", false); sg.miss(); return; } charges -= 1; n.imm = 14; ripples.push({ x: n.x, y: n.y, t: clock, c: "#4aa8ff" }); burst(n.x, n.y, "#4aa8ff", 12); ft.lock(); tipSet(`PATCHED · the ${KN[n.k]!.toLowerCase()} is protected for 14 seconds. Patching healthy machines is how real teams stop worms.`, true); };
+    const isolate = (i: number) => { const n = nodes[i]!; if (n.iso > 0) return; if (isoC < 1) { tipSet("No isolations ready. They recharge every 9 seconds.", false); sg.miss(); return; } isoC -= 1; n.iso = 8; ripples.push({ x: n.x, y: n.y, t: clock, c: "#8a96ad" }); burst(n.x, n.y, "#8a96ad", 12); ft.slam(); tipSet(`ISOLATED · the ${KN[n.k]!.toLowerCase()} is cut off from the network for 8 seconds. Nothing can spread through it, and it cannot spread. Use it on a router or a machine you cannot clean in time.`, true); };
+    const scanNow = () => { if (!run || over || scanC < 1) return; scan = 1.6; scanC -= 1; scanT = Math.max(scanT, 6); sg.probe(); tipSet("SCAN · hidden trojans are revealed for a moment. Click them now.", true); };
+    api.current.mode = () => { mode = mode === 1 ? 0 : 1; }; api.current.scan = scanNow;
+    const keyH = (e: KeyboardEvent) => { const tg = e.target as HTMLElement | null; if (tg && /^(INPUT|TEXTAREA|SELECT|BUTTON)$/.test(tg.tagName)) return; if (!vis || !run) return; const k = e.key.toLowerCase(); if (k === " ") { e.preventDefault(); mode = mode === 1 ? 0 : 1; } else if (k === "s") scanNow(); else if (k === "escape") mode = 0; };
+    addEventListener("keydown", keyH);
+    const at = (px: number, py: number) => { let bi = -1, bd = 34; nodes.forEach((n, i) => { const d = Math.hypot(n.x - px, n.y - py) - (n.k === 3 ? 8 : 0); if (d < bd) { bd = d; bi = i; } }); return bi; };
+    const pos = (e: PointerEvent) => { const r = c.getBoundingClientRect(); mx = ((e.clientX - r.left) / r.width) * W; my = ((e.clientY - r.top) / r.height) * H; };
+    const move = (e: PointerEvent) => { pos(e); hover = at(mx, my); };
+    const down = (e: PointerEvent) => { pos(e); if (!run || over) return; const i = at(mx, my); if (i < 0) return; e.preventDefault(); e.shiftKey || mode === 1 ? isolate(i) : nodes[i]!.st === 1 ? clean(i) : patchNode(i); };
+    c.addEventListener("pointermove", move); c.addEventListener("pointerdown", down); c.addEventListener("pointerleave", () => { hover = -1; });
+    const end = (r: string) => { over = true; run = false; reason = r; shake = 1; sg.shatter(); const s = Math.round(score + clock * 2); score = s; if (s > best) { best = s; try { localStorage.setItem("nexus-outbreak-best", String(s)); } catch { /* ignore */ } } for (const n of nodes) if (n.k === 3) burst(n.x, n.y, "#ff4d6d", 50); };
+
+    const frame = (now: number) => {
+      raf = requestAnimationFrame(frame); const dt = Math.min(0.05, (now - last) / 1000); last = now; if (!vis || document.hidden) return; clock += dt;
+      if (shake > 0) shake = Math.max(0, shake - dt * 2);
+      if (run || demo) {
+        const live = run && !over;
+        if (live) { charges = Math.min(4, charges + dt / 3.8); isoC = Math.min(3, isoC + dt / 9); scanC = Math.min(3, scanC + dt / 10); const wv = wave(); if (wv !== lastWave) { lastWave = wv; banner = "WAVE " + wv; bannerT = clock; if (wv >= 4 && wv % 4 === 0) { banner = "PHISHING CAMPAIGN"; sg.surge(); tipSet("PHISHING CAMPAIGN: several infected emails are landing at once. Patch, isolate and clean fast.", false); for (let q = 0; q < 4; q++) setTimeout(() => run && seed(), q * 450); } else sg.wave(); } scanT -= dt; if (scanT <= 0) { scanT = 7; scan = 1.6; } scan = Math.max(0, scan - dt); }
+        seedT -= dt; if (seedT <= 0) { seed(); seedT = demo ? 3.2 : Math.max(2.2, 6.5 - wave() * 0.5) * (0.8 + Math.random() * 0.5); if (!demo && wave() >= 4 && Math.random() < 0.4) setTimeout(() => run && seed(), 500); }
+        if (demo) { botT -= dt; if (botT <= 0) { botT = 1.7; const inf = nodes.map((_, i) => i).filter((i) => nodes[i]!.st === 1); if (inf.length) { const i = pick(inf), n = nodes[i]!; n.st = 0; n.imm = 3; ripples.push({ x: n.x, y: n.y, t: clock, c: "#38e8d0" }); burst(n.x, n.y, "#38e8d0", 14); } } }
+        for (let i = 0; i < nodes.length; i++) { const n = nodes[i]!; n.imm = Math.max(0, n.imm - dt); n.iso = Math.max(0, n.iso - dt); if (n.st === 1 && n.iso <= 0) { n.sp -= dt; if (n.sp <= 0) { n.sp = interval(n.v) * (0.8 + Math.random() * 0.5) * (n.k === 5 ? 0.6 : 1); const tg = n.nb.filter((j) => nodes[j]!.st === 0 && nodes[j]!.imm <= 0 && nodes[j]!.iso <= 0); if (tg.length) pulses.push({ a: i, b: pick(tg), t: 0, v: n.v }); } } }
+        for (const p of pulses) { p.t += dt / (p.a < 0 ? 1.1 : 0.9); if (p.t >= 1) { const n = nodes[p.b]!; if (n.st === 0 && n.imm <= 0 && n.iso <= 0) infect(p.b, p.v); else if (n.imm > 0 || n.iso > 0) { pops.push({ x: n.x, y: n.y - 26, t: clock, txt: "BLOCKED", c: "#4aa8ff" }); burst(n.x, n.y, "#4aa8ff", 10); ag.block(); } } } pulses = pulses.filter((p) => p.t < 1);
+        if (live) {
+          let rate = 0, inf = 0; for (const n of nodes) if (n.st === 1) { inf++; rate += (n.k === 3 ? 9 : 1.1) * (n.iso > 0 ? 0.2 : 1); }
+          if (nodes.some((n) => n.k === 3 && n.st === 1)) { flashI = clock; if (Math.floor(clock * 2) % 2 === 0) sg.probe(); }
+          integrity = Math.max(0, Math.min(100, integrity - rate * dt + (inf === 0 ? 3 * dt : 0.4 * dt))); score += dt * 1; tInf = inf;
+          if (integrity <= 0) end(nodes.some((n) => n.k === 3 && n.st === 1) ? "DATABASE STOLEN" : "NETWORK OVERRUN");
+        }
+      }
+      for (const q of pts) { q.x += q.vx * dt; q.y += q.vy * dt; q.vx *= 0.97; q.vy *= 0.97; q.l -= dt; } pts = pts.filter((q) => q.l > 0); if (pts.length > 300) pts = pts.slice(-300);
+      ripples = ripples.filter((r) => clock - r.t < 0.9); pops = pops.filter((p) => clock - p.t < 1.1);
+      if (performance.now() - hudT > 160) { hudT = performance.now(); setH({ score: Math.round(score), best, wave: wave(), integrity: Math.round(integrity), infected: nodes.filter((n) => n.st === 1).length, patches: Math.floor(charges), run, over, tip, good, time: Math.round(clock), cleaned, reason, isolates: Math.floor(isoC), mode, scanCd: Math.floor(scanC), byV: [...byV] }); }
+
+      /* ---- draw ---- */
+      ctx.setTransform(sc, 0, 0, sc, 0, 0); ctx.clearRect(0, 0, W, H); ctx.save(); if (shake > 0) ctx.translate((Math.random() - 0.5) * 12 * shake, (Math.random() - 0.5) * 12 * shake);
+      const bg = ctx.createRadialGradient(W / 2, H / 2, 40, W / 2, H / 2, 640); bg.addColorStop(0, "#0b1d33"); bg.addColorStop(1, "#03060e"); ctx.fillStyle = bg; ctx.fillRect(-20, -20, W + 40, H + 40);
+      const px = (mx - W / 2) * 0.02, py = (my - H / 2) * 0.02; ctx.fillStyle = "rgba(120,200,255,.16)"; for (let y = 20; y < H; y += 36) for (let x = ((y / 36) % 2 ? 18 : 0) + 6; x < W; x += 36) ctx.fillRect(x - px, y - py, 2, 2);
+      /* edges and normal traffic */
+      for (const [a, b] of edges) { const A = nodes[a]!, B = nodes[b]!, bad = A.st === 1 || B.st === 1; if (A.iso > 0 || B.iso > 0) { ctx.strokeStyle = "rgba(150,160,180,.2)"; ctx.setLineDash([4, 6]); ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(A.x, A.y); ctx.lineTo(B.x, B.y); ctx.stroke(); ctx.setLineDash([]); continue; } const g = ctx.createLinearGradient(A.x, A.y, B.x, B.y); const ca = A.st === 1 ? VC[A.v]! : "#38e8d0", cb = B.st === 1 ? VC[B.v]! : "#38e8d0"; g.addColorStop(0, ca + (bad ? "88" : "44")); g.addColorStop(1, cb + (bad ? "88" : "44")); ctx.strokeStyle = g; ctx.lineWidth = bad ? 2.4 : 1.4; ctx.beginPath(); ctx.moveTo(A.x, A.y); ctx.lineTo(B.x, B.y); ctx.stroke(); }
+      for (const f of flow) { f.t += dt * f.s; if (f.t > 1) { f.t = 0; f.e = Math.floor(Math.random() * edges.length); } const [a, b] = edges[f.e]!, A = nodes[a]!, B = nodes[b]!; if (A.st === 1 || B.st === 1) continue; ctx.fillStyle = "rgba(160,255,240,.8)"; ctx.beginPath(); ctx.arc(A.x + (B.x - A.x) * f.t, A.y + (B.y - A.y) * f.t, 2, 0, 6.3); ctx.fill(); }
+      for (const r of ripples) { const k = (clock - r.t) / 0.9; ctx.strokeStyle = r.c; ctx.globalAlpha = 1 - k; ctx.lineWidth = 3 * (1 - k); ctx.beginPath(); ctx.arc(r.x, r.y, 14 + k * 70, 0, 6.3); ctx.stroke(); ctx.globalAlpha = 1; }
+      /* spreading pulses */
+      for (const p of pulses) { const B = nodes[p.b]!, A = p.a < 0 ? { x: B.x, y: -30 } : nodes[p.a]!, x = A.x + (B.x - A.x) * p.t, y = A.y + (B.y - A.y) * p.t, col = VC[p.v]!; if (p.v === 2 && scan <= 0) { ctx.globalAlpha = 0.25; } ctx.fillStyle = col; ctx.shadowColor = col; ctx.shadowBlur = 16; ctx.beginPath(); ctx.arc(x, y, p.a < 0 ? 6 : 5, 0, 6.3); ctx.fill(); ctx.shadowBlur = 0; ctx.globalAlpha = 1; if (p.a < 0) { ctx.fillStyle = "#fff"; ctx.font = `700 10px ${mono}`; ctx.textAlign = "center"; ctx.fillText("phishing email", x, y - 12); } }
+      /* nodes */
+      nodes.forEach((n, i) => {
+        const big = n.k === 3, R = big ? 25 : 17, inf = n.st === 1, hidden = inf && n.v === 2 && scan <= 0, col = n.iso > 0 ? "#8a96ad" : inf ? (hidden ? "#7a4a9a" : VC[n.v]!) : n.imm > 0 ? "#4aa8ff" : "#38e8d0";
+        ctx.save(); ctx.translate(n.x + (inf && !hidden ? (Math.random() - 0.5) * 2.2 : 0), n.y + (inf && !hidden ? (Math.random() - 0.5) * 2.2 : 0));
+        ctx.shadowColor = col; ctx.shadowBlur = inf ? 18 + 8 * Math.sin(clock * 8 + n.ph) : big ? 20 : 10; const g = ctx.createRadialGradient(0, -R / 3, 2, 0, 0, R); g.addColorStop(0, inf ? "#401018" : "#0e2a3a"); g.addColorStop(1, inf ? "#1a0509" : "#06121e"); ctx.fillStyle = g; ctx.strokeStyle = col; ctx.lineWidth = big ? 3 : 2.2; ctx.beginPath(); ctx.arc(0, 0, R, 0, 6.3); ctx.fill(); ctx.stroke(); ctx.shadowBlur = 0;
+        ctx.strokeStyle = col; ctx.fillStyle = col; ctx.lineWidth = 1.8; const s = big ? 1.5 : 1;
+        if (n.k === 0) { ctx.strokeRect(-7 * s, -6 * s, 14 * s, 9 * s); ctx.beginPath(); ctx.moveTo(-10 * s, 6 * s); ctx.lineTo(10 * s, 6 * s); ctx.stroke(); }
+        else if (n.k === 1) { for (let q = 0; q < 3; q++) ctx.strokeRect(-8 * s, (-9 + q * 6.5) * s, 16 * s, 5 * s); }
+        else if (n.k === 2) { ctx.strokeRect(-4.5 * s, -8 * s, 9 * s, 16 * s); ctx.fillRect(-1.5 * s, 5 * s, 3 * s, 1.5 * s); }
+        else if (n.k === 5) { ctx.beginPath(); ctx.moveTo(-9, 0); ctx.lineTo(9, 0); ctx.moveTo(0, -9); ctx.lineTo(0, 9); ctx.stroke(); for (const [ax, ay] of [[-9, 0], [9, 0], [0, -9], [0, 9]]) { ctx.beginPath(); ctx.arc(ax!, ay!, 2.2, 0, 6.3); ctx.fill(); } }
+        else if (n.k === 4) { ctx.beginPath(); ctx.arc(0, 0, 5 * s, 0, 6.3); ctx.stroke(); ctx.beginPath(); ctx.arc(0, 0, 1.8 * s, 0, 6.3); ctx.fill(); }
+        else { for (let q = 0; q < 3; q++) { ctx.beginPath(); ctx.ellipse(0, (-8 + q * 8) * 1, 11, 4, 0, 0, 6.3); ctx.stroke(); } ctx.beginPath(); ctx.moveTo(-11, -8); ctx.lineTo(-11, 8); ctx.moveTo(11, -8); ctx.lineTo(11, 8); ctx.stroke(); }
+        if (n.imm > 0) { ctx.strokeStyle = "#4aa8ff"; ctx.globalAlpha = Math.min(1, n.imm / 2); ctx.lineWidth = 2; ctx.setLineDash([5, 5]); ctx.lineDashOffset = -clock * 20; ctx.beginPath(); ctx.arc(0, 0, R + 6, 0, 6.3); ctx.stroke(); ctx.setLineDash([]); ctx.globalAlpha = 1; }
+        if (n.iso > 0) { ctx.strokeStyle = "#c5cde0"; ctx.lineWidth = 2; ctx.setLineDash([3, 5]); ctx.beginPath(); ctx.arc(0, 0, R + 7, 0, 6.3); ctx.stroke(); ctx.setLineDash([]); ctx.fillStyle = "#c5cde0"; ctx.font = `700 10px ${mono}`; ctx.textAlign = "center"; ctx.fillText("ISOLATED " + n.iso.toFixed(0) + "s", 0, R + 20); }
+        if (inf && !hidden) { ctx.fillStyle = "#fff"; ctx.font = `800 12px ${mono}`; ctx.textAlign = "center"; ctx.fillText(n.v === 1 ? "$" : n.v === 2 ? "?" : "!", 0, -R - 8); if (n.v === 1) { ctx.strokeStyle = "#ff9a3c"; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(0, 0, R + 5, -Math.PI / 2, -Math.PI / 2 + 6.28 * (n.hp / 2)); ctx.stroke(); } }
+        if (clock - n.fl < 0.15) { ctx.fillStyle = "rgba(255,255,255,.5)"; ctx.beginPath(); ctx.arc(0, 0, R, 0, 6.3); ctx.fill(); }
+        ctx.restore();
+        if (big) { ctx.fillStyle = clock - flashI < 0.6 ? "#ff4d6d" : "#9fd8ff"; ctx.font = `700 10px ${mono}`; ctx.textAlign = "center"; ctx.fillText("CUSTOMER DATABASE", n.x, n.y + R + 14); }
+        if (i === hover && run && !over) { const lab = mode === 1 ? "ISOLATE" : inf ? (hidden ? "hidden: wait for scan" : n.v === 1 ? "CLEAN (2 clicks)" : "CLEAN") : "PATCH"; ctx.strokeStyle = "#fff"; ctx.globalAlpha = 0.7; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(n.x, n.y, R + 10, 0, 6.3); ctx.stroke(); ctx.globalAlpha = 1; ctx.fillStyle = "#fff"; ctx.font = `800 11px ${mono}`; ctx.textAlign = "center"; ctx.fillText(lab, n.x, n.y - R - 16); }
+      });
+      if (scan > 0) { ctx.strokeStyle = `rgba(192,107,255,${scan / 1.6})`; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(W / 2, H / 2, (1.6 - scan) * 520, 0, 6.3); ctx.stroke(); }
+      for (const q of pts) { ctx.globalAlpha = Math.max(0, q.l * 1.5); ctx.fillStyle = q.c; ctx.fillRect(q.x, q.y, 3, 3); } ctx.globalAlpha = 1;
+      for (const p of pops) { const k = clock - p.t; ctx.globalAlpha = Math.max(0, 1 - k); ctx.fillStyle = p.c; ctx.font = `800 13px ${mono}`; ctx.textAlign = "center"; ctx.fillText(p.txt, p.x, p.y - k * 22); } ctx.globalAlpha = 1;
+      if (run || over) { /* patch charges */ ctx.font = `700 11px ${mono}`; ctx.textAlign = "left"; ctx.fillStyle = "#9fd8ff"; ctx.fillText("PATCHES", 14, H - 16); for (let q = 0; q < 4; q++) { ctx.strokeStyle = "#4aa8ff"; ctx.lineWidth = 2; ctx.strokeRect(80 + q * 22, H - 27, 16, 14); ctx.fillStyle = "#4aa8ff"; ctx.fillRect(80 + q * 22, H - 27 + 14 * (1 - Math.max(0, Math.min(1, charges - q))), 16, 14 * Math.max(0, Math.min(1, charges - q))); }
+        const bw = 220; ctx.fillStyle = "rgba(255,255,255,.1)"; ctx.fillRect(W - bw - 16, H - 26, bw, 10); ctx.fillStyle = integrity > 55 ? "#38e8d0" : integrity > 25 ? "#ffb020" : "#ff4d6d"; ctx.fillRect(W - bw - 16, H - 26, bw * integrity / 100, 10); ctx.fillStyle = "#9fd8ff"; ctx.textAlign = "right"; ctx.fillText("NETWORK INTEGRITY", W - bw - 24, H - 16); }
+      if (clock - bannerT < 1.6 && run) { const k = (clock - bannerT) / 1.6; ctx.globalAlpha = 1 - k; ctx.fillStyle = banner.startsWith("PHISH") ? "#ff6b86" : "#ffd166"; ctx.font = `800 34px ${mono}`; ctx.textAlign = "center"; ctx.fillText(banner, W / 2, 80 - k * 16); ctx.globalAlpha = 1; }
+      if (tInf > 0 && integrity < 40 && run) { ctx.fillStyle = `rgba(255,30,60,${0.04 + 0.05 * Math.sin(clock * 7)})`; ctx.fillRect(0, 0, W, H); }
+      ctx.restore(); grit(ctx, W, H, { grain: 0.07, scan: 0.05, vig: 0.55 });
+    };
+    raf = requestAnimationFrame(frame);
+    return () => { cancelAnimationFrame(raf); removeEventListener("keydown", keyH); removeEventListener("resize", fit); c.removeEventListener("pointermove", move); c.removeEventListener("pointerdown", down); io.disconnect(); };
+  }, []);
+
+  const mins = `${Math.floor(h.time / 60)}:${String(h.time % 60).padStart(2, "0")}`;
+  return (
+    <section className="pg" aria-label="Outbreak network defence game">
+      <div className="pg-top">
+        <div><span className="pg-eyebrow">Try it · 60 seconds</span><h2>Outbreak: stop the worm before it reaches the database</h2></div>
+      </div>
+      <div className="bb">
+        <div className="bb-bar">
+          <span><small>SCORE</small><b>{h.score.toLocaleString()}</b></span>
+          <span><small>BEST</small><b>{h.best.toLocaleString()}</b></span>
+          <span><small>WAVE</small><b>{h.wave}</b></span>
+          <span><small>INFECTED</small><b className={h.infected > 4 ? "hot" : ""}>{h.infected}</b></span>
+          <span><small>PATCHES</small><b>{h.patches}</b></span>
+          <span><small>INTEGRITY</small><b className={h.integrity < 40 ? "hot" : ""}>{h.integrity}%</b></span>
+        </div>
+        <div className="bb-stage">
+          <canvas ref={cv} style={{ aspectRatio: "1000/520", cursor: h.run ? "crosshair" : "default" }} aria-label="Outbreak: click infected machines to clean them" />
+          {!h.run && (
+            <div className={`bb-ov ${h.over ? "bad" : ""}`} style={{ background: "radial-gradient(ellipse at center, rgba(3,6,15,.86), rgba(3,6,15,.35))" }}>
+              <b>{h.over ? h.reason : "OUTBREAK"}</b>
+              {h.over
+                ? <span>Score {h.score.toLocaleString()} · survived {mins} · {h.cleaned} machines cleaned ({h.byV[0]} worms, {h.byV[1]} ransomware, {h.byV[2]} trojans) · wave {h.wave}</span>
+                : <span>A worm is spreading through this network. Click a <b style={{ color: "#ff4d6d" }}>red</b> machine to clean it. Click a healthy one to <b style={{ color: "#4aa8ff" }}>patch</b> it so the worm cannot jump in. Protect the customer database in the middle. Isolate a machine (Space to switch mode, or Shift+click) to cut it off for a few seconds, especially the routers that link everything.</span>}
+              <button className="lb-btn" onClick={() => api.current.start()}>{h.over ? "Try again" : "Start defending"}</button>
+            </div>
+          )}
+        </div>
+        <div className={`ts-tip ${h.run && !h.good ? "bad" : h.run && h.tip.startsWith("CLEANED") ? "good" : ""}`} aria-live="polite">{h.tip || "Click red machines to clean them. Click healthy ones to patch them. Real teams do both: respond to infections and patch to prevent the next one."}</div>
+        <div className="ar-btns">{h.run && <><button className="lb-btn" aria-pressed={h.mode === 1} style={h.mode === 1 ? { borderColor: "#c5cde0", boxShadow: "0 0 16px #c5cde055" } : undefined} onClick={() => api.current.mode()}>{h.mode === 1 ? "ISOLATE MODE ON (Space)" : "Isolate mode (Space)"} · {h.isolates} ready</button><button className="lb-btn" disabled={h.scanCd < 1} onClick={() => api.current.scan()}>{`Scan now (S) · ${h.scanCd} ready`}</button></>}<button className="lb-btn" aria-pressed={sOn} title="Turn the sound effects on or off" onClick={() => { const v = !sOn; snd.setEnabled(v); setSOn(v); }}>{sOn ? "Sound ON" : "Sound OFF"}</button></div>
+      </div>
+    </section>
+  );
+}
