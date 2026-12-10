@@ -7,6 +7,8 @@ import { sendSiteAction } from "./SiteControlHost";
 import { toolReply, closestReply, compareReply, quizGrade, quizQuestion } from "./AiBrain";
 import { Streamed, FRESH } from "./AiRich";
 import { VoicePicker, resolveVoice, type VoiceChoice } from "./NexusVoices";
+import { parseNocCommand, sendNocCommand } from "./NocVoice";
+import { pronounce, splitForSpeech, chunkForSpeech, wantsMore } from "./NexusSpeech";
 import { voiceControl, voiceIntent, voiceIntentBest, learnPhrase, pageByLabel, looksLikeGoTo, MAIN_CHOICES } from "./AiVoice";
 import { guideReply, followUpReply, pageTips, WELCOME_CHIPS } from "./AiGuide";
 import { humanize } from "./AiHuman";
@@ -1328,6 +1330,14 @@ function getReplyCore(raw: string, page: Page, lastTopicKey: string | null): Rep
 const FALLBACK_PREFIX = "I am not sure";
 const isFallbackReply = (r: Reply) => r.text.startsWith(FALLBACK_PREFIX);
 
+// Remember what the assistant could not answer from its own notes, so topics can be added later.
+// Only the question text and the page are sent (the server also strips emails, links and long numbers).
+function logUnanswered(question: string, page: string) {
+  try { fetch("/api/ai/unanswered", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ question: question.slice(0, 200), page }) }).catch(() => {}); } catch { /* ignore */ }
+}
+// Administrators can ask the assistant what it missed
+const ASKS_UNANSWERED = /\b(unanswered|could ?n[o']?t (you )?answer|could not (you )?answer|(did|do|does) ?n[o']?t know|did not know|questions? (you )?(missed|did not know|could not answer|don'?t know)|what (did|do|have) you (miss|missed|not know)|knowledge gaps?|missing topics?)\b/i;
+
 /** Used by the Digital Assistant page: runs any site commands, then answers the rest from the built-in notes. */
 export async function askAssistant(raw: string, page: Page): Promise<string> {
   const parsed = parseSiteCommands(raw);
@@ -1443,6 +1453,7 @@ export default function NexusAI({ page, setPage, onThemeChange }: NexusAIProps) 
   const bargeInRef = useRef<(t: string) => boolean>(() => false);
   const voiceOutRef = useRef(false);
   const voiceTurnRef = useRef(false);
+  const moreRef = useRef(""); // the part of the last spoken answer that has not been read out yet
   const pendingLearnRef = useRef<{ said: string; t: number } | null>(null);
   const pageRef = useRef(page);
   pageRef.current = page;
@@ -1676,6 +1687,17 @@ export default function NexusAI({ page, setPage, onThemeChange }: NexusAIProps) 
     const pre = doneText ? doneText + "\n\n" : "";
     const say = (text: string, extra?: Partial<ChatMsg>) => { setTyping(false); addMsg({ id: uid(), role: "ai", text: pre + text, time: ts(), ...extra }); };
     if (!ctl.actions.length) {
+      // Administrators: "what couldn't you answer?" lists the most asked questions the assistant had no notes for
+      if (ASKS_UNANSWERED.test(restQ)) {
+        fetch("/api/ai/unanswered", { credentials: "include" })
+          .then(async (r) => { if (r.status === 401 || r.status === 403) throw new Error("auth"); if (!r.ok) throw new Error("fail"); return r.json() as Promise<{ rows: { question: string; times: number }[] }>; })
+          .then((d) => say(d.rows.length ? "Questions I could not answer from my notes, most asked first:\n" + d.rows.slice(0, 8).map((x, i) => `${i + 1}. ${x.question} (${x.times}x)`).join("\n") : "Nothing is waiting. Every question so far had an answer in my notes."))
+          .catch((e: Error) => say(e.message === "auth" ? "Only a SuperAdmin or SecurityAnalyst can see the list of unanswered questions. Sign in with one of those accounts." : "I could not load that list. The server may need a restart to turn this on."));
+        return;
+      }
+      // On the Network Operations page: "open the queues tab", "show critical events", "what is the threat level?"
+      const nc = pageRef.current === "database" ? parseNocCommand(restQ) : null;
+      if (nc) { sendNocCommand(nc).then((t) => say(t ?? "I could not reach the Network Operations page just now. Try again in a moment.")); return; }
       const vi = voiceIntent(restQ, pageRef.current);
       if (vi && vi.kind === "nav") {
         setTimeout(() => { say(vi.say, { navButton: { label: "OPEN " + vi.label.toUpperCase(), page: vi.page } }); if (vi.say.indexOf("already on") < 0) setTimeout(() => { setPage(vi.page); window.scrollTo({ top: 0, behavior: "smooth" }); }, 700); }, 350);
@@ -1705,6 +1727,7 @@ export default function NexusAI({ page, setPage, onThemeChange }: NexusAIProps) 
       }, delay);
       return;
     }
+    logUnanswered(restQ, page);
     fetch('/api/ai/chat',{method:'POST',credentials:'include',headers:{'Content-Type':'application/json'},body:JSON.stringify({question:restQ})})
       .then(async r=>{const d=await r.json();if(!r.ok)throw Error(d.error||'AI service unavailable');return d;})
       .then(d=>{setTyping(false);addMsg({id:uid(),role:'ai',text:(doneText?doneText+"\n\n":"")+d.answer,time:ts()});})
@@ -1791,6 +1814,7 @@ export default function NexusAI({ page, setPage, onThemeChange }: NexusAIProps) 
   };
 
   const stopSpeaking = useCallback(() => {
+    moreRef.current = "";
     window.speechSynthesis.cancel();
     setSpeaking(false);
   }, []);
@@ -1818,10 +1842,13 @@ export default function NexusAI({ page, setPage, onThemeChange }: NexusAIProps) 
       .replace(/\n/g, ", ")
       .replace(/\[.*?\]/g, "")
       .replace(/\s+/g, " ")
-      .trim()
-      .slice(0, 900); // very long strings can stall browser TTS
+      .trim();
     if (!clean) return;
-    const utter = new SpeechSynthesisUtterance(clean);
+    // Long answers: read the first part, then offer the rest (the chat window still shows everything)
+    const { first, rest } = splitForSpeech(clean);
+    moreRef.current = rest;
+    const say = pronounce(rest ? first + " Want me to keep going?" : first).slice(0, 900); // very long strings can stall browser TTS
+    const utter = new SpeechSynthesisUtterance(say);
     utter.volume = 1.0;
     const ch = selectVoice();
     utter.rate = ch.rate;
@@ -1831,6 +1858,24 @@ export default function NexusAI({ page, setPage, onThemeChange }: NexusAIProps) 
     utter.onend = () => setSpeaking(false);
     utter.onerror = () => setSpeaking(false);
     window.speechSynthesis.speak(utter);
+  }, [ttsSupported, selectVoice]);
+
+  // "yes", "more", "keep going": read the next part of the answer that was cut short
+  const speakMore = useCallback(() => {
+    const left = moreRef.current;
+    if (!left || !ttsSupported) return false;
+    const { first, rest } = chunkForSpeech(left, 450);
+    moreRef.current = rest;
+    window.speechSynthesis.cancel();
+    const utter = new SpeechSynthesisUtterance(pronounce(rest ? first + " Want me to keep going?" : first).slice(0, 900));
+    const ch = selectVoice();
+    utter.rate = ch.rate; utter.pitch = ch.pitch;
+    if (ch.voice) utter.voice = ch.voice;
+    utter.onstart = () => setSpeaking(true);
+    utter.onend = () => setSpeaking(false);
+    utter.onerror = () => setSpeaking(false);
+    window.speechSynthesis.speak(utter);
+    return true;
   }, [ttsSupported, selectVoice]);
 
   const stopListening = useCallback(() => {
@@ -1850,6 +1895,8 @@ export default function NexusAI({ page, setPage, onThemeChange }: NexusAIProps) 
       addMsg({ id: uid(), role: "ai", text: "Microphone off. Tap the mic button to turn it back on.", time: ts() });
       return;
     }
+    // "yes" / "more" after a long answer was read in short: carry on with the rest
+    if (moreRef.current && wantsMore(lt)) { addMsg({ id: uid(), role: "user", text: said, time: ts() }); speakMore(); return; }
     // pause / resume my own spoken reply
     if (window.speechSynthesis?.speaking && /^(pause|hold on|wait)$/.test(lt)) { window.speechSynthesis.pause(); addMsg({ id: uid(), role: "user", text: said, time: ts() }); addMsg({ id: uid(), role: "ai", text: "Paused. Say resume to continue, or stop to end it.", time: ts() }); return; }
     if (window.speechSynthesis?.paused && /^(resume|continue|go on|keep going|unpause)$/.test(lt)) { window.speechSynthesis.resume(); return; }
@@ -1862,6 +1909,15 @@ export default function NexusAI({ page, setPage, onThemeChange }: NexusAIProps) 
         if (op === "close") window.dispatchEvent(new CustomEvent("nexus-music-open", { detail: { op: "close" } }));
         else window.dispatchEvent(new CustomEvent("nexus-music-ctl", { detail: { op } }));
         addMsg({ id: uid(), role: "ai", text: ({ close: "Music player closed.", pause: "Paused the music.", stop: "Stopped the music.", next: "Next song.", previous: "Previous song.", resume: "Resuming.", "volume-up": "Turning it up.", "volume-down": "Turning it down." } as Record<string, string>)[op] ?? "Done.", time: ts() });
+        return;
+      }
+    }
+    // Network Operations commands are checked first on that page, so "open the queues tab" is not taken as a page jump
+    if (pageRef.current === "database") {
+      const nc = parseNocCommand(said);
+      if (nc) {
+        addMsg({ id: uid(), role: "user", text: said, time: ts() });
+        sendNocCommand(nc).then((t) => addMsg({ id: uid(), role: "ai", text: t ?? "I could not reach the Network Operations page just now. Try again in a moment.", time: ts() }));
         return;
       }
     }

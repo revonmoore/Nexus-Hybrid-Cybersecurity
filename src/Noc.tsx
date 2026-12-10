@@ -13,6 +13,7 @@ import "./nocart.css";
 import { FilterBar, byKey, ipKey, has } from "./NocFilter";
 import { useServerList } from "./NocList";
 import { NODES } from "./trafficSim";
+import { NOC_EVENT, type NocCmd, type NocReply } from "./NocVoice";
 
 const lc = (n: number) => LEVELS[Math.min(5, Math.max(1, n)) - 1]!.color;
 const ln = (n: number) => LEVELS[Math.min(5, Math.max(1, n)) - 1]!.name;
@@ -204,6 +205,50 @@ export default function NocCenter() {
   const [invSort, setInvSort] = useState("status"), [invDesc, setInvDesc] = useState(false), [invSite, setInvSite] = useState("all"), [invLimit, setInvLimit] = useState(80);
   const [dev, setDev] = useState<Dev | null>(null); const [ticket, setTicket] = useState<number | null>(null); const [q, setQ] = useState(""); const [typeF, setTypeF] = useState("all"); const [statF, setStatF] = useState("all");
   const [now, setNow] = useState(new Date()); useEffect(() => { const t = setInterval(() => setNow(new Date()), 1000); return () => clearInterval(t); }, []);
+  // Voice and typed commands from NEXUS AI ("open the queues tab", "show critical events", "what is the threat level?")
+  const snapRef = useRef(snap); snapRef.current = snap;
+  useEffect(() => {
+    const on = (e: Event) => {
+      const { cmd, reply } = (e as CustomEvent<{ cmd: NocCmd; reply: NocReply }>).detail;
+      const s = snapRef.current;
+      if (!s) { reply("The Network Operations data is not loaded yet."); return; }
+      const lvName = (n: number) => LEVELS.find((l) => l.n === n)?.name ?? String(n);
+      const clip = (t: string, n = 90) => (t.length > n ? t.slice(0, n - 1) + "…" : t);
+      if (cmd.kind === "tab") {
+        setTab(cmd.tab);
+        const label = TABS.find((x) => x[0] === cmd.tab)?.[1] ?? cmd.tab;
+        reply(`Opening the ${label} tab.` + (["tickets", "queues", "security"].includes(cmd.tab) && s.tickets === null ? " That tab needs a SuperAdmin or SecurityAnalyst sign-in to show data." : ""));
+        return;
+      }
+      if (cmd.kind === "events") {
+        setTab("threats"); setEvLimit(40);
+        if (cmd.clear) { setEvQ(""); setEvCat("all"); setEvSite("all"); setEvStatus("unresolved"); setLvFilter(null); setSite(null); reply("Filters cleared. Showing unresolved events."); return; }
+        const bits: string[] = [];
+        if (cmd.level !== undefined) { setLvFilter(cmd.level); bits.push(cmd.level ? `level ${cmd.level}, ${lvName(cmd.level)}` : "all levels"); }
+        if (cmd.status) { setEvStatus(cmd.status); bits.push(cmd.status === "all" ? "all statuses" : cmd.status); }
+        if (cmd.q !== undefined) { setEvQ(cmd.q); bits.push(`matching ${cmd.q}`); }
+        reply(`Showing events: ${bits.join(", ") || "unresolved"}. Say clear filters to reset.`);
+        return;
+      }
+      const open = s.events.filter((x) => x.status === "open");
+      const active = s.tickets?.filter((t) => ["new", "triaged", "in_progress"].includes(t.status)) ?? [];
+      const over = active.filter((t) => t.sla_due && Date.parse(t.sla_due) < Date.now()).length;
+      const on_ = s.devices.filter((d) => d.status === "Online").length, off_ = s.devices.filter((d) => d.status === "Offline");
+      const queued = s.queue_stats?.find((x) => x.status === "queued")?.n ?? 0, failed = s.queue_stats?.find((x) => x.status === "failed")?.n ?? 0;
+      if (cmd.what === "level") { reply(`The overall threat level is ${s.top_level} of 5, ${lvName(s.top_level)}. ${LEVELS.find((l) => l.n === s.top_level)?.hint ?? ""}.`); return; }
+      if (cmd.what === "alerts") {
+        const top = [...open].sort((a, b) => b.level - a.level || Date.parse(b.created_at) - Date.parse(a.created_at)).slice(0, cmd.n ?? 3);
+        reply(top.length ? `Top ${top.length} open alert${top.length > 1 ? "s" : ""} among the latest events. ` + top.map((x, i) => `${i + 1}. Level ${x.level}, ${x.category.replace(/-/g, " ")}: ${clip(x.message)}.`).join(" ") : "There are no open alerts in the latest events.");
+        return;
+      }
+      if (cmd.what === "tickets") { reply(s.tickets === null ? "Sign in with a SuperAdmin or SecurityAnalyst account to see tickets." : `${active.length} active ticket${active.length === 1 ? "" : "s"}, ${over} overdue.`); return; }
+      if (cmd.what === "devices") { reply(`${on_} of ${s.devices.length} devices are online.` + (off_.length ? ` Offline: ${off_.slice(0, 3).map((d) => d.hostname).join(", ")}${off_.length > 3 ? ` and ${off_.length - 3} more` : ""}.` : " None are offline.")); return; }
+      if (cmd.what === "queues") { reply(s.queue_stats === null ? "Sign in with a SuperAdmin or SecurityAnalyst account to see the queues." : `${queued} job${queued === 1 ? "" : "s"} queued, ${failed} failed, ${s.error_stats?.unresolved ?? 0} unresolved in the error queue.`); return; }
+      reply(`Threat level ${s.top_level} of 5, ${lvName(s.top_level)}. ${open.length} open event${open.length === 1 ? "" : "s"}, ${on_} of ${s.devices.length} devices online` + (s.tickets === null ? "." : `, ${active.length} active tickets with ${over} overdue.`));
+    };
+    window.addEventListener(NOC_EVENT, on);
+    return () => window.removeEventListener(NOC_EVENT, on);
+  }, []);
   if (!snap) return offline ? (
     <div className="noc"><section className="noc-card noc-offline">
       <h2>Network Operations is offline</h2>
