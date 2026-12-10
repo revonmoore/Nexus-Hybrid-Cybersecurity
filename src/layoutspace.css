@@ -512,3 +512,19 @@
 .nf-chip.on{background:color-mix(in srgb,var(--c,var(--primary)) 24%,transparent);color:#fff;box-shadow:0 0 0 1px var(--c,var(--primary)) inset}
 .nf-chip .lvi{flex:none}
 @media (max-width:600px){.nf-chips-l{flex:1 1 100%;min-width:0}}
+
+/* Menu (hamburger) panel: every page shown in labelled groups, scrolls if the screen is short, and the round buttons hide while it is open */
+.mobile-nav{gap:10px !important;overflow-y:auto !important;overscroll-behavior:contain;padding-bottom:24px}
+.mobile-nav .mn-group{display:flex;flex-direction:column;gap:4px;min-width:0}
+.mobile-nav .mn-head{font:700 12px var(--font-mono);letter-spacing:.16em;text-transform:uppercase;color:var(--primary);opacity:.85;padding:8px 16px 4px;border-top:1px solid rgba(140,60,220,.22)}
+.mobile-nav .mn-group:first-child .mn-head,.mobile-nav .mn-group:first-child{border-top:0}
+.mobile-nav .mn-items{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:2px 12px}
+.mobile-nav .mn-items .nav-link{font-size:17px !important;padding:10px 16px !important;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+body:has(.mobile-nav.open) div:has(>.nexus-fab),
+body:has(.mobile-nav.open) div:has(>.nexus-sec-fab),
+body:has(.mobile-nav.open) .nx-music-fab{display:none !important}
+@media (max-width:700px){
+  .mobile-nav .mn-items{grid-template-columns:minmax(0,1fr)}
+  .mobile-nav .mn-items .nav-link{font-size:16.5px !important;padding:9px 12px !important}
+  .mobile-nav .mn-head{padding:8px 12px 4px}
+}

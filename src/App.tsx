@@ -1797,26 +1797,61 @@ function NavBar({ page, setPage, activeTheme, onThemeChange, onProfileChange, pr
       </nav>
 
       <div className={`mobile-nav${menuOpen ? " open" : ""}`}>
-        {[...navLinks, ...mainLinks.filter((l) => profileIds.includes(l.id))].map((l) => (
-          <button
-            key={l.id}
-            className={`nav-link${page === l.id ? " active" : ""}`}
-            onClick={() => handleNav(l.id)}
-          >
-            {l.label}
-          </button>
-        ))}
-
-        {moduleLinks.map((l) => (
-          <button
-            key={l.id}
-            className={`nav-link${page === l.id ? " active" : ""}`}
-            onClick={() => handleNav(l.id)}
-          >
-            {l.label}
-          </button>
-        ))}
-
+        <div className="mn-group">
+          <div className="mn-items">
+            {navLinks.map((l) => (
+              <button
+                key={l.id}
+                className={`nav-link${page === l.id ? " active" : ""}`}
+                onClick={() => handleNav(l.id)}
+              >
+                {l.label}
+              </button>
+            ))}
+          </div>
+        </div>
+        <div className="mn-group">
+          <div className="mn-head">Profile</div>
+          <div className="mn-items">
+            {profileLinks.map((l) => (
+              <button
+                key={l.id}
+                className={`nav-link${page === l.id ? " active" : ""}`}
+                onClick={() => handleNav(l.id)}
+              >
+                {l.label}
+              </button>
+            ))}
+          </div>
+        </div>
+        <div className="mn-group">
+          <div className="mn-head">Security Operations</div>
+          <div className="mn-items">
+            {dropLinks.map((l) => (
+              <button
+                key={l.id}
+                className={`nav-link${page === l.id ? " active" : ""}`}
+                onClick={() => handleNav(l.id)}
+              >
+                {l.label}
+              </button>
+            ))}
+          </div>
+        </div>
+        <div className="mn-group">
+          <div className="mn-head">Projects</div>
+          <div className="mn-items">
+            {projectLinks.map((l) => (
+              <button
+                key={l.id}
+                className={`nav-link${page === l.id ? " active" : ""}`}
+                onClick={() => handleNav(l.id)}
+              >
+                {l.label}
+              </button>
+            ))}
+          </div>
+        </div>
       </div>
     </>
   );
