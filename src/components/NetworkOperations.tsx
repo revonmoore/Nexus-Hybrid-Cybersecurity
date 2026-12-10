@@ -3,6 +3,7 @@ import React, { useEffect, useState } from 'react';
 import { api } from '../services/database';
 import MetricsCenter from './MetricsCenter';
 import { AuthorityBanner, UsersTab, RolesTab, SystemTab, useMe } from './AdminCenter';
+import { FilterBar } from '../NocFilter';
 
 type Device = {
   device_id: number;
@@ -98,8 +99,22 @@ export default function NetworkOperations() {
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
   const [metricError, setMetricError] = useState('');
-  const [search, setSearch] = useState('');
-  const [severity, setSeverity] = useState('');
+  // incident explorer: the search runs on the server so it covers every stored incident, not only the newest rows
+  const [incQ, setIncQ] = useState('');
+  const [incSev, setIncSev] = useState('');
+  const [incStatus, setIncStatus] = useState('');
+  const [incSource, setIncSource] = useState('');
+  const [incSort, setIncSort] = useState('newest');
+  const [incDesc, setIncDesc] = useState(true);
+  const [incList, setIncList] = useState<{ rows: Incident[]; total: number; all: number } | null>(null);
+  const [incLimit, setIncLimit] = useState(60);
+  // managed devices
+  const [devQ, setDevQ] = useState('');
+  const [devType, setDevType] = useState('all');
+  const [devStatus, setDevStatus] = useState('all');
+  const [devSource, setDevSource] = useState('all');
+  const [devSort, setDevSort] = useState('hostname');
+  const [devDesc, setDevDesc] = useState(false);
   const [selected, setSelected] = useState('');
 
   const [form, setForm] = useState({
@@ -293,20 +308,47 @@ export default function NetworkOperations() {
     }
   }
 
-  const rows = incidents.filter(
-    i =>
-      (!severity || i.severity_level === severity) &&
-      [
-        i.signature_rule,
-        i.source_ip,
-        i.event_code,
-        String(i.target_port || ''),
-      ].some(x =>
-        String(x || '')
-          .toLowerCase()
-          .includes(search.toLowerCase())
-      )
-  );
+  useEffect(() => {
+    if (tab !== 'incidents') return;
+    const t = setTimeout(() => {
+      const qs = new URLSearchParams();
+      if (incQ.trim()) qs.set('q', incQ.trim());
+      if (incSev) qs.set('severity', incSev);
+      if (incStatus) qs.set('status', incStatus);
+      if (incSource) qs.set('source', incSource);
+      api('/incidents' + (qs.toString() ? '?' + qs.toString() : ''))
+        .then(d => setIncList({ rows: d.rows, total: d.total ?? d.rows.length, all: d.all ?? d.rows.length }))
+        .catch(() => { /* the unfiltered load above reports connection problems */ });
+    }, 200);
+    return () => clearTimeout(t);
+  }, [tab, incQ, incSev, incStatus, incSource, incidents]);
+
+  const SEV_RANK: Record<string, number> = { Critical: 3, Warning: 2, Info: 1 };
+  const rows = [...(incList?.rows ?? [])].sort((x, y) => {
+    const d = incSort === 'severity' ? (SEV_RANK[x.severity_level] ?? 0) - (SEV_RANK[y.severity_level] ?? 0)
+      : incSort === 'rule' ? String(x.signature_rule).localeCompare(String(y.signature_rule))
+      : incSort === 'ip' ? String(x.source_ip || '').localeCompare(String(y.source_ip || ''), undefined, { numeric: true })
+      : Date.parse(x.created_at) - Date.parse(y.created_at);
+    return incDesc ? -d : d;
+  });
+  const incSources = Array.from(new Set(incidents.map(i => String(i.source || '')).filter(Boolean))).sort();
+  const incActive = !!(incQ || incSev || incStatus || incSource);
+
+  const devTypes = Array.from(new Set(devices.map(d => d.hardware_type).filter(Boolean))).sort();
+  const devSources = Array.from(new Set(devices.map(d => d.source).filter(Boolean))).sort();
+  const devRows = devices
+    .filter(d =>
+      (devType === 'all' || d.hardware_type === devType) &&
+      (devStatus === 'all' || String(d.status ?? 'Unknown') === devStatus) &&
+      (devSource === 'all' || d.source === devSource) &&
+      [d.hostname, d.ip_address, d.vendor, d.location, d.hardware_type].some(x => String(x ?? '').toLowerCase().includes(devQ.trim().toLowerCase()))
+    )
+    .sort((x, y) => {
+      const k = devSort as keyof Device;
+      const c = String(x[k] ?? '').localeCompare(String(y[k] ?? ''), undefined, { numeric: true });
+      return devDesc ? -c : c;
+    });
+  const devActive = !!(devQ || devType !== 'all' || devStatus !== 'all' || devSource !== 'all');
 
   const exportCsv = () => {
     const keys = [
@@ -621,6 +663,17 @@ export default function NetworkOperations() {
 
           <div style={panel}>
             <h2>Managed devices ({devices.length})</h2>
+            <FilterBar
+              q={devQ} setQ={setDevQ} placeholder="Search hostname, IP address, vendor or location"
+              selects={[
+                { label: 'Type', value: devType, set: setDevType, options: [['all', 'All types'], ...devTypes.map((x): [string, string] => [x, x])] },
+                { label: 'Status', value: devStatus, set: setDevStatus, options: [['all', 'All statuses'], ['Online', 'Online'], ['Offline', 'Offline'], ['Unknown', 'Unknown']] },
+                { label: 'Source', value: devSource, set: setDevSource, options: [['all', 'All sources'], ...devSources.map((x): [string, string] => [x, x])] },
+              ]}
+              sorts={[['hostname', 'Hostname'], ['ip_address', 'IP address'], ['hardware_type', 'Type'], ['status', 'Status'], ['location', 'Location']]} sort={devSort} setSort={setDevSort} desc={devDesc} setDesc={setDevDesc}
+              shown={devRows.length} total={devRows.length} all={devices.length} noun="devices"
+              active={devActive} onClear={() => { setDevQ(''); setDevType('all'); setDevStatus('all'); setDevSource('all'); setDevSort('hostname'); setDevDesc(false); }}
+            />
 
             <div style={{ overflow: 'auto', maxHeight: 600 }}>
               <table width="100%">
@@ -644,7 +697,7 @@ export default function NetworkOperations() {
                 </thead>
 
                 <tbody>
-                  {devices.map(d => (
+                  {devRows.map(d => (
                     <tr key={d.device_id}>
                       {[
                         d.hostname,
@@ -840,40 +893,20 @@ export default function NetworkOperations() {
             manual, demo and ingested events.
           </p>
 
-          <div
-            style={{
-              display: 'flex',
-              flexWrap: 'wrap',
-              gap: 8,
-            }}
+          <FilterBar
+            q={incQ} setQ={v => { setIncQ(v); setIncLimit(60); }} placeholder="Search rule, IP address, port or event code"
+            selects={[
+              { label: 'Severity', value: incSev, set: v => { setIncSev(v); setIncLimit(60); }, options: [['', 'All severities'], ['Critical', 'Critical'], ['Warning', 'Warning'], ['Info', 'Info']] },
+              { label: 'Status', value: incStatus, set: v => { setIncStatus(v); setIncLimit(60); }, options: [['', 'All statuses'], ['Open', 'Open'], ['Investigating', 'Investigating'], ['Resolved', 'Resolved']] },
+              { label: 'Source', value: incSource, set: v => { setIncSource(v); setIncLimit(60); }, options: [['', 'All sources'], ...incSources.map((x): [string, string] => [x, x])] },
+            ]}
+            sorts={[['newest', 'Newest'], ['severity', 'Severity'], ['rule', 'Rule'], ['ip', 'Source IP']]} sort={incSort} setSort={setIncSort} desc={incDesc} setDesc={setIncDesc}
+            shown={Math.min(rows.length, incLimit)} total={incList?.total ?? 0} all={incList?.all} noun="incidents"
+            active={incActive} onClear={() => { setIncQ(''); setIncSev(''); setIncStatus(''); setIncSource(''); setIncSort('newest'); setIncDesc(true); setIncLimit(60); }}
           >
-            <input
-              style={field}
-              placeholder="Search IP, port, event code, rule"
-              value={search}
-              onChange={e => setSearch(e.target.value)}
-            />
-
-            <select
-              style={field}
-              value={severity}
-              onChange={e => setSeverity(e.target.value)}
-            >
-              {['', 'Critical', 'Warning', 'Info'].map(x => (
-                <option key={x} value={x}>
-                  {x || 'All severity'}
-                </option>
-              ))}
-            </select>
-
-            <button style={button} onClick={exportCsv}>
-              Export filtered CSV
-            </button>
-
-            <button style={button} onClick={exportPdf}>
-              Print / save PDF
-            </button>
-          </div>
+            <button style={button} onClick={exportCsv}>Export filtered CSV</button>
+            <button style={button} onClick={exportPdf}>Print / save PDF</button>
+          </FilterBar>
 
           <div
             style={{
@@ -882,7 +915,7 @@ export default function NetworkOperations() {
               marginTop: 12,
             }}
           >
-            {rows.map(i => (
+            {rows.slice(0, incLimit).map(i => (
               <div
                 key={i.incident_id}
                 style={{
@@ -914,7 +947,9 @@ export default function NetworkOperations() {
               </div>
             ))}
 
-            {!rows.length && <p>No matching incidents.</p>}
+            {rows.length > incLimit && <button style={button} onClick={() => setIncLimit(n => n + 60)}>Show more ({rows.length - incLimit} left)</button>}
+            {incList && incList.total > rows.length && <p>Showing the newest {rows.length} of {incList.total} matches. Narrow the search to see the rest.</p>}
+            {!rows.length && <p>{incList ? 'No matching incidents.' : 'Loading incidents…'}</p>}
           </div>
 
           <h3>Record incident</h3>

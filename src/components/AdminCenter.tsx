@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { api } from '../services/database';
+import { FilterBar } from '../NocFilter';
 
 /* Admin console pieces. Everything shown here comes from the real API;
    the permission table mirrors the access rules enforced in server/index.cjs. */
@@ -91,6 +92,9 @@ export function UsersTab({ me }: { me: Me | null | undefined }) {
   const [msg, setMsg] = useState('');
   const [q, setQ] = useState('');
   const [rf, setRf] = useState('');
+  const [sf, setSf] = useState('');
+  const [us, setUs] = useState('newest');
+  const [ud, setUd] = useState(true);
   const [busy, setBusy] = useState<string>('');
 
   const load = useCallback(() => {
@@ -109,7 +113,15 @@ export function UsersTab({ me }: { me: Me | null | undefined }) {
   }
 
   const list = rows ?? [];
-  const shown = list.filter(u => (!rf || u.role === rf) && (u.display_name + ' ' + u.email).toLowerCase().includes(q.toLowerCase()));
+  const shown = list
+    .filter(u => (!rf || u.role === rf) && (!sf || u.account_status === sf) && (u.display_name + ' ' + u.email).toLowerCase().includes(q.trim().toLowerCase()))
+    .sort((a, b) => {
+      const c = us === 'name' ? String(a.display_name).localeCompare(String(b.display_name))
+        : us === 'email' ? String(a.email).localeCompare(String(b.email))
+        : us === 'role' ? (ROLE_ORDER as readonly string[]).indexOf(a.role) - (ROLE_ORDER as readonly string[]).indexOf(b.role)
+        : Date.parse(String(a.created_at)) - Date.parse(String(b.created_at));
+      return ud ? -c : c;
+    });
   const count = (r: string) => list.filter(u => u.role === r).length;
   const disabled = list.filter(u => u.account_status === 'disabled').length;
   const isSuper = me?.role === 'SuperAdmin';
@@ -130,15 +142,16 @@ export function UsersTab({ me }: { me: Me | null | undefined }) {
         {msg && <div role="status" className="ad-ok">{msg}</div>}
         {isSuper && (
           <>
-            <div className="ad-filter">
-              <label className="ad-f"><span>Search</span><input value={q} onChange={e => setQ(e.target.value)} placeholder="Name or email" /></label>
-              <label className="ad-f"><span>Role</span>
-                <select value={rf} onChange={e => setRf(e.target.value)}>
-                  <option value="">All roles</option>
-                  {ROLE_ORDER.map(r => <option key={r} value={r}>{roleLabel(r)}</option>)}
-                </select>
-              </label>
-            </div>
+            <FilterBar
+              q={q} setQ={setQ} placeholder="Search name or email"
+              selects={[
+                { label: 'Role', value: rf, set: setRf, options: [['', 'All roles'], ...ROLE_ORDER.map((r): [string, string] => [r, roleLabel(r)])] },
+                { label: 'Status', value: sf, set: setSf, options: [['', 'All statuses'], ['active', 'Active'], ['disabled', 'Disabled']] },
+              ]}
+              sorts={[['newest', 'Joined'], ['name', 'Name'], ['email', 'Email'], ['role', 'Role']]} sort={us} setSort={setUs} desc={ud} setDesc={setUd}
+              shown={shown.length} total={shown.length} all={list.length} noun="accounts"
+              active={!!(q || rf || sf)} onClear={() => { setQ(''); setRf(''); setSf(''); setUs('newest'); setUd(true); }}
+            />
             {rows === null ? <p className="ad-empty">Loading accounts…</p> : shown.length === 0 ? <p className="ad-empty">No accounts match.</p> : (
               <div style={{ overflow: 'auto', maxHeight: 640 }}>
                 <table>

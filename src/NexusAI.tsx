@@ -49,6 +49,16 @@ type Reply = {
 
 // ── Helpers ────────────────────────────────────────────────────────────────────
 
+// Does the question contain this topic keyword? Short keywords such as "api", "ai" or "ip" must be whole words,
+// otherwise "capital" would match "api" and "explain" would match "ai". Longer keywords still match inside words ("encrypt" in "encryption").
+const KW_RE = new Map<string, RegExp>();
+function kwIn(q: string, k: string): boolean {
+  if (k.length >= 5) return q.includes(k);
+  let re = KW_RE.get(k);
+  if (!re) { re = new RegExp("(?:^|[^a-z0-9])" + k.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "(?:s|es)?(?![a-z0-9])"); KW_RE.set(k, re); }
+  return re.test(q);
+}
+
 function has(s: string, ...kws: string[]): boolean {
   return kws.some(k => s.includes(k));
 }
@@ -1011,7 +1021,7 @@ function getReplyCore(raw: string, page: Page, lastTopicKey: string | null): Rep
   // Level-of-detail request — handles both inline ("explain DNS simply") and follow-up ("go deeper")
   const level = detectLevel(q);
   if (level) {
-    const inlineTopic = TOPICS.find(t => t.kw.some(k => q.includes(k)));
+    const inlineTopic = TOPICS.find(t => t.kw.some(k => kwIn(q, k)));
     const contextTopic = lastTopicKey ? TOPICS.find(t => t.key === lastTopicKey) : null;
     const target = inlineTopic ?? contextTopic;
     if (target) {
@@ -1027,7 +1037,7 @@ function getReplyCore(raw: string, page: Page, lastTopicKey: string | null): Rep
   const pronounRE = /\b(it|that|this|they|them|those|these)\b/;
   const wordCount = q.split(/\s+/).length;
   // A question that names a topic directly is not a follow-up, even if it starts with 'how' or 'why'.
-  const directTopicMatch = TOPICS.some(t => t.kw.some(k => k.length > 3 && q.includes(k)));
+  const directTopicMatch = TOPICS.some(t => t.kw.some(k => k.length > 3 && kwIn(q, k)));
   if (lastTopicKey && !directTopicMatch && !knowledgeReply(raw) && ((followUpRE.test(q) && wordCount <= 7 && (wordCount <= 4 || pronounRE.test(q))) || (pronounRE.test(q) && wordCount <= 8))) {
     const topic = TOPICS.find(t => t.key === lastTopicKey);
     if (topic) {
@@ -1297,7 +1307,7 @@ function getReplyCore(raw: string, page: Page, lastTopicKey: string | null): Rep
   // Topic knowledge base
   for (const topic of TOPICS) {
     if (topic.kw.some(k =>
-      q === k || q.includes(k) ||
+      q === k || kwIn(q, k) ||
       has(q, `what is ${k}`, `explain ${k}`, `tell me about ${k}`, `how does ${k} work`, `define ${k}`, `what does ${k} mean`, `what are ${k}`)
     )) {
       return {
@@ -2035,7 +2045,7 @@ export default function NexusAI({ page, setPage, onThemeChange }: NexusAIProps) 
     wantMicRef.current = true;
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const SR = ("SpeechRecognition" in window ? (window as any).SpeechRecognition : (window as any).webkitSpeechRecognition) as (new () => SRInstance) | undefined;
-    if (!SR) { setMicError("Voice recognition is not supported in this browser."); return; }
+    if (!SR) { setMicError("Voice input works in Chrome and Edge. This browser does not support it. Text chat still works."); return; }
     const recognition = new SR();
     // Keep listening through short pauses ("um...") and only finish after a moment of quiet,
     // then look at every alternative reading of the sentence, not just the first.
@@ -2096,12 +2106,16 @@ export default function NexusAI({ page, setPage, onThemeChange }: NexusAIProps) 
       if (err === "no-speech" || err === "aborted") return;      // stay on: onend restarts quietly
       wantMicRef.current = false;
       setListening(false);
-      if (err === "not-allowed" || err === "service-not-allowed") {
-        setMicError("Microphone permission denied. Text chat remains fully available.");
+      if (err === "not-allowed") {
+        setMicError("The microphone is blocked in this window. In Chrome or Edge, click the lock icon beside the address bar, set Microphone to Allow, then reload. Voice will not work inside an app's built-in browser, so open the site in Chrome or Edge. Text chat still works.");
+      } else if (err === "service-not-allowed") {
+        setMicError("Speech recognition is turned off in this browser. Try Chrome or Edge. Text chat still works.");
+      } else if (err === "network") {
+        setMicError("Voice recognition needs an internet connection. Check your connection and tap the mic to try again.");
       } else if (err === "no-speech") {
         setMicError("I did not hear anything. Check that the right microphone is selected, then try again.");
       } else if (err === "audio-capture") {
-        setMicError("No microphone was found. Text chat still works.");
+        setMicError("No microphone was found. Plug one in or check your sound settings, then tap the mic again. Text chat still works.");
       } else if (err !== "aborted") {
         setMicError("Voice recognition unavailable. Text chat still works.");
       }
