@@ -1453,7 +1453,11 @@ export default function NexusAI({ page, setPage, onThemeChange }: NexusAIProps) 
   const bargeInRef = useRef<(t: string) => boolean>(() => false);
   const voiceOutRef = useRef(false);
   const voiceTurnRef = useRef(false);
-  const moreRef = useRef(""); // the part of the last spoken answer that has not been read out yet
+  const moreRef = useRef("");
+  const [heard, setHeard] = useState("");                      // live transcript of what the microphone is hearing
+  const lastVoiceRef = useRef(0);                              // when the last spoken sentence was handed to the assistant
+  const recConfRef = useRef(0);                                // how sure the speech recogniser was about the last sentence (0 = unknown)
+  const pendingConfirmRef = useRef<{ run: () => void; t: number } | null>(null); // an action waiting for "yes" or "no" // the part of the last spoken answer that has not been read out yet
   const pendingLearnRef = useRef<{ said: string; t: number } | null>(null);
   const pageRef = useRef(page);
   pageRef.current = page;
@@ -1556,6 +1560,17 @@ export default function NexusAI({ page, setPage, onThemeChange }: NexusAIProps) 
   const processInput = useCallback((text: string) => {
     const trimmed = text.trim();
     if (!trimmed) return;
+
+    // An action is waiting for a yes or no ("Did you mean ...?")
+    const pc = pendingConfirmRef.current;
+    if (pc) {
+      pendingConfirmRef.current = null;
+      const w = trimmed.toLowerCase().replace(/[.,!?']/g, "").replace(/\s+/g, " ");
+      if (Date.now() - pc.t < 60000) {
+        if (/^(yes|yeah|yep|yup|sure|ok|okay|correct|right|do it|go ahead|please do|thats right|that is right|confirm)$/.test(w)) { addMsg({ id: uid(), role: "user", text: trimmed, time: ts() }); setInput(""); pc.run(); return; }
+        if (/^(no|nope|nah|cancel|never mind|nevermind|wrong|not that|dont|do not)$/.test(w)) { addMsg({ id: uid(), role: "user", text: trimmed, time: ts() }); setInput(""); addMsg({ id: uid(), role: "ai", text: "Okay, I did not do that. Say it again if I misheard you.", time: ts() }); return; }
+      }
+    }
 
     // Rate limiting — max 15 requests per 60s, with a stricter burst guard (5 in 5s)
     const rateOk = checkRateLimit("nexus-ai-send", 15, 60000);
@@ -1734,7 +1749,8 @@ export default function NexusAI({ page, setPage, onThemeChange }: NexusAIProps) 
       .catch(()=>{
         const cl = closestReply(restQ, TOPICS);
         if (cl?.topicKey) lastTopicKeyRef.current = cl.topicKey;
-        say(cl ? cl.text : reply.text, { suggestions: cl ? cl.suggestions : reply.suggestions });
+        const again = Date.now() - lastVoiceRef.current < 20000 ? " If I misheard you, please say it again, or ask it another way." : "";
+        say((cl ? cl.text : reply.text) + again, { suggestions: cl ? cl.suggestions : reply.suggestions });
       });
     };
     const minWait = new Promise<void>(r => setTimeout(r, 450));
@@ -1886,8 +1902,28 @@ export default function NexusAI({ page, setPage, onThemeChange }: NexusAIProps) 
 
   // Voice commands: work out what the person wants from ordinary speech, then act (redirect, chat controls)
   // or hand the sentence to the normal assistant as a question.
+  // Ask "Did you mean ...?" before doing something the microphone may have misheard
+  const askConfirm = (said: string, question: string, run: () => void) => {
+    pendingConfirmRef.current = { run, t: Date.now() };
+    addMsg({ id: uid(), role: "user", text: said, time: ts() });
+    addMsg({ id: uid(), role: "ai", text: `I heard "${said}". ${question}`, time: ts(), suggestions: ["Yes", "No"] });
+  };
+  const lowConfidence = () => recConfRef.current > 0 && recConfRef.current < 0.85;
+
   const handleVoice = (said: string, alts: string[] = []) => {
     const lt = said.toLowerCase().replace(/[.,!?]/g, "").trim();
+    if (pendingConfirmRef.current && /^(yes|yeah|yep|yup|sure|ok|okay|correct|right|do it|go ahead|please do|no|nope|nah|cancel|never mind|nevermind|wrong|not that)$/.test(lt)) { processInputRef.current(said); return; }
+    // Could not make out what was said: ask for it again, and repeat back what was heard when there is something to repeat
+    {
+      const conf = recConfRef.current;
+      const filler = lt.length < 2 || /^(uh|um|er|hmm|mm|mmm|ah|oh|huh|eh)( (uh|um|er|hmm|mm|mmm))*$/.test(lt);
+      if (!voiceControl(lt) && (filler || (conf > 0 && conf < 0.5))) {
+        addMsg({ id: uid(), role: "user", text: said, time: ts() });
+        addMsg({ id: uid(), role: "ai", text: filler ? "Sorry, I did not catch that. Could you say it again?" : `Sorry, I am not sure I heard you right. Did you say "${said}"? If not, please say it again.`, time: ts(), suggestions: filler ? undefined : ["Yes", "No"] });
+        if (!filler) pendingConfirmRef.current = { run: () => processInputRef.current(said), t: Date.now() };
+        return;
+      }
+    }
     // "stop listening" / "turn off the mic": switch the microphone off (it cannot be switched on by voice, because it is not listening then)
     if (voiceControl(lt) === "mic-off") {
       addMsg({ id: uid(), role: "user", text: said, time: ts() });
@@ -1916,8 +1952,10 @@ export default function NexusAI({ page, setPage, onThemeChange }: NexusAIProps) 
     if (pageRef.current === "database") {
       const nc = parseNocCommand(said);
       if (nc) {
+        const runNoc = () => { sendNocCommand(nc).then((t) => addMsg({ id: uid(), role: "ai", text: t ?? "I could not reach the Network Operations page just now. Try again in a moment.", time: ts() })); };
+        if (nc.kind !== "ask" && lowConfidence()) { askConfirm(said, "Should I change the Network Operations view? Say yes or no.", runNoc); return; }
         addMsg({ id: uid(), role: "user", text: said, time: ts() });
-        sendNocCommand(nc).then((t) => addMsg({ id: uid(), role: "ai", text: t ?? "I could not reach the Network Operations page just now. Try again in a moment.", time: ts() }));
+        runNoc();
         return;
       }
     }
@@ -1931,6 +1969,8 @@ export default function NexusAI({ page, setPage, onThemeChange }: NexusAIProps) 
         addMsg({ id: uid(), role: "ai", text: "I heard you ask to go somewhere, but I did not catch which page. Where would you like to go?", time: ts(), suggestions: MAIN_CHOICES.map((o) => "Take me to " + o.label).concat(["Profile menu", "Security Operations menu"]) });
         return;
       }
+      if (isSiteCmd && lowConfidence()) { askConfirm(said, `That would do this: ${parseSiteCommands(said).actions.map((x) => describeAction(x)).join("; ")}. Should I go ahead? Say yes or no.`, () => processInputRef.current(said)); return; }
+      lastVoiceRef.current = Date.now();
       processInputRef.current(said); return;
     }
     addMsg({ id: uid(), role: "user", text: said, time: ts() });
@@ -1946,8 +1986,15 @@ export default function NexusAI({ page, setPage, onThemeChange }: NexusAIProps) 
       return;
     }
     if (v.kind === "ask") { pendingLearnRef.current = { said, t: Date.now() }; addMsg({ id: uid(), role: "ai", text: v.say, time: ts(), suggestions: v.options.map((o) => "Take me to " + o.label) }); return; }
-    addMsg({ id: uid(), role: "ai", text: v.say, time: ts(), navButton: { label: "OPEN " + v.label.toUpperCase(), page: v.page } });
-    setTimeout(() => { setPage(v.page); window.scrollTo({ top: 0, behavior: "smooth" }); }, 900);
+    const goTo = () => { addMsg({ id: uid(), role: "ai", text: v.say, time: ts(), navButton: { label: "OPEN " + v.label.toUpperCase(), page: v.page } }); setTimeout(() => { setPage(v.page); window.scrollTo({ top: 0, behavior: "smooth" }); }, 900); };
+    // A loose page-name match, or a sentence the recogniser was unsure about: check before jumping
+    if (v.say.indexOf("already on") < 0 && (lowConfidence() || v.confidence < 0.75)) {
+      // the user message was already added above, so only the question is added here
+      pendingConfirmRef.current = { run: goTo, t: Date.now() };
+      addMsg({ id: uid(), role: "ai", text: `Did you mean ${v.label}? Say yes or no.`, time: ts(), suggestions: ["Yes", "No"] });
+      return;
+    }
+    goTo();
   };
   // Interrupting my spoken reply: "stop", "pause", "resume", "turn off the mic"
   const bargeIn = (t: string): boolean => {
@@ -1984,12 +2031,13 @@ export default function NexusAI({ page, setPage, onThemeChange }: NexusAIProps) 
     let silenceTimer: ReturnType<typeof setTimeout> | null = null;
     let handled = false;
     let finals: string[][] = [];
+    let confs: number[] = [];
     let interim = "";
     let skipCount = 0;                                   // results heard while I was talking are never treated as a question
     const finish = () => {
       if (handled) return;
       if (silenceTimer) { clearTimeout(silenceTimer); silenceTimer = null; }
-      if ((window as any).speechSynthesis?.speaking) { handled = true; setInput(""); return; }   // never treat my own voice as a question
+      if ((window as any).speechSynthesis?.speaking) { handled = true; setInput(""); setHeard(""); return; }   // never treat my own voice as a question
       const primary = [...finals.map((f) => f[0] ?? ""), interim].join(" ").replace(/\s+/g, " ").trim();
       if (!primary) return;
       handled = true;
@@ -2000,6 +2048,8 @@ export default function NexusAI({ page, setPage, onThemeChange }: NexusAIProps) 
       const head = finals.slice(0, -1).map((f) => f[0] ?? "").join(" ");
       const alts = lastAlts.map((a) => [head, a].join(" ").trim()).filter(Boolean);
       setInput("");
+      setHeard("");
+      recConfRef.current = confs.length && confs.every((c) => c > 0) ? Math.min(...confs) : 0;
       voiceTurnRef.current = true;
       handleVoiceRef.current(primary, alts);
     };
@@ -2014,14 +2064,14 @@ export default function NexusAI({ page, setPage, onThemeChange }: NexusAIProps) 
         if (t && t.split(" ").length <= 8) bargeInRef.current(t);
         return;
       }
-      finals = []; interim = "";
+      finals = []; confs = []; interim = "";
       for (let i = skipCount; i < e.results.length; i++) {
         const r = e.results[i];
-        if (r.isFinal) finals.push(Array.from({ length: r.length }, (_, k) => String(r[k]?.transcript ?? "").trim()).filter(Boolean));
+        if (r.isFinal) { finals.push(Array.from({ length: r.length }, (_, k) => String(r[k]?.transcript ?? "").trim()).filter(Boolean)); confs.push(Number(r[0]?.confidence) || 0); }
         else interim = String(r[0]?.transcript ?? "").trim();
       }
       const live = [...finals.map((f) => f[0] ?? ""), interim].join(" ").trim();
-      if (live) setInput(live);                          // live captions while talking
+      if (live) { setInput(live); setHeard(live); }      // live captions while talking
       if (silenceTimer) clearTimeout(silenceTimer);
       silenceTimer = setTimeout(finish, 1400);
     };
@@ -2043,7 +2093,7 @@ export default function NexusAI({ page, setPage, onThemeChange }: NexusAIProps) 
     };
     recognition.onend = () => {
       finish();
-      if (!wantMicRef.current) { setListening(false); return; }
+      if (!wantMicRef.current) { setListening(false); setHeard(""); return; }
       // The browser ends a session after a few seconds; keep the mic on until the person turns it off
       const now = Date.now();
       micRestartsRef.current = micRestartsRef.current.filter((t) => now - t < 8000);
@@ -2277,6 +2327,12 @@ export default function NexusAI({ page, setPage, onThemeChange }: NexusAIProps) 
                     ⚠ {micError}
                   </span>
                 )}
+              </div>
+            )}
+
+            {listening && heard && !speaking && (
+              <div aria-live="polite" style={{ marginBottom: 8, padding: "7px 10px", borderRadius: 6, border: "1px solid rgba(80,210,100,0.3)", background: "rgba(8,22,16,0.85)", color: "rgba(200,245,215,0.95)", fontSize: 15, lineHeight: 1.4, fontStyle: "italic", maxHeight: 66, overflowY: "auto", wordBreak: "break-word" }}>
+                <span style={{ fontStyle: "normal", fontFamily: "var(--font-mono,'Courier New',monospace)", fontSize: 12.5, letterSpacing: "0.12em", color: "rgba(80,210,100,0.85)", marginRight: 8 }}>HEARING</span>“{heard}”
               </div>
             )}
 
