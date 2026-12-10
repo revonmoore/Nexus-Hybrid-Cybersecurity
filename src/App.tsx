@@ -1584,6 +1584,13 @@ function NavBar({ page, setPage, activeTheme, onThemeChange, onProfileChange, pr
   onAdminOpen: () => void;
 }) {
   const [menuOpen, setMenuOpen] = useState(false);
+  useEffect(() => {
+    if (!menuOpen) return;
+    const away = (e: PointerEvent) => { const t = e.target as HTMLElement | null; if (t && !t.closest(".mobile-nav, .hamburger")) setMenuOpen(false); };
+    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") setMenuOpen(false); };
+    document.addEventListener("pointerdown", away); document.addEventListener("keydown", esc);
+    return () => { document.removeEventListener("pointerdown", away); document.removeEventListener("keydown", esc); };
+  }, [menuOpen]);
   const [courseworkOpen, setCourseworkOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
   useEffect(() => {
@@ -1625,6 +1632,14 @@ function NavBar({ page, setPage, activeTheme, onThemeChange, onProfileChange, pr
 
   const dropLinks = moduleLinks.filter((l) => l.id !== "film");
   const opsLink = securityLinks[0]!;
+  const isAdmin = profile?.role === "admin";
+  // Top-bar order: Network Operations takes Live Console's place and Live Console takes Operations'.
+  const navLinks = (() => {
+    const list = isAdmin ? [...topLinks, opsLink] : [...topLinks];
+    const a = list.findIndex((l) => l.id === "platform"), b = list.findIndex((l) => l.id === opsLink.id);
+    if (a >= 0 && b >= 0) { const t = list[a]!; list[a] = list[b]!; list[b] = t; }
+    return list;
+  })();
   const filmLink = moduleLinks.find((l) => l.id === "film")!;
 
   const handleNav = (id: Page) => {
@@ -1649,7 +1664,7 @@ function NavBar({ page, setPage, activeTheme, onThemeChange, onProfileChange, pr
           </button>
 
           <div className="desktop-nav nexus-primary-links">
-            {topLinks.map((l) => (
+            {navLinks.map((l) => (
               <button
                 key={l.id}
                 className={`nav-link${page === l.id ? " active" : ""}`}
@@ -1658,15 +1673,6 @@ function NavBar({ page, setPage, activeTheme, onThemeChange, onProfileChange, pr
                 {l.label}
               </button>
             ))}
-
-            {profile?.role === "admin" && (
-              <button
-                className={`nav-link${page === opsLink.id ? " active" : ""}`}
-                onClick={() => handleNav(opsLink.id)}
-              >
-                {opsLink.label}
-              </button>
-            )}
 
             <div className="nexus-coursework-menu">
               <button
@@ -1768,17 +1774,7 @@ function NavBar({ page, setPage, activeTheme, onThemeChange, onProfileChange, pr
       </nav>
 
       <div className={`mobile-nav${menuOpen ? " open" : ""}`}>
-        {mainLinks.map((l) => (
-          <button
-            key={l.id}
-            className={`nav-link${page === l.id ? " active" : ""}`}
-            onClick={() => handleNav(l.id)}
-          >
-            {l.label}
-          </button>
-        ))}
-
-        {(profile?.role === "admin" ? securityLinks : []).map((l) => (
+        {[...navLinks, ...mainLinks.filter((l) => profileIds.includes(l.id))].map((l) => (
           <button
             key={l.id}
             className={`nav-link${page === l.id ? " active" : ""}`}
