@@ -3469,7 +3469,11 @@ export default function App() {
         activeTheme={siteTheme} onThemeChange={handleThemeChange}
         onProfileChange={setAuthProfile}
         profile={authProfile}
-        onAdminOpen={() => setAdminOpen(true)}
+        onAdminOpen={() => {
+          // the header button opens the real Admin tab in Network Operations (the old bare overlay duplicated it)
+          setPage("database");
+          [150, 600, 1200].forEach(ms => window.setTimeout(() => window.dispatchEvent(new CustomEvent("nexus-noc", { detail: { cmd: { kind: "tab", tab: "admin" }, reply: () => {} } })), ms));
+        }}
       />
       <div className="page-content" key={page} style={{ flex: 1 }}>
         {page === "home"     && <Landing go={go} avatar={<HoodedFigure />} ops={authProfile?.role === "admin"} />}

@@ -903,10 +903,11 @@ export default function NetworkOperations() {
             sorts={[['newest', 'Newest'], ['severity', 'Severity'], ['rule', 'Rule'], ['ip', 'Source IP']]} sort={incSort} setSort={setIncSort} desc={incDesc} setDesc={setIncDesc}
             shown={Math.min(rows.length, incLimit)} total={incList?.total ?? 0} all={incList?.all} noun="incidents"
             active={incActive} onClear={() => { setIncQ(''); setIncSev(''); setIncStatus(''); setIncSource(''); setIncSort('newest'); setIncDesc(true); setIncLimit(60); }}
-          >
-            <button style={button} onClick={exportCsv}>Export filtered CSV</button>
-            <button style={button} onClick={exportPdf}>Print / save PDF</button>
-          </FilterBar>
+          />
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 4 }}>
+            <button style={{ ...button, whiteSpace: 'nowrap' }} onClick={exportCsv}>Export filtered CSV</button>
+            <button style={{ ...button, whiteSpace: 'nowrap' }} onClick={exportPdf}>Print / save PDF</button>
+          </div>
 
           <div
             style={{
