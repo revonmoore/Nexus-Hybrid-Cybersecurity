@@ -145,7 +145,7 @@ export function ThreatLive() {
     const lanes = [80, 150, 220, 290, 360, 430, 495];
 
     const burst = (x: number, y: number, col: string, n: number, sp = 200) => { for (let i = 0; i < n; i++) { const a = Math.random() * 6.28, v = 30 + Math.random() * sp; fx.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, l: 0.5 + Math.random() * 0.6, c: col }); } };
-    const reset = () => { sg.rub(0); rubC = 0; snd.start(); th = []; fx = []; beams = []; health = 100; score = 0; wave = 1; waveT = 0; combo = 0; blocked = 0; spawnT = 0.35; pops = []; rings = []; banner = null; surged = false; slow = 0; cracks.length = 0; shards = []; overAt = -99; say("WAVE 1", "#7ff3ea"); tip = "Match the colour: press 1-6 or tap a control"; tipT = clock + 4; over = false; run = true; missed = [0, 0, 0, 0, 0, 0]; bossDone = 0; };
+    const reset = () => { sg.rub(0); rubC = 0; snd.start(); th = []; fx = []; beams = []; health = 100; score = 0; wave = 1; waveT = 0; combo = 0; blocked = 0; spawnT = 0.35; pops = []; rings = []; banner = null; surged = false; slow = 0; cracks.length = 0; shards = []; overAt = -99; say("WAVE 1", "#7ff3ea"); tip = "Match the colour: press 1-6, click a threat, or tap a control"; tipT = clock + 4; over = false; run = true; missed = [0, 0, 0, 0, 0, 0]; bossDone = 0; };
     api.current.start = reset;
 
     const spawn = (boss = false, forced = -1) => {
@@ -161,10 +161,10 @@ export function ThreatLive() {
       const it = pick(CATS[cat]!.items).split("|"); seen.add(it[0]!); th.push({ id: ++id, cat, text: it[0]!, desc: it[1] ?? "", x: -30, y, vx: (62 + wave * 10 + Math.random() * 20) * 1.75, state: "in", t: 0, chain: [cat], step: 0, boss: false, jit: Math.random() * 6 });
     };
 
-    const fire = (i: number) => {
+    const fire = (i: number, target?: Th) => {
       if (!run || over || cd[i]! > 0) return;
       const list = th.filter((q) => (q.state === "in" || q.state === "probe") && q.chain[q.step] === i).sort((a, b) => b.x - a.x);
-      const t = list[0];
+      const t = target && list.includes(target) ? target : list[0];
       cd[i] = 0.35;
       if (!t) { sg.miss(); combo = 0; misfire = i; misfireT = clock; tip = `No ${CATS[i]!.name} threat right now. ${CATS[i]!.ctl} stops ${CATS[i]!.what}`; tipT = clock + 2.5; return; }
       sg.zap(i, !!t.boss); beams.push({ x: t.x, y: t.y, col: CATS[i]!.col, t: clock }); burst(t.x, t.y, CATS[i]!.col, t.boss ? 30 : 18); rings.push({ x: t.x, y: t.y, c: CATS[i]!.col, l: 0.45, m: 0.45 }, { x: WALL, y: t.y, c: CATS[i]!.col, l: 0.5, m: 0.5 }); shake = Math.max(shake, t.boss ? 0.3 : 0.12);
@@ -174,6 +174,9 @@ export function ThreatLive() {
     api.current.fire = fire;
     const key = (e: KeyboardEvent) => { const tg = e.target as HTMLElement | null; if (tg && /^(INPUT|TEXTAREA|SELECT)$/.test(tg.tagName)) return; if (!vis || !run) return; if (e.key >= "1" && e.key <= "6") { e.preventDefault(); fire(Number(e.key) - 1); } };
     addEventListener("keydown", key);
+    /* click or tap a threat on the field: it is stopped with the control that matches its colour */
+    const clickField = (e: PointerEvent) => { if (!run || over) return; const r = c.getBoundingClientRect(); const mx = ((e.clientX - r.left) / r.width) * W, my = ((e.clientY - r.top) / r.height) * H; let best: Th | null = null, bd = 64; for (const q of th) { if (q.state !== "in" && q.state !== "probe") continue; const d = Math.hypot(q.x - mx, q.y - my); if (d < bd) { bd = d; best = q; } } if (best) { e.preventDefault(); fire(best.chain[best.step]!, best); } };
+    c.addEventListener("pointerdown", clickField);
 
     const frame = (now: number) => {
       raf = requestAnimationFrame(frame);
@@ -280,7 +283,7 @@ export function ThreatLive() {
       if (performance.now() - hudT > 160) { hudT = performance.now(); setH({ health: Math.round(health), score: Math.round(score), wave, combo, run: run || (over && clock - overAt < 1.9), over: over && clock - overAt >= 1.9, blocked, missed: [...missed], tip: clock < tipT ? tip : "", cd: [...cd], best: Math.max(best, Math.round(score)), seen: seen.size }); }
     };
     raf = requestAnimationFrame(frame);
-    return () => { sg.rub(0); cancelAnimationFrame(raf); removeEventListener("resize", rs); removeEventListener("keydown", key); io.disconnect(); };
+    return () => { sg.rub(0); cancelAnimationFrame(raf); removeEventListener("resize", rs); removeEventListener("keydown", key); c.removeEventListener("pointerdown", clickField); io.disconnect(); };
   }, []);
 
   const worst = h.missed.indexOf(Math.max(...h.missed));
@@ -306,7 +309,7 @@ export function ThreatLive() {
             </div>
           )}
         </div>
-        <div className={`ts-tip ${h.tip.startsWith("BREACH") ? "bad" : h.tip.startsWith("STOPPED") ? "good" : ""}`} aria-live="polite">{h.tip || "Press 1-6, or tap the control that matches a threat's colour"}</div>
+        <div className={`ts-tip ${h.tip.startsWith("BREACH") ? "bad" : h.tip.startsWith("STOPPED") ? "good" : ""}`} aria-live="polite">{h.tip || "Press 1-6, click a threat, or tap the control that matches its colour"}</div>
         <div className="ts-ctl">
           {CATS.map((c, i) => (
             <button key={c.k} onClick={() => api.current.fire(i)} style={{ "--c": c.col } as CSSProperties} className={h.cd[i]! > 0 ? "cool" : ""}>
