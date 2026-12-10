@@ -1593,13 +1593,14 @@ function NavBar({ page, setPage, activeTheme, onThemeChange, onProfileChange, pr
   }, [menuOpen]);
   const [courseworkOpen, setCourseworkOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
+  const [projectsOpen, setProjectsOpen] = useState(false);
   useEffect(() => {
-    if (!courseworkOpen && !profileOpen) return;
-    const away = (e: MouseEvent) => { if (!(e.target as HTMLElement | null)?.closest(".nexus-coursework-menu")) { setCourseworkOpen(false); setProfileOpen(false); } };
-    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") { setCourseworkOpen(false); setProfileOpen(false); } };
+    if (!courseworkOpen && !profileOpen && !projectsOpen) return;
+    const away = (e: MouseEvent) => { if (!(e.target as HTMLElement | null)?.closest(".nexus-coursework-menu")) { setCourseworkOpen(false); setProfileOpen(false); setProjectsOpen(false); } };
+    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") { setCourseworkOpen(false); setProfileOpen(false); setProjectsOpen(false); } };
     document.addEventListener("mousedown", away); document.addEventListener("keydown", esc);
     return () => { document.removeEventListener("mousedown", away); document.removeEventListener("keydown", esc); };
-  }, [courseworkOpen, profileOpen]);
+  }, [courseworkOpen, profileOpen, projectsOpen]);
 
   const mainLinks: { label: string; id: Page }[] = [
     { label: "Home", id: "home" },
@@ -1630,7 +1631,9 @@ function NavBar({ page, setPage, activeTheme, onThemeChange, onProfileChange, pr
     { label: "The Last Lantern Film", id: "film" },
   ];
 
-  const dropLinks = moduleLinks.filter((l) => l.id !== "film");
+  const projectIds: Page[] = ["paper", "avatar", "film"];
+  const dropLinks = moduleLinks.filter((l) => !projectIds.includes(l.id));
+  const projectLinks = projectIds.map((id) => moduleLinks.find((l) => l.id === id)!);
   const opsLink = securityLinks[0]!;
   const isAdmin = profile?.role === "admin";
   // Top-bar order for admins: Home, Live Console, Network Operations, Network Monitor.
@@ -1642,13 +1645,13 @@ function NavBar({ page, setPage, activeTheme, onThemeChange, onProfileChange, pr
     }
     return list;
   })();
-  const filmLink = moduleLinks.find((l) => l.id === "film")!;
 
   const handleNav = (id: Page) => {
     setPage(id);
     setMenuOpen(false);
     setCourseworkOpen(false);
     setProfileOpen(false);
+    setProjectsOpen(false);
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
@@ -1681,7 +1684,7 @@ function NavBar({ page, setPage, activeTheme, onThemeChange, onProfileChange, pr
                 className={`nav-link${profileIds.includes(page as Page) ? " active" : ""}`}
                 aria-expanded={profileOpen}
                 aria-haspopup="true"
-                onClick={() => { setProfileOpen(!profileOpen); setCourseworkOpen(false); }}
+                onClick={() => { setProfileOpen(!profileOpen); setCourseworkOpen(false); setProjectsOpen(false); }}
               >
                 Profile ▾
               </button>
@@ -1706,7 +1709,7 @@ function NavBar({ page, setPage, activeTheme, onThemeChange, onProfileChange, pr
                 className="nav-link"
                 aria-expanded={courseworkOpen}
                 aria-haspopup="true"
-                onClick={() => { setCourseworkOpen(!courseworkOpen); setProfileOpen(false); }}
+                onClick={() => { setCourseworkOpen(!courseworkOpen); setProfileOpen(false); setProjectsOpen(false); }}
               >
                 Security Operations ▾
               </button>
@@ -1727,12 +1730,30 @@ function NavBar({ page, setPage, activeTheme, onThemeChange, onProfileChange, pr
               )}
             </div>
 
-            <button
-              className={`nav-link${page === filmLink.id ? " active" : ""}`}
-              onClick={() => handleNav(filmLink.id)}
-            >
-              {filmLink.label}
-            </button>
+            <div className="nexus-coursework-menu">
+              <button
+                className={`nav-link${projectIds.includes(page as Page) ? " active" : ""}`}
+                aria-expanded={projectsOpen}
+                aria-haspopup="true"
+                onClick={() => { setProjectsOpen(!projectsOpen); setCourseworkOpen(false); setProfileOpen(false); }}
+              >
+                Projects ▾
+              </button>
+
+              {projectsOpen && (
+                <div className="nexus-coursework-dropdown">
+                  {projectLinks.map((l) => (
+                    <button
+                      key={l.id}
+                      className={`nav-link${page === l.id ? " active" : ""}`}
+                      onClick={() => handleNav(l.id)}
+                    >
+                      {l.label}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
           </div>
 
           <div className="nexus-nav-controls">
