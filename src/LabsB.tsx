@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { Frame } from "./LabFrame";
 import { grit, Embers, Smoke, orb, trail, type OrbKind } from "./gritfx";
 import { OrbKey, Shape } from "./OrbKey";
-import { dg as snd } from "./dgsound";
+import { dg as snd, ag, useSound } from "./dgsound";
 
 const rnd = (n: number) => Math.floor(Math.random() * n);
 const shuf = <T,>(a: readonly T[]): T[] => { const b = [...a]; for (let i = b.length - 1; i > 0; i--) { const j = rnd(i + 1); [b[i], b[j]] = [b[j]!, b[i]!]; } return b; };
@@ -187,18 +187,18 @@ const BTN2: [AK, string][] = [["sql", "SQL injection"], ["xss", "XSS script"], [
 export function ArchGate() {
   const cv = useRef<HTMLCanvasElement>(null); const onR = useRef<Record<string, boolean>>({ host: true, api: true, db: true, br: true }); const fire = useRef<(k: AK) => void>(() => {});
   const [on, setOn] = useState<Record<string, boolean>>({ host: true, api: true, db: true, br: true }); const [st, setSt] = useState({ served: 0, blocked: 0, breach: 0 });
-  onR.current = on;
+  onR.current = on; const [sOn, setSOn] = useSound();
   useEffect(() => {
     const c = cv.current!; const ctx = c.getContext("2d")!; let s = fitCanvas(c, 1000, 400); const rs = () => { s = fitCanvas(c, 1000, 400); }; addEventListener("resize", rs);
     type P = { x: number; y: number; k: AK; big: boolean; dead: boolean }; let ps: P[] = []; let fx: { x: number; y: number; t: number; txt: string; c: string }[] = []; let sp: { x: number; y: number; vx: number; vy: number; l: number; c: string }[] = [];
     let served = 0, blocked = 0, breach = 0, vaultHit = 0, vaultOk = 0, last = performance.now(), nOk = 0, nAt = 600, hud = 0, vis = true, raf = 0, clock = 0; const io = new IntersectionObserver(([e]) => { vis = !!e?.isIntersecting; }); io.observe(c);
     const add = (k: AK, big = false) => ps.push({ x: 30, y: 60 + rnd(5) * 70, k, big, dead: false });
-    fire.current = (k) => { const n = k === "flood" ? 9 : 3; for (let i = 0; i < n; i++) setTimeout(() => add(k, true), i * (k === "flood" ? 70 : 260)); };
+    fire.current = (k) => { ag.send(k); const n = k === "flood" ? 9 : 3; for (let i = 0; i < n; i++) setTimeout(() => add(k, true), i * (k === "flood" ? 70 : 260)); };
     const frame = (now: number) => { raf = requestAnimationFrame(frame); const dt = Math.min(50, now - last); last = now; if (!vis || document.hidden) return; clock += dt; nOk -= dt; nAt -= dt;
       if (nOk <= 0) { add("ok"); nOk = 260 + rnd(240); } if (nAt <= 0) { add((["sql", "xss", "flood", "cookie"] as AK[])[rnd(4)]!); nAt = 1100 + rnd(1300); }
       for (const p of ps) { const nx = p.x + (p.k === "flood" ? 360 : 280) * dt / 1000;
-        for (let g = 0; g < 4; g++) if (p.x < GX[g]! && nx >= GX[g]!) { const gid = GATES[g]!.id; if (onR.current[gid] && STOPS[p.k].includes(gid)) { p.dead = true; blocked++; fx.push({ x: GX[g]!, y: p.y, t: clock, txt: "BLOCKED", c: "#3dffa0" }); for (let i = 0; i < 12; i++) { const a = Math.random() * 6.28, v = 40 + Math.random() * 130; sp.push({ x: GX[g]!, y: p.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, l: 1, c: ACOL[p.k] }); } break; } }
-        p.x = nx; if (!p.dead && p.x >= VX) { p.dead = true; if (p.k === "ok") { served++; vaultOk = clock; } else { breach++; vaultHit = clock; fx.push({ x: VX - 30, y: p.y, t: clock, txt: "BREACH", c: "#ff4d6d" }); } } }
+        for (let g = 0; g < 4; g++) if (p.x < GX[g]! && nx >= GX[g]!) { const gid = GATES[g]!.id; if (onR.current[gid] && STOPS[p.k].includes(gid)) { p.dead = true; blocked++; ag.block(); fx.push({ x: GX[g]!, y: p.y, t: clock, txt: "BLOCKED", c: "#3dffa0" }); for (let i = 0; i < 12; i++) { const a = Math.random() * 6.28, v = 40 + Math.random() * 130; sp.push({ x: GX[g]!, y: p.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, l: 1, c: ACOL[p.k] }); } break; } }
+        p.x = nx; if (!p.dead && p.x >= VX) { p.dead = true; if (p.k === "ok") { served++; vaultOk = clock; } else { breach++; vaultHit = clock; ag.breach(); fx.push({ x: VX - 30, y: p.y, t: clock, txt: "BREACH", c: "#ff4d6d" }); } } }
       ps = ps.filter((p) => !p.dead); fx = fx.filter((f) => clock - f.t < 1200); for (const q of sp) { q.x += q.vx * dt / 1000; q.y += q.vy * dt / 1000; q.l -= dt / 500; } sp = sp.filter((q) => q.l > 0);
       if (clock - hud > 250) { hud = clock; setSt({ served, blocked, breach }); }
       const prim = getComputedStyle(document.documentElement).getPropertyValue("--primary").trim() || "#00d8c8";
@@ -229,14 +229,14 @@ export function ArchGate() {
       for (const f of fx) { const a = 1 - (clock - f.t) / 1200; ctx.globalAlpha = a; ctx.fillStyle = f.c; ctx.font = "800 13px Inter,sans-serif"; ctx.textAlign = "center"; ctx.fillText(f.txt, f.x, f.y - 14 - (1 - a) * 18); } ctx.globalAlpha = 1; grit(ctx, 1000, 400, { grain: 0.11, scan: 0.06, vig: 0.55 }); };
     raf = requestAnimationFrame(frame); return () => { cancelAnimationFrame(raf); removeEventListener("resize", rs); io.disconnect(); };
   }, []);
-  const clickCanvas = (e: React.MouseEvent<HTMLCanvasElement>) => { const r = e.currentTarget.getBoundingClientRect(); const x = ((e.clientX - r.left) / r.width) * 1000; const g = GX.findIndex((gx) => Math.abs(gx - x) < 40); if (g >= 0) setOn((o) => ({ ...o, [GATES[g]!.id]: !o[GATES[g]!.id] })); };
+  const clickCanvas = (e: React.MouseEvent<HTMLCanvasElement>) => { const r = e.currentTarget.getBoundingClientRect(); const x = ((e.clientX - r.left) / r.width) * 1000; const g = GX.findIndex((gx) => Math.abs(gx - x) < 40); if (g >= 0) { ag.gate(!onR.current[GATES[g]!.id]); setOn((o) => ({ ...o, [GATES[g]!.id]: !o[GATES[g]!.id] })); } };
   return (
     <Frame eyebrow="Live gauntlet" title="Traffic never stops. Switch gates off and watch what slips through." note={null}>
-      <div className="ar-btns">{BTN2.map(([k, n]) => <button key={k} className="lb-btn red" onClick={() => fire.current(k)}>Send {n}</button>)}</div>
+      <div className="ar-btns">{BTN2.map(([k, n]) => <button key={k} className="lb-btn red" onClick={() => fire.current(k)}>Send {n}</button>)}<button className="lb-btn" aria-pressed={sOn} title="Turn the sound effects on or off" onClick={() => { const v = !sOn; snd.setEnabled(v); setSOn(v); }}>{sOn ? "Sound ON" : "Sound OFF"}</button></div>
       <canvas ref={cv} className="ag-cv" onClick={clickCanvas} aria-label="Live traffic passing four defensive gates" />
       <OrbKey items={[["ok", "Visitor", "#38e8d0"], ["sqli", "SQL injection", "#ff4d6d"], ["xss", "XSS script", "#d56bff"], ["dos", "Request flood", "#ff3d8a"], ["bot", "Stolen session", "#ff7a45"]]} />
       <div className="ds-stats ag-st"><div><small>Visitors served</small><b className="g">{st.served}</b></div><div><small>Attacks blocked</small><b className="y">{st.blocked}</b></div><div><small>Breaches</small><b className={st.breach ? "r" : "g"}>{st.breach}</b></div>
-        <div className="ag-sw">{GATES.map((g) => <label key={g.id} className={"lb-sw" + (on[g.id] ? " on" : "")}><input type="checkbox" checked={on[g.id]} onChange={(e) => setOn({ ...on, [g.id]: e.target.checked })} /><i /><b>{g.n}</b></label>)}</div></div>
+        <div className="ag-sw">{GATES.map((g) => <label key={g.id} className={"lb-sw" + (on[g.id] ? " on" : "")}><input type="checkbox" checked={on[g.id]} onChange={(e) => { ag.gate(e.target.checked); setOn({ ...on, [g.id]: e.target.checked }); }} /><i /><b>{g.n}</b></label>)}</div></div>
     </Frame>
   );
 }
@@ -246,7 +246,7 @@ const BK = ["sqli", "dos", "bot", "xss"] as const; const ORBC: Record<OrbKind, s
 type Dot = { x: number; y: number; vx: number; vy: number; src: number; bad: boolean };
 const WAVES: { n: string; tip: string }[] = [{ n: "Spike", tip: "A short, brutal burst" }, { n: "Steady flood", tip: "Three loud sources. Ban them!" }, { n: "Botnet swarm", tip: "Many quiet sources. The limiter helps most" }, { n: "Pulse attack", tip: "On and off to dodge detection" }, { n: "Slow ramp", tip: "Starts gentle and keeps growing" }, { n: "Zero-day", tip: "Some attackers phase straight through the wall. Use your weapons" }, { n: "Siege", tip: "Everything hammers one wall section. Hold it!" }];
 export function DosGame() {
-  const cv = useRef<HTMLCanvasElement>(null); const ctl = useRef({ lim: true, run: false, shock: () => {}, reset: () => {}, weapon: "ban" }); const [lim, setLim] = useState(true); const [snOn, setSnOn] = useState(snd.enabled());
+  const cv = useRef<HTMLCanvasElement>(null); const ctl = useRef({ lim: true, run: false, shock: () => {}, reset: () => {}, weapon: "ban" }); const [lim, setLim] = useState(true); const [snOn, setSnOn] = useSound();
   const [h, setH] = useState({ health: 100, score: 0, wave: "Ready", tip: "Press Start", cd: 0, banned: 0, over: false, run: false, rate: 0, wall: 100, tc: 0, lc: 0, lq: 2, hc: 0 });
   const [weapon, setWeapon] = useState<"ban" | "tar" | "laser" | "honey">("ban"); ctl.current.weapon = weapon;
   ctl.current.lim = lim;

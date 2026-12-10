@@ -1,3 +1,5 @@
+import { useEffect, useState } from "react";
+
 /* Sound effects for the Defend the Server game. Everything is synthesised with the Web Audio API, so there are no audio files to load.
    The audio context is only created after the player clicks something, which is what browsers require.
    All sounds go through a small room reverb (so they have a tail, like recorded sounds), a low-pass that removes harsh highs, and a limiter. */
@@ -75,7 +77,7 @@ function shaped(type: OscillatorType, f0: number, f1: number, dur: number, vol: 
 
 export const dg = {
   enabled: () => on,
-  setEnabled(v: boolean) { on = v; try { localStorage.setItem("nexus.dg.sound", v ? "on" : "off"); } catch { /* ignore */ } if (v) this.ping(); },
+  setEnabled(v: boolean) { on = v; try { localStorage.setItem("nexus.dg.sound", v ? "on" : "off"); } catch { /* ignore */ } if (v) this.ping(); else if (rubN) rubN.g.gain.value = 0; try { window.dispatchEvent(new Event("nexus-dg-sound")); } catch { /* ignore */ } },
   ping() { tone(660, 990, 0.1, "triangle", 0.25); },
   start() { tone(330, 330, 0.12, "square", 0.18); tone(495, 495, 0.12, "square", 0.18, 0.13); tone(660, 880, 0.25, "square", 0.2, 0.26); },
   /* ban hammer: the end of the line. A hard crack, a heavy slam with real body, a long ring of struck steel (made from ringing noise, so it is not a bell), a deep thud, an echo of the slam, and a rumble that dies away in the room */
@@ -232,4 +234,49 @@ export const sg = {
   surge() { for (let i = 0; i < 4; i++) tone(i % 2 ? 330 : 440, i % 2 ? 330 : 440, 0.13, "sawtooth", 0.12, i * 0.15); },
   boss() { shaped("sawtooth", 82, 78, 1.4, 0.3, { lp0: 600, lp1: 400, q: 3, wet: 0.3 }); shaped("sine", 55, 50, 1.4, 0.45, { attack: 0.05 }); noise(1.2, 0.18, "bandpass", 300, 800, 0, 0.3, 2, 0.4); },
   bossDown() { shaped("sine", 100, 35, 0.9, 0.7, { attack: 0.004, wet: 0.4 }); noise(0.5, 0.45, "lowpass", 2200, 150, 0, 0.3); tone(523, 523, 0.14, "triangle", 0.22, 0.15); tone(659, 659, 0.14, "triangle", 0.22, 0.28); tone(784, 1047, 0.4, "triangle", 0.25, 0.41); },
+};
+
+/* One shared on/off setting for every game: this keeps each Sound button in step with the others on the page. */
+export function useSound(): [boolean, (v: boolean) => void] {
+  const [v, setV] = useState(on);
+  useEffect(() => { const f = () => setV(on); window.addEventListener("nexus-dg-sound", f); return () => window.removeEventListener("nexus-dg-sound", f); }, []);
+  return [v, setV];
+}
+
+/* Live Gauntlet: attacks run through four gates. Walls clang when they stop something, the vault alarms when something gets through. */
+export const ag = {
+  block() { if (!gate("agblock", 45)) return; noise(0.05, 0.55, "bandpass", 1400, 700, 0, 0.12, 3); shaped("sine", 180, 90, 0.11, 0.55, { attack: 0.002, wet: 0.12 }); tone(520 + Math.random() * 120, 300, 0.07, "triangle", 0.1); },
+  breach() { if (!gate("agbreach", 250)) return; shaped("sawtooth", 330, 110, 0.5, 0.28, { lp0: 1200, lp1: 200, q: 3, wet: 0.2 }); shaped("sine", 90, 40, 0.5, 0.5, { attack: 0.004 }); tone(440, 440, 0.12, "square", 0.1); tone(330, 330, 0.12, "square", 0.1, 0.16); },
+  send(k: string) {
+    if (k === "sql") { noise(0.25, 0.55, "bandpass", 400, 1800, 0, 0.15, 2, 0.15); tone(700, 220, 0.18, "square", 0.2, 0.2); }
+    else if (k === "xss") shaped("triangle", 520, 480, 0.5, 0.35, { vib: 9, vibCents: 160, wet: 0.15 });
+    else if (k === "flood") for (let i = 0; i < 9; i++) shaped("sawtooth", 150, 120, 0.06, 0.3, { delay: i * 0.07, attack: 0.004, lp0: 900, lp1: 500 });
+    else shaped("triangle", 700, 250, 0.45, 0.3, { wet: 0.2 });
+  },
+  gate(onNow: boolean) {
+    if (onNow) { shaped("sawtooth", 90, 260, 0.35, 0.18, { lp0: 400, lp1: 1500, q: 2, wet: 0.15 }); shaped("sine", 110, 60, 0.18, 0.4, { delay: 0.3, attack: 0.003 }); }
+    else { shaped("sawtooth", 260, 60, 0.4, 0.16, { lp0: 1400, lp1: 200, q: 2 }); noise(0.2, 0.15, "lowpass", 900, 150, 0.05); }
+  },
+};
+
+/* Hands-on network: launch sounds for each attack, firewall ticks, alarms, and the server powering down. */
+export const pg = {
+  launch(k: string) {
+    if (k === "dos") { shaped("sawtooth", 70, 150, 0.9, 0.22, { lp0: 300, lp1: 900, q: 2, wet: 0.2, attack: 0.5 }); noise(0.9, 0.25, "lowpass", 250, 1000, 0, 0.2, 1, 0.5); }
+    else if (k === "scan") for (let i = 0; i < 3; i++) shaped("sine", 1000, 900, 0.2, 0.3, { delay: i * 0.28, attack: 0.004, wet: 0.45 });
+    else if (k === "sqli") { noise(0.1, 0.5, "bandpass", 1100, 500, 0, 0.1, 2); tone(700, 180, 0.2, "square", 0.25, 0.02); }
+    else if (k === "xss") shaped("triangle", 560, 500, 0.45, 0.2, { vib: 8, vibCents: 180, wet: 0.15 });
+    else if (k === "bot") for (let i = 0; i < 3; i++) { shaped("sine", 90, 55, 0.16, 0.5, { delay: i * 0.5, attack: 0.004 }); shaped("sine", 90, 55, 0.16, 0.4, { delay: i * 0.5 + 0.18, attack: 0.004 }); }
+    else for (let i = 0; i < 4; i++) tone(i % 2 ? 330 : 440, i % 2 ? 330 : 440, 0.15, "sawtooth", 0.25, i * 0.18);
+  },
+  block(kind: string) { if (!gate("pgblock" + (kind === "dos" ? "d" : ""), kind === "dos" ? 260 : 70)) return; noise(0.04, kind === "dos" ? 0.15 : 0.3, "bandpass", 1300, 800, 0, 0.1, 3); shaped("sine", 170, 90, 0.09, kind === "dos" ? 0.18 : 0.3, { attack: 0.002 }); },
+  ban() { if (!gate("pgban", 200)) return; shaped("sine", 120, 45, 0.35, 0.5, { attack: 0.003, wet: 0.2 }); noise(0.18, 0.3, "lowpass", 1500, 200, 0, 0.2); tone(300, 200, 0.08, "square", 0.08); },
+  detect() { for (let i = 0; i < 4; i++) tone(i % 2 ? 392 : 523, i % 2 ? 392 : 523, 0.14, "triangle", 0.32, i * 0.17); },
+  leak() { shaped("sawtooth", 600, 100, 0.45, 0.25, { lp0: 1800, lp1: 200, q: 2, wet: 0.15 }); for (let i = 0; i < 4; i++) noise(0.05, 0.25, "bandpass", 1500, 600, 0.05 + i * 0.09, 0.1, 3); },
+  inject() { shaped("square", 320, 300, 0.3, 0.16, { trem: 18, tremDepth: 0.6, lp0: 1500, lp1: 700 }); },
+  openPort() { shaped("sine", 880, 880, 0.22, 0.2, { wet: 0.35 }); shaped("sine", 660, 660, 0.3, 0.2, { delay: 0.18, wet: 0.35 }); },
+  down() { shaped("sawtooth", 300, 30, 1.0, 0.28, { lp0: 1500, lp1: 100, q: 2, wet: 0.3 }); shaped("sine", 80, 28, 1.0, 0.6, { attack: 0.004, wet: 0.3 }); noise(0.8, 0.2, "lowpass", 1200, 100, 0, 0.3); },
+  reboot() { tone(330, 330, 0.12, "triangle", 0.2); tone(440, 440, 0.12, "triangle", 0.2, 0.13); tone(660, 880, 0.3, "triangle", 0.22, 0.26); },
+  reset() { tone(500, 380, 0.07, "triangle", 0.15); },
+  def(onNow: boolean) { ag.gate(onNow); },
 };

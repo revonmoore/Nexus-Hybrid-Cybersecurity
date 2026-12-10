@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import "./playground.css";
 import { grit, Embers, orb, trail } from "./gritfx";
 import { OrbKey } from "./OrbKey";
+import { dg as snd, pg, useSound } from "./dgsound";
 
 /* Interactive attack-and-defend simulation. It runs entirely in the visitor's browser: the packets, rates and
    detections below are generated and evaluated live by this component, and nothing here touches a real network. */
@@ -23,7 +24,7 @@ export default function Playground() {
   const cv = useRef<HTMLCanvasElement>(null);
   const defRef = useRef(true), intRef = useRef(1);
   const api = useRef<{ start: (k: Kind | "all") => void; reset: () => void; reboot: () => void }>({ start() {}, reset() {}, reboot() {} });
-  const [def, setDef] = useState(true), [inten, setInten] = useState(1);
+  const [def, setDef] = useState(true), [inten, setInten] = useState(1); const [sOn, setSOn] = useSound();
   const [hud, setHud] = useState<Hud>({ rate: 0, reach: 0, blocked: 0, health: 100, down: false, breach: 0, level: 1, log: [], hist: [], def: true, active: [] });
   const [seen, setSeen] = useState(false);
   defRef.current = def; intRef.current = inten;
@@ -42,7 +43,7 @@ export default function Playground() {
     let clock = 0, lastHud = 0, tick = 0, last = performance.now(); let ft: { x: number; y: number; t: number; txt: string; c: string }[] = []; const embers = new Embers(FW - 7, FW + 7, 26, H - 26, 26); const cracks = Array.from({ length: 7 }, () => { let x = Math.random() * W, y = Math.random() * H; return Array.from({ length: 6 }, () => { x += (Math.random() - 0.5) * 70; y += (Math.random() - 0.3) * 50; return [x, y] as const; }); });
     const say = (lv: Line["lv"], msg: string) => { const top = log[0]; if (top && top.base === msg) { log = [{ ...top, id: ++lid, n: (top.n ?? 1) + 1, msg: `${msg} ×${(top.n ?? 1) + 1}` }, ...log.slice(1)]; return; } log = [{ id: ++lid, lv, msg, base: msg, n: 1 }, ...log].slice(0, 40); };
     const burst = (x: number, y: number, col: string, n: number) => { for (let i = 0; i < n; i++) { const a = Math.random() * 6.283, s = 40 + Math.random() * 160; sp.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: 1, c: col }); } };
-    const ban = (src: number, secs: number) => { banned.set(src, clock + secs * 1000); };
+    const ban = (src: number, secs: number) => { pg.ban(); banned.set(src, clock + secs * 1000); };
     const spawn = (kind: Kind, src: number, label = "", port = 0) => {
       const ty = kind === "sqli" ? 390 : kind === "ok" ? SVC[Math.floor(Math.random() * 3)]![1] : kind === "xss" ? 130 : 260;
       const w = kind === "ok" || kind === "dos" ? 10 : 1;
@@ -51,11 +52,11 @@ export default function Playground() {
     };
     const place = (p: Pk) => { const a = FW - CX, b = Math.hypot(SX - FW, SY - p.cy), cc = VX - SX; const u = p.u; if (u <= a) return [CX + u, p.cy, 0] as const; if (u <= a + b) { const k = (u - a) / b; return [FW + (SX - FW) * k, p.cy + (SY - p.cy) * k, 1] as const; } const k = Math.min(1, (u - a - b) / cc); return [SX + (VX - SX) * k, SY + (p.ty - SY) * k, 2] as const; };
     const total = (p: Pk) => (FW - CX) + Math.hypot(SX - FW, SY - p.cy) + (VX - SX);
-    const start = (k: Kind | "all") => { const ks: Kind[] = k === "all" ? ["dos", "scan", "sqli", "xss", "bot"] : [k]; const names: Record<string, string> = { dos: "DDoS flood", scan: "Port scan", sqli: "SQL injection", xss: "XSS payloads", bot: "Botnet beacons" }; for (const x of ks) { atk[x] = clock + (x === "dos" ? 9000 : 10000); if (x === "bot") { beats = {}; c2 = false; } if (x === "scan") scanPorts = new Set(); if (x === "sqli" || x === "xss") strikes = 0; say("bad", `Attack started: ${names[x]}`); } };
-    api.current = { start, reset: () => { pk = []; sp = []; banned.clear(); for (const k of Object.keys(atk)) delete atk[k as Kind]; health = 100; down = false; blocked = 0; reach = 0; breach = 0; dosFlag = false; throttle = false; later = []; log = []; hist = []; say("info", "Simulation reset"); }, reboot: () => { health = 100; down = false; pk = []; say("good", "Server rebooted"); } };
+    const start = (k: Kind | "all") => { pg.launch(k); const ks: Kind[] = k === "all" ? ["dos", "scan", "sqli", "xss", "bot"] : [k]; const names: Record<string, string> = { dos: "DDoS flood", scan: "Port scan", sqli: "SQL injection", xss: "XSS payloads", bot: "Botnet beacons" }; for (const x of ks) { atk[x] = clock + (x === "dos" ? 9000 : 10000); if (x === "bot") { beats = {}; c2 = false; } if (x === "scan") scanPorts = new Set(); if (x === "sqli" || x === "xss") strikes = 0; say("bad", `Attack started: ${names[x]}`); } };
+    api.current = { start, reset: () => { pk = []; sp = []; banned.clear(); for (const k of Object.keys(atk)) delete atk[k as Kind]; health = 100; down = false; blocked = 0; reach = 0; breach = 0; dosFlag = false; throttle = false; later = []; log = []; hist = []; pg.reset(); say("info", "Simulation reset"); }, reboot: () => { pg.reboot(); health = 100; down = false; pk = []; say("good", "Server rebooted"); } };
     say("info", "Network online. Pick an attack.");
 
-    const block = (p: Pk, why: string) => { blocked++; burst(FW, p.cy, "#ffffff", p.kind === "dos" ? 2 : 9); fwFlash.push({ y: p.cy, t: clock }); if (p.kind !== "dos" || Math.random() < 0.04) ft.push({ x: FW + 12, y: p.cy - 12, t: clock, txt: p.kind === "dos" ? "DROPPED" : p.kind === "scan" ? "PORT CLOSED" : "BLOCKED", c: COL[p.kind] }); p.hit = true; if (why) say("good", why); };
+    const block = (p: Pk, why: string) => { pg.block(p.kind); blocked++; burst(FW, p.cy, "#ffffff", p.kind === "dos" ? 2 : 9); fwFlash.push({ y: p.cy, t: clock }); if (p.kind !== "dos" || Math.random() < 0.04) ft.push({ x: FW + 12, y: p.cy - 12, t: clock, txt: p.kind === "dos" ? "DROPPED" : p.kind === "scan" ? "PORT CLOSED" : "BLOCKED", c: COL[p.kind] }); p.hit = true; if (why) say("good", why); };
 
     const frame = (now: number) => {
       raf = requestAnimationFrame(frame);
@@ -87,9 +88,9 @@ export default function Playground() {
         if (!p.hit && seg >= 1 && !p.chk) p.chk = true;
         if (!p.hit && p.u >= FW - CX + Math.hypot(SX - FW, SY - p.cy) && p.chk) {
           { if (!p.r) { p.r = true; reach++; if (p.kind === "ok" || p.kind === "dos") loadW.push({ t: clock, w: p.w }); burst(SX, SY, COL[p.kind], p.kind === "dos" ? 1 : 4);
-            if (p.kind === "sqli") { breach++; dbFlash = clock; health = Math.max(0, health - 10); say("bad", "DATA LEAKED: attacker read the users table"); }
-            if (p.kind === "xss") { health = Math.max(0, health - 4); say("bad", "Script injected into a page served to visitors"); }
-            if (p.kind === "scan" && !def && !openSeen.has(p.port) && [22, 80, 443, 3306, 3389].includes(p.port)) { openSeen.add(p.port); say("bad", `Scanner found open port ${p.port}`); } } }
+            if (p.kind === "sqli") { pg.leak(); breach++; dbFlash = clock; health = Math.max(0, health - 10); say("bad", "DATA LEAKED: attacker read the users table"); }
+            if (p.kind === "xss") { pg.inject(); health = Math.max(0, health - 4); say("bad", "Script injected into a page served to visitors"); }
+            if (p.kind === "scan" && !def && !openSeen.has(p.port) && [22, 80, 443, 3306, 3389].includes(p.port)) { openSeen.add(p.port); pg.openPort(); say("bad", `Scanner found open port ${p.port}`); } } }
         }
         if (p.u >= total(p)) p.hit = true;
       }
@@ -100,9 +101,9 @@ export default function Playground() {
         loadW = loadW.filter((a) => clock - a.t < 1000); const load = loadW.reduce((s, a) => s + a.w, 0);
         if (!atk.dos && !dosFlag) { mean = mean * 0.9 + rate * 0.1; vr = vr * 0.9 + (rate - mean) ** 2 * 0.1; }
         thr = Math.max(20, mean + 4 * Math.max(6, Math.sqrt(vr)));
-        if (def && atk.dos && !dosFlag && rate > thr) { dosFlag = true; say("warn", `DDoS detected: ${rate} req/s vs normal ${Math.round(mean)}. Throttling.`); later.push({ t: clock + 1500, fn: () => { if (atk.dos) { for (const s of ATT) ban(s, 20); say("warn", "4 attacking sources auto-banned"); } } }); throttle = true; }
+        if (def && atk.dos && !dosFlag && rate > thr) { dosFlag = true; pg.detect(); say("warn", `DDoS detected: ${rate} req/s vs normal ${Math.round(mean)}. Throttling.`); later.push({ t: clock + 1500, fn: () => { if (atk.dos) { for (const s of ATT) ban(s, 20); say("warn", "4 attacking sources auto-banned"); } } }); throttle = true; }
         if (!def) { dosFlag = false; throttle = false; }
-        const cap = 160; if (!down) { if (load > cap) health = Math.max(0, health - ((load - cap) / cap) * 7); else health = Math.min(100, health + 2.5); if (health <= 0) { down = true; say("bad", "SERVICE DOWN. Visitors can't reach the site."); } }
+        const cap = 160; if (!down) { if (load > cap) health = Math.max(0, health - ((load - cap) / cap) * 7); else health = Math.min(100, health + 2.5); if (health <= 0) { down = true; pg.down(); say("bad", "SERVICE DOWN. Visitors can't reach the site."); } }
         hist = [...hist, rate].slice(-48);
       }
       for (const s of sp) { s.x += s.vx * dt / 1000; s.y += s.vy * dt / 1000; s.life -= dt / 600; } sp = sp.filter((s) => s.life > 0);
@@ -178,12 +179,13 @@ export default function Playground() {
     <section className="pg" aria-label="Interactive attack and defense simulation" >
       <div className="pg-top">
         <div><span className="pg-eyebrow">Hands-on</span><h2>Attack this network. Watch it defend itself.</h2></div>
-        <label className={"pg-switch" + (def ? " on" : "")}><input type="checkbox" checked={def} onChange={(e) => { setDef(e.target.checked); }} /><i /><b>{def ? "Defenses ON" : "Defenses OFF"}</b></label>
+        <label className={"pg-switch" + (def ? " on" : "")}><input type="checkbox" checked={def} onChange={(e) => { pg.def(e.target.checked); setDef(e.target.checked); }} /><i /><b>{def ? "Defenses ON" : "Defenses OFF"}</b></label>
       </div>
       <div className="pg-btns">
         {BTN.map(([k, n, t]) => <button key={k} className={"pg-atk" + (hud.active.includes(k as Kind) ? " live" : "")} onClick={() => { setSeen(true); api.current.start(k); }}><span>{n}</span><small>{t}</small></button>)}
         <label className="pg-int">Intensity<input type="range" min={1} max={3} step={0.5} value={inten} onChange={(e) => setInten(Number(e.target.value))} /></label>
         <button className="pg-ghost" onClick={() => api.current.reset()}>Reset</button>
+        <button className="pg-ghost" aria-pressed={sOn} title="Turn the sound effects on or off" onClick={() => { const v = !sOn; snd.setEnabled(v); setSOn(v); }}>{sOn ? "Sound ON" : "Sound OFF"}</button>
       </div>
       <div className="pg-stage">
         <div className="pg-canvas"><canvas ref={cv} />

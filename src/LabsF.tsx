@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { Frame } from "./LabFrame";
 import { grit, Embers, orb, trail, type OrbKind } from "./gritfx";
 import { Shape } from "./OrbKey";
-import { dg as snd, sg } from "./dgsound";
+import { dg as snd, sg, useSound } from "./dgsound";
 
 /* FIREWALL SIEGE: a real-time threat-model game.
    The six STRIDE threat families attack the firewall in waves, probing for a way through. Hit the matching
@@ -111,7 +111,7 @@ const pick = <T,>(a: T[]): T => a[Math.floor(Math.random() * a.length)]!;
 
 export function ThreatLive() {
   const cv = useRef<HTMLCanvasElement>(null);
-  const [snOn, setSnOn] = useState(snd.enabled());
+  const [snOn, setSnOn] = useSound();
   const api = useRef({ start: () => {}, fire: (_i: number) => {} });
   const [h, setH] = useState<Hud>({ health: 100, score: 0, wave: 1, combo: 0, run: false, over: false, blocked: 0, missed: [0, 0, 0, 0, 0, 0], tip: "", cd: [0, 0, 0, 0, 0, 0], best: bestGet(), seen: 0 });
 
