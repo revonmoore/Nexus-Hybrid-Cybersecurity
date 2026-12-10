@@ -193,6 +193,18 @@ function Topology({ snap, site, onSite, onDev }: { snap: Snap; site: number | nu
 }
 
 /* ---------- main page ---------- */
+/* Phones show Admin tables as stacked cards; this copies each column heading onto its cells so the card can label every value. */
+function labelAdminTables(root: HTMLDivElement | null) {
+  if (!root) return;
+  const run = () => root.querySelectorAll("table").forEach((t) => {
+    const heads = Array.from(t.querySelectorAll("thead th")).map((h) => (h.textContent || "").trim());
+    t.querySelectorAll("tbody tr").forEach((tr) => Array.from(tr.children).forEach((td, i) => { const l = heads[i] || ""; if (td.getAttribute("data-label") !== l) td.setAttribute("data-label", l); }));
+  });
+  run();
+  const mo = new MutationObserver(run);
+  mo.observe(root, { childList: true, subtree: true });
+}
+
 type Tab = "overview" | "traffic" | "security" | "topology" | "threats" | "tickets" | "queues" | "inventory" | "admin";
 const TABS: [Tab, string, string][] = [["overview", "Overview", "◉"], ["traffic", "Traffic", "≋"], ["security", "Security", "⛨"], ["topology", "Topology", "⌬"], ["threats", "Threats", "⚠"], ["tickets", "Tickets", "✎"], ["queues", "Queues", "⇉"], ["inventory", "Inventory", "▤"], ["admin", "Admin", "⚙"]];
 
@@ -353,7 +365,7 @@ export default function NocCenter() {
               </>;
             })()}</section>}
 
-          {tab === "admin" && <div className="noc-admin"><AdminConsole /></div>}
+          {tab === "admin" && <div className="noc-admin" ref={labelAdminTables}><AdminConsole /></div>}
         </main>
       </div>
 

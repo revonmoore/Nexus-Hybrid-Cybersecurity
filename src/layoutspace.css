@@ -528,3 +528,100 @@ body:has(.mobile-nav.open) .nx-music-fab{display:none !important}
   .mobile-nav .mn-items .nav-link{font-size:16.5px !important;padding:9px 12px !important}
   .mobile-nav .mn-head{padding:8px 12px 4px}
 }
+
+/* Phone header when signed in as admin: brand, theme dots, name, ADMIN and menu must all fit without overlap */
+@media (max-width:520px){
+  .nexus-nav-inner .nav-brand{flex:0 0 auto !important;margin-right:0 !important;gap:6px !important}
+  .nexus-nav-controls{overflow:hidden}
+  .theme-sel-root>button{gap:4px !important}
+  .theme-sel-root>button>span:last-of-type{display:none !important}
+  .nexus-account-controls{flex:0 1 auto;min-width:0}
+  .nexus-account-controls .auth{min-width:0;flex:0 1 auto}
+  .auth-btn{max-width:96px;overflow:hidden;text-overflow:ellipsis;padding:6px 8px;font-size:12px}
+  .nexus-account-controls>button{font-size:12px !important;padding:5px 7px !important;letter-spacing:.04em !important;flex:0 0 auto}
+}
+
+/* Phone: theme picker is a solid, compact two-column card that stays clear of the floating buttons */
+@media (max-width:700px){
+  .theme-pop{top:68px !important;right:8px !important;left:8px !important;width:auto !important;max-height:min(70dvh,520px) !important;background:#050818 !important;backdrop-filter:none !important;-webkit-backdrop-filter:none !important;padding:12px 10px 10px !important;z-index:400 !important}
+  .theme-pop-sub,.theme-pop-desc{display:none !important}
+  .theme-pop-list{display:grid !important;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px !important}
+  .theme-pop-list>button{padding:10px !important;min-width:0}
+  body:has(.theme-pop) div:has(>.nexus-fab),body:has(.theme-pop) div:has(>.nexus-sec-fab),body:has(.theme-pop) .nx-music-fab{display:none !important}
+}
+
+/* Network Operations on a phone: the main column may never be wider than the screen */
+.noc-main{grid-template-columns:minmax(0,1fr)}
+.noc-body{grid-template-columns:minmax(0,230px) minmax(0,1fr)}
+@media (max-width:1050px){.noc-body{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:700px){
+  .noc-admin{min-width:0}
+  .noc-admin h1{font-size:24px !important}
+  .noc-admin h2{font-size:19px}
+  .noc-admin .ad-top p,.noc-admin .ad-desc{font-size:15px}
+  .noc-admin .ad-card,.noc-admin section{min-width:0}
+  .noc-admin .ad-tabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+  .noc-admin .ad-tab{padding:9px 8px;font-size:15px;min-width:0}
+  .noc-admin .ad-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .noc-admin table{font-size:14px}
+  .noc-admin th,.noc-admin td{padding:8px 10px}
+  .noc-admin .ad-card td select{min-width:120px}
+  .noc-admin form{flex-direction:column;align-items:stretch !important}
+  .noc-admin form>button{width:100%}
+  .noc-admin .ad-f{flex:1 1 100%;min-width:0}
+  .noc-admin [style*="overflow: auto"],.noc-admin [style*="overflow:auto"]{max-width:100%;-webkit-overflow-scrolling:touch}
+}
+
+/* Phone: Network Operations tabs wrap into a compact 3-column grid, so none are hidden off the edge */
+@media (max-width:700px){
+  .noc-rail{display:grid !important;grid-template-columns:repeat(3,minmax(0,1fr)) !important;overflow:visible !important;gap:6px !important;padding-bottom:0}
+  .noc-rail>button{flex:none !important;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px !important;padding:8px 4px !important;font-size:13px !important;letter-spacing:.03em !important;text-align:center;min-width:0;position:relative}
+  .noc-rail>button span{font-size:17px !important}
+  .noc-rail>button em{position:absolute;top:3px;right:4px;margin:0;font-size:11px;padding:0 5px}
+  .noc-rail .noc-sites{grid-column:1/-1;margin-top:4px}
+  .uts,.uts *{min-width:0;overflow-wrap:anywhere}
+  .uts-eyebrow{letter-spacing:.06em !important}
+  .uts-tiles{grid-template-columns:repeat(2,minmax(0,1fr)) !important}
+}
+
+/* Phone: filter dropdowns use the full width so labels are never cut, and level cards are tighter */
+@media (max-width:520px){
+  .nf-row{grid-template-columns:minmax(0,1fr) !important}
+  .lvtiles{gap:8px !important}
+  .lvtiles button{padding:10px 12px !important}
+  .lvtiles button>span,.lvtiles button small{font-size:13px}
+}
+@media (max-width:520px){
+  .lvtiles button>small{grid-column:2 !important;padding-right:4px}
+  .lvtiles button>em{grid-row:1/3;align-self:center}
+  .lvtiles button>.lvi{top:8px !important;right:12px !important}
+}
+@media (max-width:520px){
+  .lvtiles button{grid-template-columns:auto minmax(0,1fr) 44px !important}
+  .lvtiles button>em{align-self:end !important;justify-self:end;font-size:18px}
+  .lvtiles button>.lvi{top:8px !important;right:10px !important;width:20px;height:20px}
+}
+
+/* Phone inventory cards: one-line stats row, CPU and MEM bars side by side with their labels */
+@media (max-width:700px){
+  .ntr.inv>span:nth-child(5),.ntr.inv>span:nth-child(8),.ntr.inv>span:nth-child(9){white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;font-size:13px}
+  .ntr.inv>span:nth-child(8)::before{content:"lat " !important}
+  .ntr.inv>span:nth-child(6),.ntr.inv>span:nth-child(7){display:flex !important;align-items:center;gap:6px;min-width:0;font-size:13px}
+  .ntr.inv>span:nth-child(6)::before,.ntr.inv>span:nth-child(7)::before{flex:0 0 auto}
+  .ntr.inv>span:nth-child(6) .mbar,.ntr.inv>span:nth-child(7) .mbar{flex:1 1 auto;min-width:0}
+}
+
+/* Phone: Admin tables become stacked cards, each value labelled by its column heading */
+@media (max-width:700px){
+  .noc-admin .ad-card table,.noc-admin table{display:block !important;width:100%;font-size:14px}
+  .noc-admin table thead{display:none}
+  .noc-admin table tbody{display:grid;gap:8px}
+  .noc-admin table tbody tr{display:grid;grid-template-columns:minmax(0,1fr);gap:2px;padding:10px 12px;border:1px solid rgba(255,255,255,.12);border-radius:10px;background:rgba(255,255,255,.03)}
+  .noc-admin table td{display:grid;grid-template-columns:92px minmax(0,1fr);gap:8px;padding:3px 0 !important;border:0 !important;align-items:center;overflow-wrap:anywhere;background:none !important}
+  .noc-admin table td[data-label]:not([data-label=""])::before{content:attr(data-label);font:600 12px var(--font-mono);letter-spacing:.06em;text-transform:uppercase;opacity:.6}
+  .noc-admin table td[data-label=""]{display:block}
+  .noc-admin table td select{width:100% !important;min-width:0 !important}
+  .noc-admin table td.ad-nowrap{white-space:normal}
+  .noc-admin [style*="max-height"]{max-height:none !important}
+}
+@media (max-width:700px){.noc-admin table td:empty{display:none !important}}

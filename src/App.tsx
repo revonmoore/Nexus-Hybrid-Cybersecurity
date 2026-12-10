@@ -1525,7 +1525,7 @@ function ThemeSelector({ activeId, onSelect }: { activeId: string; onSelect: (id
       </button>
 
       {open && (
-        <div style={{
+        <div className="theme-pop" style={{
           position: "fixed", top: 78, right: 14, maxHeight: "calc(100vh - 96px)", overflowY: "auto",
           width: 272,
           background: "rgba(4, 7, 28, 0.97)",
@@ -1539,9 +1539,9 @@ function ThemeSelector({ activeId, onSelect }: { activeId: string; onSelect: (id
         }}>
           <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 12, paddingBottom: 10, borderBottom: "1px solid rgba(100,50,200,0.18)" }}>
             <span style={{ fontFamily: "var(--font-display)", fontSize: 14.3, fontWeight: 700, color: "var(--primary)", letterSpacing: "0.22em" }}>INTERFACE THEME</span>
-            <span style={{ fontFamily: "var(--font-mono)", fontSize: 14.3, color: "rgba(100,130,200,0.45)", letterSpacing: "0.06em" }}>SELECT PROFILE</span>
+            <span className="theme-pop-sub" style={{ fontFamily: "var(--font-mono)", fontSize: 14.3, color: "rgba(100,130,200,0.45)", letterSpacing: "0.06em" }}>SELECT PROFILE</span>
           </div>
-          <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+          <div className="theme-pop-list" style={{ display: "flex", flexDirection: "column", gap: 4 }}>
             {THEMES.map((theme) => {
               const isActive = theme.id === activeId;
               return (
@@ -1562,7 +1562,7 @@ function ThemeSelector({ activeId, onSelect }: { activeId: string; onSelect: (id
                   </div>
                   <div style={{ flex: 1 }}>
                     <div style={{ fontFamily: "var(--font-display)", fontSize: 14.9, fontWeight: 700, letterSpacing: "0.1em", color: isActive ? "var(--primary)" : "rgba(210,225,255,0.82)" }}>{theme.name}</div>
-                    <div style={{ fontFamily: "var(--font-mono)", fontSize: 14.3, color: "rgba(110,140,200,0.5)", marginTop: 2, letterSpacing: "0.05em" }}>{theme.desc}</div>
+                    <div className="theme-pop-desc" style={{ fontFamily: "var(--font-mono)", fontSize: 14.3, color: "rgba(110,140,200,0.5)", marginTop: 2, letterSpacing: "0.05em" }}>{theme.desc}</div>
                   </div>
                   {isActive && <span style={{ color: "var(--primary)", fontSize: 14.9, flexShrink: 0, textShadow: "0 0 8px var(--primary)" }}>◆</span>}
                 </button>
