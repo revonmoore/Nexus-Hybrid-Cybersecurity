@@ -1633,11 +1633,13 @@ function NavBar({ page, setPage, activeTheme, onThemeChange, onProfileChange, pr
   const dropLinks = moduleLinks.filter((l) => l.id !== "film");
   const opsLink = securityLinks[0]!;
   const isAdmin = profile?.role === "admin";
-  // Top-bar order: Network Operations takes Live Console's place and Live Console takes Operations'.
+  // Top-bar order for admins: Home, Live Console, Network Operations, Network Monitor.
   const navLinks = (() => {
-    const list = isAdmin ? [...topLinks, opsLink] : [...topLinks];
-    const a = list.findIndex((l) => l.id === "platform"), b = list.findIndex((l) => l.id === opsLink.id);
-    if (a >= 0 && b >= 0) { const t = list[a]!; list[a] = list[b]!; list[b] = t; }
+    const list = [...topLinks];
+    if (isAdmin) {
+      const at = list.findIndex((l) => l.id === "platform");
+      list.splice(at >= 0 ? at + 1 : list.length, 0, opsLink);
+    }
     return list;
   })();
   const filmLink = moduleLinks.find((l) => l.id === "film")!;
