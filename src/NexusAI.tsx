@@ -6,6 +6,7 @@ import { parseSiteCommands, describeAction } from "./siteCommands";
 import { sendSiteAction } from "./SiteControlHost";
 import { toolReply, closestReply, compareReply, quizGrade, quizQuestion } from "./AiBrain";
 import { Streamed, FRESH } from "./AiRich";
+import { VoicePicker, resolveVoice, type VoiceChoice } from "./NexusVoices";
 import { voiceControl, voiceIntent, voiceIntentBest, learnPhrase, pageByLabel, looksLikeGoTo, MAIN_CHOICES } from "./AiVoice";
 import { guideReply, followUpReply, pageTips, WELCOME_CHIPS } from "./AiGuide";
 import { humanize } from "./AiHuman";
@@ -1767,33 +1768,25 @@ export default function NexusAI({ page, setPage, onThemeChange }: NexusAIProps) 
 
   // ── Voice utilities ──────────────────────────────────────────────────────────
 
-  const selectVoice = useCallback((): SpeechSynthesisVoice | null => {
+  const selectVoice = useCallback((): VoiceChoice => {
     const voices = window.speechSynthesis.getVoices();
-    if (!voices.length) return null;
-    if (voiceSel !== "auto") { const chosen = voices.find(vx => vx.voiceURI === voiceSel); if (chosen) return chosen; }
-    // Prefer well-known high-quality English voices over basic synthesis
-    const preferred = [
-      "Google UK English Female",
-      "Google US English",
-      "Google UK English Male",
-      "Microsoft Zira - English (United States)",
-      "Microsoft David - English (United States)",
-      "Microsoft Mark - English (United States)",
-    ];
-    for (const name of preferred) {
-      const v = voices.find(vx => vx.name === name);
-      if (v) return v;
-    }
-    const quality = voices.find(
-      vx => (vx.name.startsWith("Google") || vx.name.startsWith("Microsoft")) && vx.lang.startsWith("en")
-    );
-    if (quality) return quality;
-    return voices.find(vx => vx.lang.startsWith("en")) ?? voices[0] ?? null;
+    const auto = (): SpeechSynthesisVoice | null => {
+      if (!voices.length) return null;
+      // Prefer well-known high-quality English voices over basic synthesis
+      for (const name of ["Google UK English Female", "Google US English", "Google UK English Male", "Microsoft Zira - English (United States)"]) {
+        const v = voices.find(vx => vx.name === name);
+        if (v) return v;
+      }
+      const quality = voices.find(vx => (vx.name.startsWith("Google") || vx.name.startsWith("Microsoft")) && vx.lang.startsWith("en") && !/\b(david|mark)\b/i.test(vx.name));
+      if (quality) return quality;
+      return voices.find(vx => vx.lang.startsWith("en")) ?? voices[0] ?? null;
+    };
+    return resolveVoice(voiceSel, voices, auto);
   }, [voiceSel]);
 
   const selectVoiceAuto = (): SpeechSynthesisVoice | null => {
     const voices = window.speechSynthesis.getVoices();
-    for (const name of ["Google UK English Female","Google US English","Google UK English Male","Microsoft Zira - English (United States)","Microsoft David - English (United States)","Microsoft Mark - English (United States)"]) { const v = voices.find(x => x.name === name); if (v) return v; }
+    for (const name of ["Google UK English Female","Google US English","Google UK English Male","Microsoft Zira - English (United States)"]) { const v = voices.find(x => x.name === name); if (v) return v; }
     return voices.find(x => (x.name.startsWith("Google") || x.name.startsWith("Microsoft")) && x.lang.startsWith("en")) ?? voices.find(x => x.lang.startsWith("en")) ?? voices[0] ?? null;
   };
 
@@ -1808,8 +1801,9 @@ export default function NexusAI({ page, setPage, onThemeChange }: NexusAIProps) 
     // Short preview in the chosen voice
     const syn = window.speechSynthesis; syn.cancel();
     const u = new SpeechSynthesisUtterance("Hello, I am Nexus. This is how I sound.");
-    const v = uri === "auto" ? null : syn.getVoices().find(x => x.voiceURI === uri);
-    if (v) u.voice = v; else { const d = selectVoiceAuto(); if (d) u.voice = d; }
+    const ch = resolveVoice(uri, syn.getVoices(), selectVoiceAuto);
+    if (ch.voice) u.voice = ch.voice;
+    u.pitch = ch.pitch; u.rate = ch.rate;
     syn.speak(u);
   };
 
@@ -1828,11 +1822,11 @@ export default function NexusAI({ page, setPage, onThemeChange }: NexusAIProps) 
       .slice(0, 900); // very long strings can stall browser TTS
     if (!clean) return;
     const utter = new SpeechSynthesisUtterance(clean);
-    utter.rate = 1.0;
-    utter.pitch = 1.0;
     utter.volume = 1.0;
-    const voice = selectVoice();
-    if (voice) utter.voice = voice;
+    const ch = selectVoice();
+    utter.rate = ch.rate;
+    utter.pitch = ch.pitch;
+    if (ch.voice) utter.voice = ch.voice;
     utter.onstart = () => setSpeaking(true);
     utter.onend = () => setSpeaking(false);
     utter.onerror = () => setSpeaking(false);
@@ -2282,25 +2276,7 @@ export default function NexusAI({ page, setPage, onThemeChange }: NexusAIProps) 
                 <button onClick={() => setInput("")} aria-label="Clear input" style={{ background: "none", border: "none", cursor: "pointer", color: "rgba(140,160,220,0.4)", fontSize: 17.6, paddingBottom: 4, flexShrink: 0 }}>×</button>
               )}
 
-              {ttsSupported && voiceList.length > 0 && (
-                <div style={{ position: "relative", width: 34, height: 34, flexShrink: 0, border: voiceSel !== "auto" ? "1px solid rgba(0,210,200,0.4)" : "1px solid rgba(100,120,180,0.22)", borderRadius: 5, background: "rgba(255,255,255,0.03)", display: "flex", alignItems: "center", justifyContent: "center" }}>
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="rgba(150,170,220,0.85)" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{ pointerEvents: "none" }}><circle cx="12" cy="8" r="3.5"/><path d="M5 20c0-3.9 3.1-7 7-7s7 3.1 7 7"/></svg>
-                <select
-                  value={voiceSel}
-                  onChange={e => pickVoice(e.target.value)}
-                  aria-label="Choose Nexus voice"
-                  title="Choose the voice Nexus speaks with"
-                  style={{ position: "absolute", inset: 0, width: "100%", height: "100%", opacity: 0, cursor: "pointer", fontSize: 14 }}
-                >
-                  <option value="auto">Nexus (original)</option>
-                  {([["Female", /zira|female|aria|jenny|samantha|susan|hazel|libby|sonia|michelle|emma|karen|moira|tessa|victoria|fiona|serena|ava|allison|catherine/i],["Male", /david|mark|male|guy|ryan|alex|daniel|fred|george|james|thomas|oliver|ronan|arthur|rishi/i]] as [string, RegExp][]).map(([label, re]) => {
-                    const grp = voiceList.filter(v => (label === "Female" ? re.test(v.name) && !/male$|\bmale\b/i.test(v.name.replace(/female/i, "")) : !/female/i.test(v.name) && re.test(v.name)));
-                    return grp.length ? <optgroup key={label} label={label}>{grp.map(v => <option key={v.voiceURI} value={v.voiceURI}>{v.name.replace(/^(Microsoft|Google)\s+/, "").replace(/ - English.*$/, "")}</option>)}</optgroup> : null;
-                  })}
-                  {(() => { const re = /zira|female|aria|jenny|samantha|susan|hazel|libby|sonia|michelle|emma|karen|moira|tessa|victoria|fiona|serena|ava|allison|catherine|david|mark|male|guy|ryan|alex|daniel|fred|george|james|thomas|oliver|ronan|arthur|rishi/i; const rest = voiceList.filter(v => !re.test(v.name)); return rest.length ? <optgroup label="Other">{rest.map(v => <option key={v.voiceURI} value={v.voiceURI}>{v.name.replace(/^(Microsoft|Google)\s+/, "").replace(/ - English.*$/, "")}</option>)}</optgroup> : null; })()}
-                </select>
-                </div>
-              )}
+              {ttsSupported && voiceList.length > 0 && <VoicePicker voices={voiceList} value={voiceSel} onChange={pickVoice} />}
 
               {/* Voice response toggle — speaker icon */}
               {ttsSupported && (
