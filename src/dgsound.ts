@@ -292,3 +292,41 @@ export const ft = {
   hit() { if (!gate("fthit", 60)) return; noise(0.12, 0.4, "bandpass", 900, 300); shaped("sine", 150, 60, 0.15, 0.4, { attack: 0.002 }); },
   crumble() { noise(0.35, 0.4, "lowpass", 1800, 150, 0, 0.2); for (let i = 0; i < 5; i++) noise(0.03, 0.3, "bandpass", 700 + Math.random() * 900, 500, 0.03 + i * 0.05, 0.1, 3); shaped("sine", 90, 40, 0.25, 0.5, { attack: 0.003 }); },
 };
+
+/* Attack lab: one distinct launch sound per attack type, so each one can be told apart by ear. */
+export const da = {
+  launch(id: string) {
+    if (!gate("dalaunch", 150)) return;
+    switch (id) {
+      case "syn": // handshake knocks that rise and never finish
+        for (let i = 0; i < 6; i++) shaped("sine", 420 + i * 60, 520 + i * 60, 0.07, 0.3, { delay: i * 0.09, attack: 0.004, wet: 0.1 });
+        break;
+      case "udp": // a burst of random packets
+        for (let i = 0; i < 14; i++) noise(0.04, 0.32, "bandpass", 1200 + Math.random() * 1400, 900, i * 0.045, 0.05, 2);
+        break;
+      case "icmp": // sonar pings
+        for (let i = 0; i < 3; i++) shaped("sine", 760, 740, 0.28, 0.3, { delay: i * 0.3, attack: 0.004, wet: 0.45 });
+        break;
+      case "dns": // a small query that comes back huge
+        tone(520, 560, 0.08, "triangle", 0.2); shaped("sawtooth", 160, 420, 0.9, 0.22, { delay: 0.12, attack: 0.25, lp0: 500, lp1: 1800, q: 2, wet: 0.5 });
+        break;
+      case "ntp": // clock tick, then a big boom
+        tone(900, 880, 0.04, "square", 0.12); tone(700, 680, 0.04, "square", 0.12, 0.18); shaped("sine", 110, 40, 0.8, 0.55, { delay: 0.36, attack: 0.006, wet: 0.35 }); noise(0.5, 0.25, "lowpass", 900, 120, 0.36, 0.3);
+        break;
+      case "get": // rapid page requests
+        for (let i = 0; i < 9; i++) shaped("triangle", 360 + Math.random() * 320, 300, 0.05, 0.25, { delay: i * 0.055, attack: 0.003 });
+        break;
+      case "slow": // a slow creeping drone
+        shaped("sawtooth", 70, 130, 1.5, 0.22, { attack: 0.6, lp0: 260, lp1: 520, q: 2, trem: 3, tremDepth: 0.6, wet: 0.25 });
+        break;
+      case "post": // heavy grinding work
+        shaped("sawtooth", 120, 90, 0.9, 0.24, { lp0: 700, lp1: 300, q: 3, trem: 13, tremDepth: 0.7 }); shaped("sine", 85, 45, 0.18, 0.5, { attack: 0.004 }); shaped("sine", 85, 45, 0.18, 0.5, { delay: 0.45, attack: 0.004 });
+        break;
+      case "bot": // a horde stomping in
+        for (let g = 0; g < 3; g++) for (let i = 0; i < 4; i++) shaped("triangle", 130 + Math.random() * 170, 70, 0.16, 0.3, { delay: g * 0.3 + Math.random() * 0.14, attack: 0.004, wet: 0.15 });
+        noise(1.0, 0.22, "lowpass", 300, 800, 0, 0.25, 1, 0.5);
+        break;
+      default: tone(440, 440, 0.1, "triangle", 0.2);
+    }
+  },
+};

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { mini, type MiniShape } from "./gritfx";
 import { ShapeIcon } from "./OrbKey";
+import { da } from "./dgsound";
 
 /* Attack lab for the DoS/DDoS page: nine different ways to attack a server, each with its own traffic pattern,
    the resource it exhausts, the signal a detector sees, and the defenses that work against it. Everything is a
@@ -50,7 +51,7 @@ export function AttackLab() {
   const st = useRef({ atk: null as Atk | null, on: new Set<Def>(), m: { bw: 8, conn: 6, cpu: 10, thr: 8 } as Record<Res, number>, mystery: false });
   st.current.atk = atk; st.current.on = on; st.current.mystery = mystery;
 
-  const launch = (a: Atk | null, hide = false) => { setAtk(a); setMystery(hide); setGuess(null); if (!hide) setOn(new Set()); };
+  const launch = (a: Atk | null, hide = false) => { if (a && !hide) da.launch(a.id); setAtk(a); setMystery(hide); setGuess(null); if (!hide) setOn(new Set()); };
   const surprise = () => {
     const a = ATK[Math.floor(Math.random() * ATK.length)]!;
     const wrong = ATK.filter((x) => x.id !== a.id).sort(() => Math.random() - 0.5).slice(0, 3);
