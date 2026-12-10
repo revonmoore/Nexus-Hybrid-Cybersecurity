@@ -5,7 +5,7 @@ import { Frame } from "./LabFrame";
    in a different boss. Wave patterns are random every run. Runs entirely in the browser. */
 
 let W = 960, H = 720;
-const fit = (c: HTMLCanvasElement) => { const dpr = Math.min(2, devicePixelRatio || 1); const r = c.getBoundingClientRect(); c.width = Math.max(2, r.width * dpr); c.height = Math.max(2, (r.width * H) / W * dpr); return c.width / W; };
+const fit = (c: HTMLCanvasElement) => { const dpr = Math.min(1.5, devicePixelRatio || 1); const r = c.getBoundingClientRect(); c.width = Math.max(2, r.width * dpr); c.height = Math.max(2, (r.width * H) / W * dpr); return c.width / W; };
 const rnd = (a: number, b: number) => a + Math.random() * (b - a);
 const rint = (a: number, b: number) => Math.floor(rnd(a, b + 1));
 const pick = <T,>(a: T[]): T => a[Math.floor(Math.random() * a.length)]!;

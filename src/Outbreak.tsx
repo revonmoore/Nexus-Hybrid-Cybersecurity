@@ -25,7 +25,7 @@ export default function Outbreak() {
 
   useEffect(() => {
     const c = cv.current!, ctx = c.getContext("2d")!;
-    let sc = 1; const fit = () => { const dpr = Math.min(2, devicePixelRatio || 1), r = c.getBoundingClientRect(); c.width = Math.max(2, r.width * dpr); c.height = Math.max(2, (r.width * H) / W * dpr); sc = c.width / W; }; fit(); addEventListener("resize", fit);
+    let sc = 1; const fit = () => { const dpr = Math.min(1.5, devicePixelRatio || 1), r = c.getBoundingClientRect(); c.width = Math.max(2, r.width * dpr); c.height = Math.max(2, (r.width * H) / W * dpr); sc = c.width / W; }; fit(); addEventListener("resize", fit);
     let vis = true; const io = new IntersectionObserver(([e]) => { vis = !!e?.isIntersecting; }); io.observe(c);
     let nodes: N[] = [], pulses: Pu[] = [], ripples: Rp[] = [], pops: Pop[] = [], pts: Pt[] = [], flow: { e: number; t: number; s: number }[] = [], edges: [number, number][] = [];
     let run = false, over = false, demo = true, clock = 0, score = 0, integrity = 100, charges = 4, comboT = -9, combo = 0, cleaned = 0, seedT = 2, botT = 1.5, scanT = 5, scan = 0, best = bestGet(), last = performance.now(), hudT = 0, raf = 0, tip = "", good = true, reason = "", hover = -1, mx = W / 2, my = H / 2, shake = 0, tInf = 0, flashI = -9, snT = 0, isoC = 3, scanC = 3, scanCd = 0, mode = 0, lastWave = 1, byV = [0, 0, 0], banner = "", bannerT = -9;
@@ -48,7 +48,7 @@ export default function Outbreak() {
     const infect = (i: number, v: number) => { const n = nodes[i]!; n.st = 1; n.v = v; n.hp = v === 1 ? 2 : 1; n.sp = interval(v) * 0.7 * (n.k === 5 ? 0.6 : 1); n.fl = clock; burst(n.x, n.y, VC[v]!, 14); ripples.push({ x: n.x, y: n.y, t: clock, c: VC[v]! }); if (clock - snT > 0.25) { snT = clock; pg.inject(); } if (!demo) tipSet(`${VN[v]} spotted on a ${KN[n.k]!.toLowerCase()}. Click it to clean it. Patch its neighbours to stop the spread.`, false); };
     const seed = () => { const w = wave(), v = w >= 5 && Math.random() < 0.22 ? 2 : w >= 3 && Math.random() < 0.28 ? 1 : 0; const pool = nodes.map((_, i) => i).filter((i) => nodes[i]!.st === 0 && nodes[i]!.imm <= 0 && nodes[i]!.k !== 3); if (!pool.length) return; const b = pick(pool); pulses.push({ a: -1, b, t: 0, v }); };
     const pick = <T,>(a: T[]): T => a[Math.floor(Math.random() * a.length)]!;
-    const reset = () => { snd.start(); build(); run = true; over = false; demo = false; clock = 0; score = 0; integrity = 100; charges = 4; isoC = 3; scanC = 3; mode = 0; lastWave = 1; byV = [0, 0, 0]; combo = 0; cleaned = 0; seedT = 1.2; scanT = 6; tInf = 0; reason = ""; tipSet("Click a red machine to clean it. Click a healthy one to patch it (blue shield) so the worm cannot jump in.", true); };
+    const reset = () => { snd.start(); build(); run = true; over = false; demo = false; clock = 0; flashI = -9; comboT = -9; bannerT = -9; snT = -9; score = 0; integrity = 100; charges = 4; isoC = 3; scanC = 3; mode = 0; lastWave = 1; byV = [0, 0, 0]; combo = 0; cleaned = 0; seedT = 1.2; scanT = 6; tInf = 0; reason = ""; tipSet("Click a red machine to clean it. Click a healthy one to patch it (blue shield) so the worm cannot jump in.", true); };
     api.current.start = reset;
     const clean = (i: number) => {
       const n = nodes[i]!; if (n.v === 2 && scan <= 0) return; n.hp--; n.fl = clock; burst(n.x, n.y, "#ffffff", 6);
@@ -70,7 +70,7 @@ export default function Outbreak() {
     const end = (r: string) => { over = true; run = false; reason = r; shake = 1; sg.shatter(); const s = Math.round(score + clock * 2); score = s; if (s > best) { best = s; try { localStorage.setItem("nexus-outbreak-best", String(s)); } catch { /* ignore */ } } for (const n of nodes) if (n.k === 3) burst(n.x, n.y, "#ff4d6d", 50); };
 
     const frame = (now: number) => {
-      raf = requestAnimationFrame(frame); const dt = Math.min(0.05, (now - last) / 1000); last = now; if (!vis || document.hidden) return; clock += dt;
+      raf = requestAnimationFrame(frame); if (now - last < 12) return; const dt = Math.min(0.05, (now - last) / 1000); last = now; if (!vis || document.hidden) return; clock += dt;
       if (shake > 0) shake = Math.max(0, shake - dt * 2);
       if (run || demo) {
         const live = run && !over;
@@ -104,7 +104,7 @@ export default function Outbreak() {
       nodes.forEach((n, i) => {
         const big = n.k === 3, R = big ? 25 : 17, inf = n.st === 1, hidden = inf && n.v === 2 && scan <= 0, col = n.iso > 0 ? "#8a96ad" : inf ? (hidden ? "#7a4a9a" : VC[n.v]!) : n.imm > 0 ? "#4aa8ff" : "#38e8d0";
         ctx.save(); ctx.translate(n.x + (inf && !hidden ? (Math.random() - 0.5) * 2.2 : 0), n.y + (inf && !hidden ? (Math.random() - 0.5) * 2.2 : 0));
-        ctx.shadowColor = col; ctx.shadowBlur = inf ? 18 + 8 * Math.sin(clock * 8 + n.ph) : big ? 20 : 10; const g = ctx.createRadialGradient(0, -R / 3, 2, 0, 0, R); g.addColorStop(0, inf ? "#401018" : "#0e2a3a"); g.addColorStop(1, inf ? "#1a0509" : "#06121e"); ctx.fillStyle = g; ctx.strokeStyle = col; ctx.lineWidth = big ? 3 : 2.2; ctx.beginPath(); ctx.arc(0, 0, R, 0, 6.3); ctx.fill(); ctx.stroke(); ctx.shadowBlur = 0;
+        ctx.shadowColor = col; ctx.shadowBlur = inf ? 12 : big ? 14 : 5; const g = ctx.createRadialGradient(0, -R / 3, 2, 0, 0, R); g.addColorStop(0, inf ? "#401018" : "#0e2a3a"); g.addColorStop(1, inf ? "#1a0509" : "#06121e"); ctx.fillStyle = g; ctx.strokeStyle = col; ctx.lineWidth = big ? 3 : 2.2; ctx.beginPath(); ctx.arc(0, 0, R, 0, 6.3); ctx.fill(); ctx.stroke(); ctx.shadowBlur = 0;
         ctx.strokeStyle = col; ctx.fillStyle = col; ctx.lineWidth = 1.8; const s = big ? 1.5 : 1;
         if (n.k === 0) { ctx.strokeRect(-7 * s, -6 * s, 14 * s, 9 * s); ctx.beginPath(); ctx.moveTo(-10 * s, 6 * s); ctx.lineTo(10 * s, 6 * s); ctx.stroke(); }
         else if (n.k === 1) { for (let q = 0; q < 3; q++) ctx.strokeRect(-8 * s, (-9 + q * 6.5) * s, 16 * s, 5 * s); }

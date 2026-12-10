@@ -103,7 +103,7 @@ export default function NetTopo({ online, svcs, probeN, probeMs, kb, onFault }: 
 
   useEffect(() => {
     const c = cv.current; if (!c) return; const ctx = c.getContext("2d"); if (!ctx) return;
-    const dpr = Math.min(2, devicePixelRatio || 1);
+    const dpr = Math.min(1.5, devicePixelRatio || 1);
     const fit = () => { const r = c.getBoundingClientRect(); c.width = Math.max(2, r.width * dpr); c.height = Math.max(2, r.width * (H / W) * dpr); };
     fit(); addEventListener("resize", fit);
     let vis = true; const io = new IntersectionObserver(([e]) => { vis = !!e?.isIntersecting; }, { threshold: 0.05 }); io.observe(c);

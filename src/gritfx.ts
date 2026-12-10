@@ -10,12 +10,25 @@ function getNoise(): HTMLCanvasElement {
   x.putImageData(id, 0, 0); noise = c; return c;
 }
 
+const overlayCache = new Map<string, HTMLCanvasElement>();
+const patCache = new WeakMap<CanvasRenderingContext2D, CanvasPattern>();
 export function grit(ctx: CanvasRenderingContext2D, W: number, H: number, o: { grain?: number; scan?: number; vig?: number } = {}) {
   const grain = o.grain ?? 0.1, scan = o.scan ?? 0.06, vig = o.vig ?? 0.55;
-  const pat = ctx.createPattern(getNoise(), "repeat");
+  let pat = patCache.get(ctx); if (!pat) { const p = ctx.createPattern(getNoise(), "repeat"); if (p) { patCache.set(ctx, p); pat = p; } }
   if (pat && grain > 0) { ctx.save(); ctx.globalAlpha = grain; ctx.fillStyle = pat; ctx.translate(-Math.random() * 128, -Math.random() * 128); ctx.fillRect(0, 0, W + 128, H + 128); ctx.restore(); }
-  if (scan > 0) { ctx.save(); ctx.fillStyle = `rgba(0,0,0,${scan})`; for (let y = 0; y < H; y += 3) ctx.fillRect(0, y, W, 1); ctx.restore(); }
-  if (vig > 0) { ctx.save(); const g = ctx.createRadialGradient(W / 2, H / 2, H * 0.32, W / 2, H / 2, Math.max(W, H) * 0.68); g.addColorStop(0, "rgba(0,0,0,0)"); g.addColorStop(1, `rgba(0,0,0,${vig})`); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H); ctx.restore(); }
+  /* scanlines and vignette never change, so they are drawn once into a cached layer and stamped in a single call */
+  if (scan > 0 || vig > 0) {
+    const s = ctx.getTransform().a || 1, key = `${W}|${H}|${Math.round(s * 100)}|${scan}|${vig}`;
+    let oc = overlayCache.get(key);
+    if (!oc) {
+      oc = document.createElement("canvas"); oc.width = Math.max(1, Math.ceil(W * s)); oc.height = Math.max(1, Math.ceil(H * s)); const x = oc.getContext("2d")!; x.scale(s, s);
+      if (scan > 0) { x.fillStyle = `rgba(0,0,0,${scan})`; for (let y = 0; y < H; y += 3) x.fillRect(0, y, W, 1); }
+      if (vig > 0) { const g = x.createRadialGradient(W / 2, H / 2, H * 0.32, W / 2, H / 2, Math.max(W, H) * 0.68); g.addColorStop(0, "rgba(0,0,0,0)"); g.addColorStop(1, `rgba(0,0,0,${vig})`); x.fillStyle = g; x.fillRect(0, 0, W, H); }
+      if (overlayCache.size > 16) overlayCache.delete(overlayCache.keys().next().value as string);
+      overlayCache.set(key, oc);
+    }
+    ctx.drawImage(oc, 0, 0, W, H);
+  }
 }
 
 type Ember = { x: number; y: number; vx: number; vy: number; l: number; s: number; ph: number };

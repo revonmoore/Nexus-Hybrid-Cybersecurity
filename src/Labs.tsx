@@ -84,7 +84,7 @@ export function DosLab() {
   const [mit, setMit] = useState(true); const [info, setInfo] = useState({ rate: 0, served: 0, state: "Normal", dropped: 0 });
   st.current.mit = mit;
   useEffect(() => {
-    const c = cv.current!; const ctx = c.getContext("2d")!; const dpr = Math.min(2, devicePixelRatio || 1);
+    const c = cv.current!; const ctx = c.getContext("2d")!; const dpr = Math.min(1.5, devicePixelRatio || 1);
     const fit = () => { const r = c.getBoundingClientRect(); c.width = r.width * dpr; c.height = 260 * dpr; }; fit(); addEventListener("resize", fit);
     const N = 120; const rate: number[] = Array(N).fill(45), served: number[] = Array(N).fill(45); let mean = 45, vr = 30, flagged = false, drop = 0, vis = true, last = 0, raf = 0;
     const io = new IntersectionObserver(([e]) => { vis = !!e?.isIntersecting; }); io.observe(c);

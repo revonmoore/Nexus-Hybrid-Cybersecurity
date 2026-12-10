@@ -61,7 +61,7 @@ export function AttackLab() {
 
   useEffect(() => {
     const c = cv.current!; const ctx = c.getContext("2d")!; const W = 900, H = 300;
-    const fit = () => { const dpr = Math.min(2, devicePixelRatio || 1); const r = c.getBoundingClientRect(); c.width = Math.max(2, r.width * dpr); c.height = Math.max(2, (r.width * H) / W * dpr); return c.width / W; };
+    const fit = () => { const dpr = Math.min(1.5, devicePixelRatio || 1); const r = c.getBoundingClientRect(); c.width = Math.max(2, r.width * dpr); c.height = Math.max(2, (r.width * H) / W * dpr); return c.width / W; };
     let sc = fit(); const rs = () => { sc = fit(); }; addEventListener("resize", rs);
     let vis = true; const io = new IntersectionObserver(([e]) => { vis = !!e?.isIntersecting; }, { threshold: 0.1 }); io.observe(c);
     type P = { x: number; y: number; vx: number; vy: number; col: string; big: boolean; fromRef?: boolean; cut: boolean };
@@ -70,7 +70,7 @@ export function AttackLab() {
     const refl = Array.from({ length: 8 }, (_, i) => ({ x: 330 + (i % 2) * 70, y: 30 + i * 32 }));
     const SX = 660, SY = 150;
     const frame = (now: number) => {
-      raf = requestAnimationFrame(frame); const dt = Math.min(0.05, (now - last) / 1000); last = now; clock += dt;
+      raf = requestAnimationFrame(frame); if (now - last < 12) return; const dt = Math.min(0.05, (now - last) / 1000); last = now; clock += dt;
       if (!vis || document.hidden) return;
       const { atk: a, on: d, m } = st.current; const red = a ? reduce(a, d) : 0;
       // meter targets

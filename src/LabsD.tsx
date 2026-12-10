@@ -6,7 +6,7 @@ import { Frame } from "./LabFrame";
    Everything here runs in the browser; the numbers are generated randomly every game. */
 
 const W = 1000, H = 560;
-const fit = (c: HTMLCanvasElement) => { const dpr = Math.min(2, devicePixelRatio || 1); const r = c.getBoundingClientRect(); c.width = Math.max(2, r.width * dpr); c.height = Math.max(2, (r.width * H) / W * dpr); return c.width / W; };
+const fit = (c: HTMLCanvasElement) => { const dpr = Math.min(1.5, devicePixelRatio || 1); const r = c.getBoundingClientRect(); c.width = Math.max(2, r.width * dpr); c.height = Math.max(2, (r.width * H) / W * dpr); return c.width / W; };
 const rnd = (a: number, b: number) => a + Math.floor(Math.random() * (b - a + 1));
 const WEIGHTS = [128, 64, 32, 16, 8, 4, 2, 1];
 const MASKS: Record<number, number> = { 25: 128, 26: 192, 27: 224, 28: 240, 29: 248, 30: 252 };

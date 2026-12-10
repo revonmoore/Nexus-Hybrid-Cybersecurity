@@ -11,19 +11,19 @@ const SX = GX + (SC0 + 1) * CS, SY = GY + (SR0 + 1) * CS;
 const mono = "'JetBrains Mono',ui-monospace,monospace";
 /* tools: 0 wall, 1 WAF, 2 CSP, 3 Rate limit, 4 MFA */
 const TOOLS = [
-  { k: "Wall", col: "#8aa0c0", cost: 15, hp: [100, 220, 400], what: "Attackers must chew through it", weak: -1 },
-  { k: "WAF", col: "#4aa8ff", cost: 30, hp: [90, 140, 200], what: "Rapid fire. Shreds SQL injection", weak: 0, dmg: 6, cd: 0.3, rng: 150 },
-  { k: "CSP", col: "#c06bff", cost: 55, hp: [90, 140, 200], what: "Long range. Shreds XSS scripts", weak: 1, dmg: 16, cd: 0.8, rng: 190 },
-  { k: "Rate limit", col: "#ffb020", cost: 70, hp: [90, 140, 200], what: "Area damage and slows. Shreds floods", weak: 2, dmg: 5, cd: 0.6, rng: 130 },
-  { k: "MFA", col: "#ff6b4a", cost: 85, hp: [90, 140, 200], what: "Slow, heavy hits. Shreds brute force", weak: 3, dmg: 70, cd: 2, rng: 230 },
+  { k: "Wall", col: "#8aa0c0", cost: 15, hp: [120, 264, 480], what: "Attackers must chew through it", weak: -1 },
+  { k: "WAF", col: "#4aa8ff", cost: 30, hp: [110, 170, 240], what: "Rapid fire. Shreds SQL injection", weak: 0, dmg: 7, cd: 0.3, rng: 150 },
+  { k: "CSP", col: "#c06bff", cost: 55, hp: [110, 170, 240], what: "Long range. Shreds XSS scripts", weak: 1, dmg: 19, cd: 0.8, rng: 190 },
+  { k: "Rate limit", col: "#ffb020", cost: 70, hp: [110, 170, 240], what: "Area damage and slows. Shreds floods", weak: 2, dmg: 6, cd: 0.6, rng: 130 },
+  { k: "MFA", col: "#ff6b4a", cost: 85, hp: [110, 170, 240], what: "Slow, heavy hits. Shreds brute force", weak: 3, dmg: 84, cd: 2, rng: 230 },
 ];
 /* enemy kinds: 0 SQL injection, 1 XSS, 2 flood bot, 3 brute force, 4 zero-day boss */
 const EN = [
   { k: "SQL injection", col: "#ff4d6d", cat: 0, hp: 45, sp: 55, dps: 12, s: 11, cost: 2, rew: 6, ranged: 0 },
   { k: "XSS script", col: "#c06bff", cat: 1, hp: 36, sp: 42, dps: 9, s: 11, cost: 3, rew: 8, ranged: 140 },
   { k: "Flood bot", col: "#ffb020", cat: 2, hp: 16, sp: 78, dps: 6, s: 7, cost: 3, rew: 3, ranged: 0 },
-  { k: "Brute force", col: "#ff7a45", cat: 3, hp: 220, sp: 34, dps: 30, s: 15, cost: 6, rew: 14, ranged: 0 },
-  { k: "Zero-day", col: "#ffe066", cat: 4, hp: 1400, sp: 26, dps: 55, s: 24, cost: 30, rew: 80, ranged: 0 },
+  { k: "Brute force", col: "#ff7a45", cat: 3, hp: 170, sp: 34, dps: 30, s: 15, cost: 6, rew: 14, ranged: 0 },
+  { k: "Zero-day", col: "#ffe066", cat: 4, hp: 1000, sp: 26, dps: 55, s: 24, cost: 30, rew: 80, ranged: 0 },
   { k: "Ransomware", col: "#ff3df0", cat: 5, hp: 90, sp: 40, dps: 10, s: 12, cost: 5, rew: 12, ranged: 0 },
 ];
 type S = { t: number; lvl: number; hp: number; r: number; c: number; cd: number; ang: number; fl: number; paid: number; lock: number };
@@ -45,7 +45,7 @@ export function Fortress() {
 
   useEffect(() => {
     const c = cv.current!, ctx = c.getContext("2d")!;
-    let sc = 1; const fit = () => { const dpr = Math.min(2, devicePixelRatio || 1), r = c.getBoundingClientRect(); c.width = Math.max(2, r.width * dpr); c.height = Math.max(2, (r.width * H) / W * dpr); sc = c.width / W; }; fit(); addEventListener("resize", fit);
+    let sc = 1; const fit = () => { const dpr = Math.min(1.5, devicePixelRatio || 1), r = c.getBoundingClientRect(); c.width = Math.max(2, r.width * dpr); c.height = Math.max(2, (r.width * H) / W * dpr); sc = c.width / W; }; fit(); addEventListener("resize", fit);
     let vis = true; const io = new IntersectionObserver(([e]) => { vis = !!e?.isIntersecting; }); io.observe(c);
     let grid: (S | null)[][] = Array.from({ length: ROWS }, () => Array<S | null>(COLS).fill(null)), en: E[] = [], plan: Pl[] = [], queue: Pl[] = [], bms: Bm[] = [], pts: Pt[] = [], pops: { x: number; y: number; t: number; txt: string; c: string }[] = [];
     let phase = "idle", wave = 1, credits = 0, patches = 0, hp = 100, score = 0, kills = 0, tool = 1, sel: S | "srv" | null = null, speed = 1, clock = 0, spT = 0, id = 0, tip = "", good = true, reason = "", best = bestGet(), last = performance.now(), hudT = 0, raf = 0, hover = { r: -1, c: -1 }, shake = 0, flashS = -9, sndT = 0, hitT = 0, banner = "", bannerT = -9;
@@ -61,7 +61,7 @@ export function Fortress() {
       p.sort(() => Math.random() - 0.5); const gapT = Math.max(0.3, 0.95 - w * 0.04); p.forEach((q, i) => { q.t = i * gapT * (0.6 + Math.random() * 0.8); }); return p;
     };
     const planText = (p: Pl[]) => { const n = [0, 0, 0, 0, 0, 0]; for (const q of p) n[q.kind]!++; return n.map((v, i) => (v ? `${v}× ${EN[i]!.k}` : "")).filter(Boolean).join(" · "); };
-    const reset = () => { snd.start(); grid = Array.from({ length: ROWS }, () => Array<S | null>(COLS).fill(null)); en = []; bms = []; pts = []; pops = []; queue = []; wave = 1; credits = 300; patches = 2; hp = 100; score = 0; kills = 0; tool = 1; sel = null; speed = 1; clock = 0; reason = ""; phase = "build"; plan = makePlan(1); tipSet("BUILD PHASE: spend credits on walls and weapons around the server, then press Start wave. Damage stays, so build in layers."); };
+    const reset = () => { snd.start(); grid = Array.from({ length: ROWS }, () => Array<S | null>(COLS).fill(null)); en = []; bms = []; pts = []; pops = []; queue = []; wave = 1; credits = 400; patches = 2; hp = 100; score = 0; kills = 0; tool = 1; sel = null; speed = 1; clock = 0; flashS = -9; sndT = -9; hitT = -9; bannerT = -9; reason = ""; phase = "build"; plan = makePlan(1); tipSet("BUILD PHASE: spend credits on walls and weapons around the server, then press Start wave. Damage stays, so build in layers."); };
     api.current.start = reset;
     const place = (r: number, cc: number) => {
       const T = TOOLS[tool]!; if (credits < T.cost) { tipSet(`Not enough credits for a ${T.k} (${T.cost}).`, false); sg.miss(); return; }
@@ -101,7 +101,7 @@ export function Fortress() {
       const p = cellXY(s.r, s.c), T = TOOLS[s.t]!, x = p.x - CS / 2, y = p.y - CS / 2, mh = maxHp(s), frac = s.hp / mh, lc = s.lvl === 3 ? "#ffe066" : s.lvl === 2 ? "#7ff3ea" : T.col;
       ctx.save();
       if (s.t === 0) { const g = ctx.createLinearGradient(x, y, x, y + CS); g.addColorStop(0, "#5a6e8c"); g.addColorStop(1, "#2c394e"); ctx.fillStyle = g; ctx.beginPath(); ctx.roundRect(x + 2, y + 2, CS - 4, CS - 4, 5); ctx.fill(); ctx.strokeStyle = s.lvl > 1 ? lc : "#8aa0c0"; ctx.lineWidth = s.lvl > 1 ? 2.5 : 1.5; ctx.stroke(); ctx.fillStyle = "rgba(255,255,255,.35)"; for (const [dx, dy] of [[7, 7], [CS - 7, 7], [7, CS - 7], [CS - 7, CS - 7]]) { ctx.beginPath(); ctx.arc(x + dx!, y + dy!, 1.6, 0, 6.3); ctx.fill(); } if (s.lvl > 1) { ctx.strokeStyle = "rgba(255,255,255,.18)"; ctx.beginPath(); ctx.moveTo(x + 6, y + CS / 2); ctx.lineTo(x + CS - 6, y + CS / 2); ctx.stroke(); } }
-      else { ctx.fillStyle = "#101a2e"; ctx.beginPath(); ctx.roundRect(x + 2, y + 2, CS - 4, CS - 4, 6); ctx.fill(); ctx.strokeStyle = "#3b4d6b"; ctx.lineWidth = 1.5; ctx.stroke(); ctx.shadowColor = T.col; ctx.shadowBlur = 8; ctx.fillStyle = T.col; ctx.strokeStyle = lc; ctx.lineWidth = 2; ctx.beginPath(); for (let i = 0; i < 6; i++) { const a = Math.PI / 3 * i; ctx.lineTo(p.x + Math.cos(a) * 14, p.y + Math.sin(a) * 14); } ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.shadowBlur = 0; ctx.strokeStyle = "#e9f1ff"; ctx.lineWidth = 3.5; ctx.lineCap = "round"; ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(p.x + Math.cos(s.ang) * 17, p.y + Math.sin(s.ang) * 17); ctx.stroke(); icon(s.t, p.x, p.y, 0.8, "rgba(8,10,22,.8)"); for (let i = 0; i < s.lvl; i++) { ctx.fillStyle = "#ffe066"; ctx.fillRect(x + 6 + i * 6, y + CS - 8, 4, 4); } }
+      else { ctx.fillStyle = "#101a2e"; ctx.beginPath(); ctx.roundRect(x + 2, y + 2, CS - 4, CS - 4, 6); ctx.fill(); ctx.strokeStyle = "#3b4d6b"; ctx.lineWidth = 1.5; ctx.stroke(); ctx.shadowBlur = 0; ctx.fillStyle = T.col; ctx.strokeStyle = lc; ctx.lineWidth = 2; ctx.beginPath(); for (let i = 0; i < 6; i++) { const a = Math.PI / 3 * i; ctx.lineTo(p.x + Math.cos(a) * 14, p.y + Math.sin(a) * 14); } ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.shadowBlur = 0; ctx.strokeStyle = "#e9f1ff"; ctx.lineWidth = 3.5; ctx.lineCap = "round"; ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(p.x + Math.cos(s.ang) * 17, p.y + Math.sin(s.ang) * 17); ctx.stroke(); icon(s.t, p.x, p.y, 0.8, "rgba(8,10,22,.8)"); for (let i = 0; i < s.lvl; i++) { ctx.fillStyle = "#ffe066"; ctx.fillRect(x + 6 + i * 6, y + CS - 8, 4, 4); } }
       if (frac < 0.55) { ctx.strokeStyle = "rgba(0,0,0,.7)"; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.moveTo(x + 8, y + 5); ctx.lineTo(x + 18, y + 17); ctx.lineTo(x + 13, y + 27); ctx.stroke(); if (frac < 0.28) { ctx.beginPath(); ctx.moveTo(x + 31, y + 6); ctx.lineTo(x + 23, y + 20); ctx.lineTo(x + 30, y + 33); ctx.stroke(); } }
       if (s.lock > 0) { ctx.fillStyle = "rgba(255,61,240,.28)"; ctx.fillRect(x + 2, y + 2, CS - 4, CS - 4); ctx.strokeStyle = "#ff3df0"; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.moveTo(x + 8, y + 8); ctx.lineTo(x + CS - 8, y + CS - 8); ctx.moveTo(x + CS - 8, y + 8); ctx.lineTo(x + 8, y + CS - 8); ctx.stroke(); }
       if (clock - s.fl < 0.12) { ctx.fillStyle = "rgba(255,255,255,.5)"; ctx.fillRect(x + 2, y + 2, CS - 4, CS - 4); }
@@ -111,7 +111,7 @@ export function Fortress() {
     };
 
     const frame = (now: number) => {
-      raf = requestAnimationFrame(frame); const rdt = Math.min(0.05, (now - last) / 1000); last = now; if (!vis || document.hidden) return; clock += rdt; const dt = rdt * speed;
+      raf = requestAnimationFrame(frame); if (now - last < 12) return; const rdt = Math.min(0.05, (now - last) / 1000); last = now; if (!vis || document.hidden) return; clock += rdt; const dt = rdt * speed;
       if (shake > 0) shake = Math.max(0, shake - rdt * 2);
       if (phase === "fight") {
         spT += dt; const dm = 1 + 0.04 * (wave - 1); while (queue.length && queue[0]!.t <= spT) spawnAt(queue.shift()!);
@@ -127,11 +127,11 @@ export function Fortress() {
         for (const s of structs) { if (s.t === 0 || !grid[s.r]![s.c]) continue; const T = TOOLS[s.t]!, p = cellXY(s.r, s.c), rng = T.rng! * (1 + 0.1 * (s.lvl - 1)); s.cd -= dt; if (s.lock > 0) { s.lock -= dt; continue; }
           let t: E | null = null, bd = rng; for (const e of en) { const d = Math.hypot(e.x - p.x, e.y - p.y); if (d < bd) { bd = d; t = e; } }
           if (t) s.ang = Math.atan2(t.y - p.y, t.x - p.x);
-          if (t && s.cd <= 0) { s.cd = T.cd! / (1 + 0.15 * (s.lvl - 1)); const mul = (1 + 0.4 * (s.lvl - 1)) * (t.kind === T.weak ? 2.2 : 1); const dmg = T.dmg! * mul;
+          if (t && s.cd <= 0) { s.cd = T.cd! / (1 + 0.15 * (s.lvl - 1)); const mul = (1 + 0.5 * (s.lvl - 1)) * (t.kind === T.weak ? 2.2 : 1); const dmg = T.dmg! * mul;
             if (s.t === 3) { for (const e of [...en]) if (Math.hypot(e.x - t.x, e.y - t.y) < 58) { e.hp -= dmg * (e.kind === T.weak ? 1 : 1); e.slow = 1.6; e.fl = clock; if (e.hp <= 0) kill(e); } bms.push({ x0: p.x, y0: p.y, x1: t.x, y1: t.y, col: T.col, t: clock, ring: 58 }); }
             else { t.hp -= dmg; t.fl = clock; bms.push({ x0: p.x, y0: p.y, x1: t.x, y1: t.y, col: T.col, t: clock, ring: 0 }); if (t.hp <= 0) kill(t); }
             if (clock - sndT > 0.07) { sndT = clock; sg.zap(s.t - 1, false); } } }
-        if (phase === "fight" && !queue.length && !en.length) { phase = "build"; credits += 40 + wave * 8; patches = Math.min(4, patches + 2); score += 100 * wave; sg.streak(); banner = `WAVE ${wave} CLEARED`; bannerT = clock; wave++; plan = makePlan(wave); tipSet(`WAVE CLEARED: +${40 + (wave - 1) * 8} credits, +2 repair patches (max 4). Rebuild, upgrade and repair, then start the next wave.`); }
+        if (phase === "fight" && !queue.length && !en.length) { phase = "build"; credits += 55 + wave * 10; patches = Math.min(4, patches + 2); score += 100 * wave; sg.streak(); banner = `WAVE ${wave} CLEARED`; bannerT = clock; wave++; plan = makePlan(wave); tipSet(`WAVE CLEARED: +${55 + (wave - 1) * 10} credits, +2 repair patches (max 4). Rebuild, upgrade and repair, then start the next wave.`); }
       }
       bms = bms.filter((b) => clock - b.t < 0.14); for (const q of pts) { q.x += q.vx * rdt; q.y += q.vy * rdt; q.vx *= 0.96; q.vy *= 0.96; q.l -= rdt; } pts = pts.filter((q) => q.l > 0); if (pts.length > 300) pts = pts.slice(-300); pops = pops.filter((p) => clock - p.t < 1);
       if (performance.now() - hudT > 150) { hudT = performance.now(); setH({ score: Math.round(score), best, wave, credits, patches, hp: Math.round(hp), phase, tool, sel: selInfo(), tip, good, plan: planText(plan), speed, over: phase === "over", reason, kills }); }
@@ -149,7 +149,7 @@ export function Fortress() {
       { const hc = hp > 60 ? "#3dffa0" : hp > 30 ? "#ffd24a" : "#ff4d6d"; ctx.save(); ctx.shadowColor = hc; ctx.shadowBlur = clock - flashS < 0.25 ? 40 : 18 + 6 * Math.sin(clock * 3); ctx.fillStyle = clock - flashS < 0.25 ? "#3a0f1a" : "#0b1830"; ctx.strokeStyle = hc; ctx.lineWidth = 3; ctx.beginPath(); ctx.roundRect(GX + SC0 * CS + 3, GY + SR0 * CS + 3, CS * 2 - 6, CS * 2 - 6, 10); ctx.fill(); ctx.stroke(); ctx.restore(); ctx.strokeStyle = hc; ctx.lineWidth = 2; for (let i = 0; i < 3; i++) ctx.strokeRect(SX - 18, SY - 22 + i * 15, 36, 11); ctx.fillStyle = hc; for (let i = 0; i < 3; i++) { ctx.beginPath(); ctx.arc(SX + 12, SY - 16.5 + i * 15, 2, 0, 6.3); ctx.fill(); }
         ctx.strokeStyle = hc; ctx.globalAlpha = 0.7; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(SX, SY, CS + 6, -Math.PI / 2, -Math.PI / 2 + 6.283 * hp / 100); ctx.stroke(); ctx.globalAlpha = 1; if (sel === "srv") { ctx.strokeStyle = "#fff"; ctx.lineWidth = 2; ctx.setLineDash([5, 4]); ctx.lineDashOffset = -clock * 20; ctx.strokeRect(GX + SC0 * CS - 1, GY + SR0 * CS - 1, CS * 2 + 2, CS * 2 + 2); ctx.setLineDash([]); } if (hp < 60) { ctx.strokeStyle = "rgba(255,255,255,.5)"; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(SX - 8, SY - 38); ctx.lineTo(SX - 2, SY - 10); ctx.lineTo(SX - 12, SY + 12); ctx.stroke(); } }
       for (const e of en) { const E = EN[e.kind]!; if (e.kind === 4) { ctx.strokeStyle = E.col; ctx.globalAlpha = 0.5; ctx.lineWidth = 2; ctx.setLineDash([6, 8]); ctx.lineDashOffset = -clock * 30; ctx.beginPath(); ctx.arc(e.x, e.y, E.s + 12, 0, 6.3); ctx.stroke(); ctx.setLineDash([]); ctx.globalAlpha = 1; } enemy(ctx, E.cat, e.x, e.y, E.s, E.col, clock); if (clock - e.fl < 0.1) { ctx.fillStyle = "rgba(255,255,255,.55)"; ctx.beginPath(); ctx.arc(e.x, e.y, E.s, 0, 6.3); ctx.fill(); } if (e.hp < e.max - 0.5) hpBar(e.x - 13, e.y - E.s - 9, 26, e.hp / e.max); if (e.slow > 0) { ctx.strokeStyle = "#ffb020"; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(e.x, e.y, E.s + 4, 0, 6.3); ctx.stroke(); } }
-      for (const b of bms) { const k = 1 - (clock - b.t) / 0.14; ctx.save(); ctx.globalAlpha = k; ctx.strokeStyle = b.col; ctx.shadowColor = b.col; ctx.shadowBlur = 10; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.moveTo(b.x0, b.y0); ctx.lineTo(b.x1, b.y1); ctx.stroke(); if (b.ring) { ctx.beginPath(); ctx.arc(b.x1, b.y1, b.ring * (1 - k * 0.5), 0, 6.3); ctx.stroke(); } ctx.restore(); }
+      for (const b of bms) { const k = 1 - (clock - b.t) / 0.14; ctx.save(); ctx.globalAlpha = k; ctx.strokeStyle = b.col; ctx.shadowColor = b.col; ctx.shadowBlur = bms.length > 10 ? 0 : 8; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.moveTo(b.x0, b.y0); ctx.lineTo(b.x1, b.y1); ctx.stroke(); if (b.ring) { ctx.beginPath(); ctx.arc(b.x1, b.y1, b.ring * (1 - k * 0.5), 0, 6.3); ctx.stroke(); } ctx.restore(); }
       for (const q of pts) { ctx.globalAlpha = Math.max(0, q.l * 2); ctx.fillStyle = q.c; ctx.fillRect(q.x, q.y, 3, 3); } ctx.globalAlpha = 1;
       for (const p of pops) { const k = clock - p.t; ctx.globalAlpha = Math.max(0, 1 - k); ctx.fillStyle = p.c; ctx.font = `800 13px ${mono}`; ctx.textAlign = "center"; ctx.fillText(p.txt, p.x, p.y - k * 24); } ctx.globalAlpha = 1;
       /* top strip */

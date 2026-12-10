@@ -8,7 +8,7 @@ import { EnvKey, BugKey } from "./GameKey";
 
 const rnd = (n: number) => Math.floor(Math.random() * n);
 const shuf = <T,>(a: readonly T[]): T[] => { const b = [...a]; for (let i = b.length - 1; i > 0; i--) { const j = rnd(i + 1); [b[i], b[j]] = [b[j]!, b[i]!]; } return b; };
-const fitCanvas = (c: HTMLCanvasElement, w: number, h: number) => { const dpr = Math.min(2, devicePixelRatio || 1); const r = c.getBoundingClientRect(); c.width = Math.max(2, r.width * dpr); c.height = Math.max(2, (r.width * h) / w * dpr); return c.width / w; };
+const fitCanvas = (c: HTMLCanvasElement, w: number, h: number) => { const dpr = Math.min(1.5, devicePixelRatio || 1); const r = c.getBoundingClientRect(); c.width = Math.max(2, r.width * dpr); c.height = Math.max(2, (r.width * h) / w * dpr); return c.width / w; };
 
 /* ───────── Threat model game: defend the app, one threat at a time ───────── */
 type NodeId = "browser" | "admin" | "api" | "db";
@@ -89,7 +89,7 @@ export function ThreatGame() {
   const nextRef = useRef(() => {}); nextRef.current = () => { if (pickd) setI(i + 1); };
 
   useEffect(() => {
-    const c = cv.current!; const ctx = c.getContext("2d")!; let k = fitCanvas(c, TW, TH); const dprv = Math.min(2, devicePixelRatio || 1); const fz = (f: string) => f.replace(/(\d+(?:\.\d+)?)px/, (_m, n) => Math.max(Number(n), 8.5 / (k / dprv)).toFixed(1) + "px"); const rs = () => { k = fitCanvas(c, TW, TH); }; addEventListener("resize", rs);
+    const c = cv.current!; const ctx = c.getContext("2d")!; let k = fitCanvas(c, TW, TH); const dprv = Math.min(1.5, devicePixelRatio || 1); const fz = (f: string) => f.replace(/(\d+(?:\.\d+)?)px/, (_m, n) => Math.max(Number(n), 8.5 / (k / dprv)).toFixed(1) + "px"); const rs = () => { k = fitCanvas(c, TW, TH); }; addEventListener("resize", rs);
     let vis = true; const io = new IntersectionObserver(([e]) => { vis = !!e?.isIntersecting; }, { threshold: 0.1 }); io.observe(c);
     let clock = 0, last = performance.now(), raf = 0, shake = 0;
     let fx: { x: number; y: number; vx: number; vy: number; l: number; c: string }[] = [], rings: { x: number; y: number; c: string; l: number; m: number }[] = [], pops: { x: number; y: number; t: string; c: string; l: number }[] = [];
@@ -105,7 +105,7 @@ export function ThreatGame() {
       else { G.hurt[cu.node] = clock; delete G.shield[cu.node]; cracks[cu.node] = Array.from({ length: 6 }, () => { const a = Math.random() * 6.28; return [Math.cos(a) * 6, Math.sin(a) * 6, Math.cos(a) * (22 + Math.random() * 28) + (Math.random() - 0.5) * 12, Math.sin(a) * (22 + Math.random() * 28) + (Math.random() - 0.5) * 12]; }); rings.push({ x: P.x, y: P.y, c: "#ff4d6d", l: 0.7, m: 0.7 }, { x: P.x, y: P.y, c: "#ffb020", l: 0.5, m: 0.5 }); burst(P.x, P.y, "#ff4d6d", 44, 300); burst(P.x, P.y, "#ffb020", 20, 200); shake = 0.6; pops.push({ x: P.x, y: P.y - 84, t: "BREACH", c: "#ff4d6d", l: 1.2 }); }
     };
     const frame = (now: number) => {
-      raf = requestAnimationFrame(frame); const dt = Math.min(0.05, (now - last) / 1000); last = now; if (!vis || document.hidden) return; clock += dt;
+      raf = requestAnimationFrame(frame); if (now - last < 12) return; const dt = Math.min(0.05, (now - last) / 1000); last = now; if (!vis || document.hidden) return; clock += dt;
       const G = g.current, cu = G.cur;
       if (cu) { if (cu.st === "fly") { cu.t += dt; if (cu.t >= cu.T) { cu.st = "done"; arrive(cu, false); G.onTimeout(); } } else if (cu.st === "rush") { cu.rt += dt; if (cu.rt >= 0.38) { cu.st = "done"; arrive(cu, cu.ok); } } }
       for (const f of fx) { f.x += f.vx * dt; f.y += f.vy * dt; f.vx *= 0.97; f.vy *= 0.97; f.l -= dt; } fx = fx.filter((f) => f.l > 0);
