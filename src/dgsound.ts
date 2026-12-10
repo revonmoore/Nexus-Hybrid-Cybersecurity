@@ -8,6 +8,7 @@ let noiseBuf: AudioBuffer | null = null;
 let on = true;
 try { on = localStorage.getItem("nexus.dg.sound") !== "off"; } catch { /* storage blocked: keep sound on */ }
 const last: Record<string, number> = {};
+let rubN: { g: GainNode } | null = null;
 
 /* A short synthetic room: noise that fades out, slightly dulled so the tail is warm and not hissy. */
 function makeIR(a: AudioContext): AudioBuffer {
@@ -210,6 +211,22 @@ export const sg = {
       noise(0.015, v * 2.2, "bandpass", 900 + Math.random() * 900, 700, t, 0.15, 4);
     }
     shaped("sine", 62, 24, 1.2, 0.5, { delay: s + 0.3, attack: 0.02, wet: 0.5 });
+  },
+  /* rubbing: while attackers press against the firewall, a continuous scrape that wobbles like something dragged along a metal wall. n is how many are pressing (0 stops it) */
+  rub(n: number) {
+    const a = ctx();
+    if (!a || !master) { if (rubN) rubN.g.gain.value = 0; return; }
+    if (!rubN) {
+      if (!noiseBuf) { noiseBuf = a.createBuffer(1, a.sampleRate, a.sampleRate); const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; }
+      const s = a.createBufferSource(), f = a.createBiquadFilter(), tr = a.createGain(), g = a.createGain();
+      s.buffer = noiseBuf; s.loop = true; f.type = "bandpass"; f.Q.value = 3.5; f.frequency.value = 850; tr.gain.value = 0.55; g.gain.value = 0;
+      const l1 = a.createOscillator(), l1g = a.createGain(); l1.frequency.value = 5.3; l1g.gain.value = 320; l1.connect(l1g); l1g.connect(f.frequency);
+      const l2 = a.createOscillator(), l2g = a.createGain(); l2.frequency.value = 11.7; l2g.gain.value = 0.35; l2.connect(l2g); l2g.connect(tr.gain);
+      const l3 = a.createOscillator(), l3g = a.createGain(); l3.frequency.value = 2.1; l3g.gain.value = 180; l3.connect(l3g); l3g.connect(f.frequency);
+      s.connect(f); f.connect(tr); tr.connect(g); g.connect(master); send(a, g, 0.08);
+      s.start(); l1.start(); l2.start(); l3.start(); rubN = { g };
+    }
+    rubN.g.gain.setTargetAtTime(n > 0 ? Math.min(0.26, 0.1 + 0.035 * n) : 0, a.currentTime, 0.07);
   },
   wave() { tone(392, 392, 0.14, "triangle", 0.2); tone(523, 523, 0.14, "triangle", 0.2, 0.13); tone(659, 880, 0.3, "triangle", 0.22, 0.26); },
   surge() { for (let i = 0; i < 4; i++) tone(i % 2 ? 330 : 440, i % 2 ? 330 : 440, 0.13, "sawtooth", 0.12, i * 0.15); },
