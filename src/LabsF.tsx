@@ -3,6 +3,8 @@ import { Frame } from "./LabFrame";
 import { grit, Embers, orb, trail, type OrbKind } from "./gritfx";
 import { Shape } from "./OrbKey";
 import { dg as snd, sg, useSound } from "./dgsound";
+import { battlefield, flame, enemy } from "./gamestyle";
+import { EnemyShape } from "./GameKey";
 
 /* FIREWALL SIEGE: a real-time threat-model game.
    The six STRIDE threat families attack the firewall in waves, probing for a way through. Hit the matching
@@ -209,7 +211,7 @@ export function ThreatLive() {
       ctx.setTransform(sc, 0, 0, sc, 0, 0);
       ctx.save(); if (shake > 0) ctx.translate((Math.random() - 0.5) * 12 * shake, (Math.random() - 0.5) * 12 * shake);
       const bg = ctx.createLinearGradient(0, 0, W, 0); bg.addColorStop(0, "#1a0610"); bg.addColorStop(0.47, "#0a0f26"); bg.addColorStop(1, "#04121a"); ctx.fillStyle = bg; ctx.fillRect(-20, -20, W + 40, H + 40);
-      ctx.strokeStyle = "rgba(138,164,208,.08)"; ctx.lineWidth = 1; for (let x = 0; x < W; x += 40) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke(); } for (let y = 0; y < H; y += 40) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke(); }
+      ctx.strokeStyle = "rgba(138,164,208,.08)"; ctx.lineWidth = 1; for (let x = Math.ceil(WALL / 40) * 40; x < W; x += 40) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke(); } for (let y = 0; y < H; y += 40) { ctx.beginPath(); ctx.moveTo(WALL, y); ctx.lineTo(W, y); ctx.stroke(); } battlefield(ctx, WALL, H, clock);
       { const g1 = ctx.createRadialGradient(140, 270, 0, 140, 270, 420); g1.addColorStop(0, "rgba(255,40,80,.16)"); g1.addColorStop(1, "rgba(255,40,80,0)"); ctx.fillStyle = g1; ctx.fillRect(0, 0, WALL, H);
         const g2 = ctx.createRadialGradient(SX, SY, 0, SX, SY, 380); g2.addColorStop(0, "rgba(40,255,220,.16)"); g2.addColorStop(1, "rgba(40,255,220,0)"); ctx.fillStyle = g2; ctx.fillRect(WALL, 0, W - WALL, H);
         ctx.fillStyle = "rgba(190,215,255,.35)"; for (const d of dust) ctx.fillRect(d.x, d.y, d.r, d.r);
@@ -259,9 +261,9 @@ export function ThreatLive() {
         const cat = CATS[q.chain[q.step]!]!; const col = cat.col; const R = q.boss ? 40 : 24;
         let X = q.x, Y = q.y; if (q.state === "probe") { X += Math.sin(q.jit) * 3; Y += Math.cos(q.jit * 1.3) * 7; }
         if (q.state === "probe") { ctx.strokeStyle = "rgba(255,77,109,.55)"; ctx.lineWidth = 1.5; for (let k = 0; k < 4; k++) { ctx.beginPath(); ctx.moveTo(X + R, Y); ctx.lineTo(WALL, Y + (Math.random() - 0.5) * 70); ctx.stroke(); } }
-        const kd = KIND[q.chain[q.step]!]!; if (q.state === "in") trail(ctx, kd, X - 78, Y, X, Y, col, clock * 1000);
+        if (q.state === "in") flame(ctx, X - R * 0.5, Y, 62, col, clock);
         if (q.boss) { ctx.save(); ctx.translate(X, Y); ctx.strokeStyle = col; ctx.globalAlpha = 0.5; ctx.lineWidth = 2; ctx.setLineDash([6, 8]); ctx.lineDashOffset = -clock * 30; ctx.beginPath(); ctx.arc(0, 0, R + 18, 0, 7); ctx.stroke(); ctx.restore(); }
-        orb(ctx, kd, X, Y, R * (q.boss ? 0.6 : 0.46), col, clock * 1000, 0);
+        enemy(ctx, q.chain[q.step]!, X, Y, R * (q.boss ? 0.62 : 0.5), col, clock);
         ctx.save(); ctx.translate(X, Y);
         ctx.fillStyle = "rgba(6,8,22,.92)"; ctx.strokeStyle = col; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(R * 0.78, -R * 0.78, q.boss ? 13 : 10, 0, 7); ctx.fill(); ctx.stroke();
         ctx.fillStyle = col; ctx.font = `800 ${q.boss ? 15 : 12}px 'JetBrains Mono',monospace`; ctx.textAlign = "center"; ctx.fillText(cat.k, R * 0.78, -R * 0.78 + (q.boss ? 5 : 4));
@@ -313,7 +315,7 @@ export function ThreatLive() {
         <div className="ts-ctl">
           {CATS.map((c, i) => (
             <button key={c.k} onClick={() => api.current.fire(i)} style={{ "--c": c.col } as CSSProperties} className={h.cd[i]! > 0 ? "cool" : ""}>
-              <em>{i + 1}</em><svg className="ts-shape" viewBox="-12 -12 24 24" aria-hidden="true"><Shape k={KIND[i]!} c={c.col} /></svg><b>{c.ctl}</b><small>stops {c.name}</small>
+              <em>{i + 1}</em><svg className="ts-shape" viewBox="-12 -12 24 24" aria-hidden="true"><EnemyShape i={i} c={c.col} /></svg><b>{c.ctl}</b><small>stops {c.name}</small>
             </button>
           ))}
         </div>

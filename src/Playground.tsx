@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import "./playground.css";
 import { grit, Embers, orb, trail } from "./gritfx";
-import { OrbKey } from "./OrbKey";
+import { ChipKey } from "./GameKey";
+import { blueprint, protoChip, wireTrail } from "./gamestyle";
 import { dg as snd, pg, useSound } from "./dgsound";
 
 /* Interactive attack-and-defend simulation. It runs entirely in the visitor's browser: the packets, rates and
@@ -121,9 +122,8 @@ export default function Playground() {
       const s = c.width / W; ctx.setTransform(s, 0, 0, s, 0, 0); ctx.clearRect(0, 0, W, H);
       const prim = getComputedStyle(document.documentElement).getPropertyValue("--primary").trim() || "#00d8c8";
       ctx.lineWidth = 1.5;
-      // backdrop: faint grid of nodes and drifting data motes
-      ctx.fillStyle = "rgba(255,255,255,.06)"; for (let gx = 25; gx < W; gx += 50) for (let gy = 25; gy < H; gy += 50) ctx.fillRect(gx, gy, 1.6, 1.6);
-      for (let k = 0; k < 14; k++) { const mx = (k * 137 + clock * 0.012 * (1 + (k % 3))) % W, my = (k * 89) % H; ctx.fillStyle = `rgba(56,232,208,${0.06 + (k % 4) * 0.025})`; ctx.fillRect(mx, my, 2, 2); }
+      // backdrop: blueprint paper with a slow radar sweep around the server
+      blueprint(ctx, W, H, clock, SX, SY);
       // links
       ctx.strokeStyle = "rgba(255,255,255,.08)"; for (const y of CLY) { ctx.beginPath(); ctx.moveTo(CX, y); ctx.lineTo(FW, y); ctx.lineTo(SX, SY); ctx.stroke(); }
       for (const [, y] of SVC) { ctx.beginPath(); ctx.moveTo(SX, SY); ctx.lineTo(VX, y); ctx.stroke(); }
@@ -160,7 +160,7 @@ export default function Playground() {
         ctx.fillStyle = "#e9f1ff"; ctx.font = "700 12px Inter,system-ui,sans-serif"; ctx.textAlign = "center"; ctx.fillText(n.toUpperCase(), VX + 38, y + 4); }
       // packets (additive light so overlapping traffic burns bright)
       ctx.globalCompositeOperation = "lighter";
-      for (const p of pk) { const col = COL[p.kind]; { const bx = place({ ...p, u: Math.max(0, p.u - 38) }); trail(ctx, p.kind, bx[0], bx[1], p.px, p.py, col, clock); } orb(ctx, p.kind, p.px, p.py, p.kind === "dos" ? 3.4 : 4.6, col, clock);
+      for (const p of pk) { const col = COL[p.kind]; { const bx = place({ ...p, u: Math.max(0, p.u - 38) }); wireTrail(ctx, p.kind, bx[0], bx[1], p.px, p.py, col); } ctx.globalCompositeOperation = "source-over"; protoChip(ctx, p.kind, p.px, p.py, col, clock); ctx.globalCompositeOperation = "lighter";
         if (p.label && p.px < SX) { ctx.fillStyle = col; ctx.font = "600 11px ui-monospace,monospace"; ctx.textAlign = "left"; ctx.fillText(p.label, p.px + 8, p.py - 8); } }
       for (const q of sp) { ctx.globalAlpha = Math.max(0, q.life); ctx.fillStyle = q.c; ctx.fillRect(q.x, q.y, 2.5, 2.5); } ctx.globalAlpha = 1;
       ctx.globalCompositeOperation = "source-over";
@@ -199,7 +199,7 @@ export default function Playground() {
           <ul className="pg-log" aria-live="polite">{hud.log.map((l) => <li key={l.id} className={l.lv}>{l.msg}</li>)}</ul>
         </aside>
       </div>
-      <OrbKey items={[["ok", "Visitor", "#38e8d0"], ["dos", "Flood", "#ff3d8a"], ["scan", "Port scan", "#ffb020"], ["sqli", "SQL injection", "#ff4d6d"], ["xss", "XSS", "#d56bff"], ["bot", "Botnet beacon", "#ff7a45"]]} />
+      <ChipKey items={[["HTTP", "Visitor", "#38e8d0"], ["", "Flood", "#ff3d8a"], ["TCP", "Port scan", "#ffb020"], ["SQL", "SQL injection", "#ff4d6d"], ["JS", "XSS", "#d56bff"], ["C2", "Botnet beacon", "#ff7a45"]]} />
       <p className="pg-note">Simulation running in your browser. Nothing here touches a real network. Flip Defenses OFF and launch a flood to see what happens without protection.</p>
     </section>
   );
