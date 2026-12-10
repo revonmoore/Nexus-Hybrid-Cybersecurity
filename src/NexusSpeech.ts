@@ -3,7 +3,7 @@
 
 // Words that are spoken as words, not letter by letter.
 const AS_WORD: Record<string, string> = {
-  SCADA: "skay-duh", CRISPR: "crisper", ASIC: "ay-sick", FPGA: "F P G A", SQL: "sequel", JSON: "jay-son", YAML: "yammel",
+  NEXUS: "nexus", SCADA: "skay-duh", CRISPR: "crisper", ASIC: "ay-sick", FPGA: "F P G A", SQL: "sequel", JSON: "jay-son", YAML: "yammel",
   NIST: "nist", NASA: "nasa", LORA: "low-rah", LORAWAN: "low-rah wan", SIEM: "seem", SOAR: "sore", BIOS: "bye-oss",
   NAT: "nat", ARP: "arp", LAN: "lan", WAN: "wan", MAN: "man", PAN: "pan", GAN: "gan", DOS: "dos", DDOS: "dee-dos", RAM: "ram", ROM: "rom",
   PIN: "pin", WIFI: "why-fi", ROS: "ross", CAD: "cad", MODBUS: "mod-bus", ZIGBEE: "zig-bee", ONNX: "onyx", LIDAR: "lie-dar",

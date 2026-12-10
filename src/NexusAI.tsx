@@ -34,6 +34,7 @@ interface ChatMsg {
   clearConfirm?: boolean;
   suggestions?: string[];
   copied?: boolean;
+  full?: boolean; // speak the whole message aloud, not just the first part
 }
 
 type Reply = {
@@ -1330,6 +1331,10 @@ function getReplyCore(raw: string, page: Page, lastTopicKey: string | null): Rep
 const FALLBACK_PREFIX = "I am not sure";
 const isFallbackReply = (r: Reply) => r.text.startsWith(FALLBACK_PREFIX);
 
+// What NEXUS AI says about itself when someone asks it to speak or introduce itself
+const NEXUS_INTRO = "Hello, I am NEXUS AI, the virtual assistant for this website. If you have any questions about technology, feel free to ask. I will do my best to give you a clear answer, or point you to the right place on the site.";
+const INTRO_RE = /^(please |hey |ok |okay )?(nexus )?(can you |could you |will you |would you )?(speak|talk|say something|say hello|say hi|introduce yourself|speak to me|talk to me|tell me about yourself|use your voice|say it out loud|speak up)( to me| for me| now| please| out loud)?$/;
+
 // Remember what the assistant could not answer from its own notes, so topics can be added later.
 // Only the question text and the page are sent (the server also strips emails, links and long numbers).
 function logUnanswered(question: string, page: string) {
@@ -1461,7 +1466,7 @@ export default function NexusAI({ page, setPage, onThemeChange }: NexusAIProps) 
   const pendingLearnRef = useRef<{ said: string; t: number } | null>(null);
   const pageRef = useRef(page);
   pageRef.current = page;
-  const speakRef = useRef<(text: string) => void>(() => {});
+  const speakRef = useRef<(text: string, full?: boolean) => void>(() => {});
   const lastSpokenCountRef = useRef(0);
   const micSupported = typeof window !== "undefined" &&
     ("SpeechRecognition" in window || "webkitSpeechRecognition" in window);
@@ -1570,6 +1575,15 @@ export default function NexusAI({ page, setPage, onThemeChange }: NexusAIProps) 
         if (/^(yes|yeah|yep|yup|sure|ok|okay|correct|right|do it|go ahead|please do|thats right|that is right|confirm)$/.test(w)) { addMsg({ id: uid(), role: "user", text: trimmed, time: ts() }); setInput(""); pc.run(); return; }
         if (/^(no|nope|nah|cancel|never mind|nevermind|wrong|not that|dont|do not)$/.test(w)) { addMsg({ id: uid(), role: "user", text: trimmed, time: ts() }); setInput(""); addMsg({ id: uid(), role: "ai", text: "Okay, I did not do that. Say it again if I misheard you.", time: ts() }); return; }
       }
+    }
+
+    // "speak", "talk to me", "introduce yourself": turn the voice on and say what NEXUS AI is and does
+    if (INTRO_RE.test(trimmed.toLowerCase().replace(/[.,!?']/g, "").replace(/\s+/g, " ").trim())) {
+      addMsg({ id: uid(), role: "user", text: trimmed, time: ts() });
+      setInput("");
+      if (ttsSupported) { voiceOutRef.current = true; setVoiceOut(true); voiceTurnRef.current = true; }
+      addMsg({ id: uid(), role: "ai", text: NEXUS_INTRO + (ttsSupported ? "" : "\n\nThis browser cannot speak aloud, so I have written it here instead."), time: ts(), full: true, suggestions: ["Where should I start?", "What can you do?", "Explore the website"] });
+      return;
     }
 
     // Rate limiting — max 15 requests per 60s, with a stricter burst guard (5 in 5s)
@@ -1847,7 +1861,7 @@ export default function NexusAI({ page, setPage, onThemeChange }: NexusAIProps) 
     syn.speak(u);
   };
 
-  const speakText = useCallback((rawText: string) => {
+  const speakText = useCallback((rawText: string, full = false) => {
     if (!ttsSupported || (!voiceOutRef.current && !voiceTurnRef.current)) return;
     // Cancel any in-progress speech to prevent overlap
     window.speechSynthesis.cancel();
@@ -1861,9 +1875,9 @@ export default function NexusAI({ page, setPage, onThemeChange }: NexusAIProps) 
       .trim();
     if (!clean) return;
     // Long answers: read the first part, then offer the rest (the chat window still shows everything)
-    const { first, rest } = splitForSpeech(clean);
+    const { first, rest } = full ? { first: clean, rest: "" } : splitForSpeech(clean);
     moreRef.current = rest;
-    const say = pronounce(rest ? first + " Want me to keep going?" : first).slice(0, 900); // very long strings can stall browser TTS
+    const say = pronounce(rest ? first + " Want me to keep going?" : first).slice(0, 1400); // very long strings can stall browser TTS
     const utter = new SpeechSynthesisUtterance(say);
     utter.volume = 1.0;
     const ch = selectVoice();
@@ -1913,6 +1927,7 @@ export default function NexusAI({ page, setPage, onThemeChange }: NexusAIProps) 
   const handleVoice = (said: string, alts: string[] = []) => {
     const lt = said.toLowerCase().replace(/[.,!?]/g, "").trim();
     if (pendingConfirmRef.current && /^(yes|yeah|yep|yup|sure|ok|okay|correct|right|do it|go ahead|please do|no|nope|nah|cancel|never mind|nevermind|wrong|not that)$/.test(lt)) { processInputRef.current(said); return; }
+    if (INTRO_RE.test(lt.replace(/'/g, "").replace(/\s+/g, " "))) { processInputRef.current(said); return; }
     // Could not make out what was said: ask for it again, and repeat back what was heard when there is something to repeat
     {
       const conf = recConfRef.current;
@@ -2142,7 +2157,7 @@ export default function NexusAI({ page, setPage, onThemeChange }: NexusAIProps) 
     const last = messages[messages.length - 1];
     lastSpokenCountRef.current = messages.length;
     if (last.role === "ai" && !last.clearConfirm) {
-      speakRef.current(last.text);
+      speakRef.current(last.text, last.full);
       voiceTurnRef.current = false;
     }
   // speakText deliberately omitted — accessed via speakRef to avoid dep loop
@@ -2393,7 +2408,14 @@ export default function NexusAI({ page, setPage, onThemeChange }: NexusAIProps) 
               {/* Voice response toggle — speaker icon */}
               {ttsSupported && (
                 <button
-                  onClick={() => { setVoiceOut(v => { const next = !v; if (!next) stopSpeaking(); return next; }); }}
+                  onClick={() => {
+                    const next = !voiceOut;
+                    setVoiceOut(next);
+                    if (!next) { stopSpeaking(); return; }
+                    // the first time voice replies are turned on in a visit, say what NEXUS AI is
+                    let told = false; try { told = sessionStorage.getItem("nexus.introSpoken") === "1"; sessionStorage.setItem("nexus.introSpoken", "1"); } catch { /* ignore */ }
+                    if (!told) { voiceOutRef.current = true; addMsg({ id: uid(), role: "ai", text: NEXUS_INTRO, time: ts(), full: true }); }
+                  }}
                   aria-label={voiceOut ? "Disable voice responses" : "Enable voice responses"}
                   title={voiceOut ? "Voice responses ON — click to mute" : "Voice responses OFF — click to enable"}
                   style={{
