@@ -158,7 +158,7 @@ export function ThreatLive() {
         const chain = [rnd(0, 5), rnd(0, 5), rnd(0, 5)]; chain.forEach((v, i) => { if (i && v === chain[i - 1]) chain[i] = (v + 1) % 6; });
         th.push({ id: ++id, cat: chain[0]!, text: "ZERO-DAY EXPLOIT", x: -30, y: 270, vx: 38, state: "in", t: 0, chain, step: 0, boss: true, jit: 0, desc: "chained exploit: break all three layers in order" }); tip = "ZERO-DAY: break all three layers in order"; tipT = clock + 4; return;
       }
-      const it = pick(CATS[cat]!.items).split("|"); seen.add(it[0]!); th.push({ id: ++id, cat, text: it[0]!, desc: it[1] ?? "", x: -30, y, vx: (62 + wave * 10 + Math.random() * 20) * 1.4, state: "in", t: 0, chain: [cat], step: 0, boss: false, jit: Math.random() * 6 });
+      const it = pick(CATS[cat]!.items).split("|"); seen.add(it[0]!); th.push({ id: ++id, cat, text: it[0]!, desc: it[1] ?? "", x: -30, y, vx: (62 + wave * 10 + Math.random() * 20) * 1.75, state: "in", t: 0, chain: [cat], step: 0, boss: false, jit: Math.random() * 6 });
     };
 
     const fire = (i: number) => {
@@ -184,7 +184,7 @@ export function ThreatLive() {
       if (run && !over) {
         waveT += dt; if (waveT > 24) { waveT = 0; wave++; surged = false; say(`WAVE ${wave}`, "#7ff3ea"); tip = `WAVE ${wave}`; tipT = clock + 2.5; sg.wave(); if (wave % 4 === 0) { spawn(true); sg.boss(); } }
         if (!surged && waveT > 11 && wave >= 2) { surged = true; const sgi = pick(wave === 2 ? [0, 3, 4] : [0, 1, 2, 3, 4, 5]); say(`${CATS[sgi]!.name.toUpperCase()} SURGE`, CATS[sgi]!.col); sg.surge(); for (let n = 0; n < 3; n++) setTimeout(() => run && spawn(false, sgi), n * 380); }
-        spawnT -= dt; if (spawnT <= 0) { spawn(); if (wave >= 3 && Math.random() < 0.3) setTimeout(() => run && spawn(), 250); spawnT = Math.max(0.36, (1.5 - wave * 0.12) * 0.72) * (0.7 + Math.random() * 0.6); }
+        spawnT -= dt; if (spawnT <= 0) { spawn(); if (wave >= 3 && Math.random() < 0.3) setTimeout(() => run && spawn(), 250); spawnT = Math.max(0.3, (1.5 - wave * 0.12) * 0.58) * (0.7 + Math.random() * 0.6); }
         const probeTime = Math.max(1.5, 3.2 - wave * 0.2);
         for (const q of th) {
           if (q.state === "in") { q.x += q.vx * dt; if (q.x >= WALL - 26) { q.x = WALL - 26; q.state = "probe"; q.t = 0; wallFlash = clock; sg.probe(); } }
