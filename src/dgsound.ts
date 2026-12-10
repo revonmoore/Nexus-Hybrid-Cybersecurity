@@ -21,7 +21,7 @@ function ctx(): AudioContext | null {
   if (!ac) {
     try {
       const C = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
-      ac = new C(); master = ac.createGain(); master.gain.value = 0.44;
+      ac = new C(); master = ac.createGain(); master.gain.value = 0.37;
       const lp = ac.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = 2800; lp.Q.value = 0.5;
       const comp = ac.createDynamicsCompressor(); comp.threshold.value = -20; comp.ratio.value = 6; comp.attack.value = 0.003; comp.release.value = 0.22;
       master.connect(lp); lp.connect(comp); comp.connect(ac.destination);
@@ -77,15 +77,18 @@ export const dg = {
   setEnabled(v: boolean) { on = v; try { localStorage.setItem("nexus.dg.sound", v ? "on" : "off"); } catch { /* ignore */ } if (v) this.ping(); },
   ping() { tone(660, 990, 0.1, "triangle", 0.25); },
   start() { tone(330, 330, 0.12, "square", 0.18); tone(495, 495, 0.12, "square", 0.18, 0.13); tone(660, 880, 0.25, "square", 0.2, 0.26); },
-  /* ban hammer: the end of the line. A deep metallic slam like a vault door shutting, over a booming sub-bass thud, with a second boom rolling back and a long rumble fading in the room */
+  /* ban hammer: the end of the line. A hard crack, a heavy slam with real body, a long ring of struck steel (made from ringing noise, so it is not a bell), a deep thud, an echo of the slam, and a rumble that dies away in the room */
   ban() {
-    noise(0.06, 0.8, "lowpass", 3000, 600, 0, 0.3);
-    shaped("sine", 62, 26, 1.4, 1, { attack: 0.003, wet: 0.45 });
-    shaped("sine", 120, 40, 0.5, 0.75, { attack: 0.003, wet: 0.3 });
-    [[176, 1.1, 0.3], [243, 0.95, 0.26], [331, 0.8, 0.22], [452, 0.6, 0.16], [617, 0.45, 0.1]].forEach(([f, d, v]) => shaped("triangle", f!, f! * 0.99, d!, v!, { attack: 0.002, lp0: 1500, lp1: 1500, wet: 0.45 }));
-    noise(0.3, 0.5, "bandpass", 400, 150, 0.01, 0.4, 2);
-    shaped("sine", 52, 24, 1.2, 0.6, { delay: 0.28, attack: 0.01, wet: 0.6 });
-    noise(1.1, 0.3, "lowpass", 450, 60, 0.05, 0.6);
+    noise(0.05, 0.85, "lowpass", 3000, 700, 0, 0.3);
+    noise(0.6, 0.8, "lowpass", 2600, 120, 0, 0.5);
+    shaped("sine", 120, 36, 0.9, 0.85, { attack: 0.003, wet: 0.45 });
+    shaped("sine", 76, 32, 0.7, 0.6, { attack: 0.003 });
+    shaped("triangle", 200, 55, 0.45, 0.55, { attack: 0.003 });
+    [[210, 1.3, 2.9], [318, 1.1, 2.4], [505, 0.9, 1.8], [733, 0.65, 1.2]].forEach(([f, d, v]) => noise(d!, v!, "bandpass", f!, f! * 0.97, 0.004, 0.5, 14));
+    noise(1.3, 0.32, "lowpass", 420, 60, 0.05, 0.65);
+    shaped("sine", 58, 26, 1.1, 0.55, { delay: 0.22, attack: 0.01, wet: 0.6 });
+    noise(0.35, 0.35, "lowpass", 1800, 150, 0.3, 0.6);
+    shaped("sine", 100, 40, 0.4, 0.4, { delay: 0.3, attack: 0.005, wet: 0.5 });
   },
   /* tarpit: slow, thick, low glugs, each ending in a soft pop, as trapped gas rises through heavy asphalt. Nothing fast or watery */
   tar() {
@@ -124,8 +127,25 @@ export const dg = {
     noise(0.5, 0.55, "lowpass", 1800, 80, 2.0, 0.5);
   },
   deny() { if (gate("deny", 160)) tone(150, 110, 0.07, "square", 0.1); },
-  wallHit() { if (!gate("wh", 70)) return; noise(0.07, 0.3, "lowpass", 900, 200); tone(240, 90, 0.07, "square", 0.14); },
-  wallBreak() { noise(0.9, 0.7, "lowpass", 2200, 150); tone(120, 35, 0.6, "sine", 0.6); noise(0.18, 0.5, "highpass", 3500, 1500); tone(70, 30, 0.8, "sawtooth", 0.2, 0.05); },
+  wallHit() { if (!gate("wh", 70)) return; noise(0.07, 0.3, "lowpass", 1100, 200); shaped("sine", 150, 70, 0.09, 0.3, { attack: 0.003 }); },
+  /* bricks breaking: three hard, crisp snaps as the wall splits, then single bricks clacking and chipping down one after another, with a puff of grit */
+  wallBreak() {
+    noise(0.035, 0.85, "bandpass", 1900, 900, 0, 0.15, 2);
+    noise(0.03, 0.8, "bandpass", 2300, 1100, 0.045, 0.15, 2.4);
+    noise(0.03, 0.75, "bandpass", 1500, 800, 0.09, 0.15, 2);
+    shaped("sine", 100, 50, 0.25, 0.5, { delay: 0.02, attack: 0.003, wet: 0.2 });
+    noise(0.18, 0.4, "lowpass", 2200, 300, 0.03, 0.2);
+    let t = 0.13, gap = 0.09, v = 0.85;
+    for (let i = 0; i < 12; i++) {
+      const f = 300 + Math.random() * 600;
+      noise(0.022, v * 0.9, "bandpass", Math.min(2400, f * 3.2), f * 1.6, t, 0.15, 4);
+      shaped("triangle", f, f * 0.65, 0.05, v * 0.5, { delay: t, attack: 0.001, wet: 0.15 });
+      if (i % 3 === 0) noise(0.018, v * 0.6, "bandpass", 2000, 1400, t + 0.025, 0.1, 3);
+      t += gap * (0.7 + Math.random() * 0.6); gap *= 0.9; v *= 0.9;
+    }
+    noise(0.55, 0.14, "bandpass", 1500, 800, 0.3, 0.25, 0.8, 0.1);
+    noise(0.6, 0.16, "lowpass", 500, 90, 0.1, 0.3);
+  },
   hurt() { if (!gate("hurt", 140)) return; tone(110, 45, 0.26, "square", 0.38); noise(0.14, 0.32, "lowpass", 1400, 200); },
   /* shockwave: an EMP blast. A huge boom that rolls around the room, a crack at the front, a ringing electrical tail, crackle that thins out, and the power sagging away */
   shock() {
