@@ -2,11 +2,14 @@ import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { Frame } from "./LabFrame";
 import { grit, Embers, Smoke, orb, trail, type OrbKind } from "./gritfx";
 import { OrbKey, Shape } from "./OrbKey";
-import { dg as snd, ag, useSound } from "./dgsound";
+import { dg as snd, ag, ft, pg, sg, useSound } from "./dgsound";
 import { circuitBg, envelope, dataTrail, terminalBg, bug, chip, steelDetail } from "./gamestyle";
 import { EnvKey, BugKey } from "./GameKey";
 
 const rnd = (n: number) => Math.floor(Math.random() * n);
+/* Attackers are drawn from small cached sprites once the swarm is big. Same bug and chip art as the live drawing, without the per-dot gradient cost. */
+const SPR = new Map<string, HTMLCanvasElement>(); const SPZ = 36; const SPR_AT = 70;
+const sprite = (key: string, draw: (c: CanvasRenderingContext2D) => void) => { let s = SPR.get(key); if (!s) { s = document.createElement("canvas"); s.width = s.height = SPZ * 2; const c = s.getContext("2d")!; c.scale(2, 2); c.translate(SPZ / 2, SPZ / 2); draw(c); SPR.set(key, s); } return s; };
 const shuf = <T,>(a: readonly T[]): T[] => { const b = [...a]; for (let i = b.length - 1; i > 0; i--) { const j = rnd(i + 1); [b[i], b[j]] = [b[j]!, b[i]!]; } return b; };
 const fitCanvas = (c: HTMLCanvasElement, w: number, h: number) => { const dpr = Math.min(1.5, devicePixelRatio || 1); const r = c.getBoundingClientRect(); c.width = Math.max(2, r.width * dpr); c.height = Math.max(2, (r.width * h) / w * dpr); return c.width / w; };
 
@@ -42,7 +45,7 @@ const along = (pts: Pt[], p: number) => {
   return { x: pts[0]!.x, y: pts[0]!.y, ang: 0 };
 };
 type TgCur = { node: NodeId; k: string; t: number; T: number; st: "fly" | "rush" | "done"; ok: boolean; rt: number };
-type TgG = { cur: TgCur | null; shield: Partial<Record<NodeId, number>>; hurt: Partial<Record<NodeId, number>>; onTimeout: () => void };
+type TgG = { cur: TgCur | null; shield: Partial<Record<NodeId, number>>; hurt: Partial<Record<NodeId, number>>; onTimeout: () => void; onEnd: () => void; end: { k: "lose" | "win"; t: number } | null };
 
 function drawNodeIcon(ctx: CanvasRenderingContext2D, id: NodeId, col: string, t: number) {
   ctx.save(); ctx.strokeStyle = col; ctx.fillStyle = "rgba(10,18,40,.95)"; ctx.lineWidth = 2.2; ctx.lineJoin = "round";
@@ -64,29 +67,35 @@ function drawNodeIcon(ctx: CanvasRenderingContext2D, id: NodeId, col: string, t:
 
 export function ThreatGame() {
   const [deck, setDeck] = useState(() => shuf(SCS).slice(0, 8)); const [i, setI] = useState(0); const [lives, setLives] = useState(3); const [score, setScore] = useState(0); const [streak, setStreak] = useState(0);
-  const [opts, setOpts] = useState<string[]>([]); const [pickd, setPickd] = useState<string | null>(null);
+  const [opts, setOpts] = useState<string[]>([]); const [pickd, setPickd] = useState<string | null>(null); const [shown, setShown] = useState(false); const [sOn, setSOn] = useSound();
   const cv = useRef<HTMLCanvasElement>(null);
-  const g = useRef<TgG>({ cur: null, shield: {}, hurt: {}, onTimeout: () => {} });
+  const g = useRef<TgG>({ cur: null, shield: {}, hurt: {}, onTimeout: () => {}, onEnd: () => {}, end: null });
   const sc = deck[i]; const over = lives <= 0 || i >= deck.length;
   useEffect(() => {
     if (!sc || over) { g.current.cur = null; return; }
     setOpts(shuf([sc.ok, ...sc.bad])); setPickd(null);
     g.current.cur = { node: sc.node, k: sc.cat[0]!, t: 0, T: Math.max(9, 15 - i * 0.7), st: "fly", ok: false, rt: 0 };
   }, [i, deck]); // eslint-disable-line
+  /* When the game ends, play the finale (a flood that takes the app down, or the attacker being destroyed) before the score panel appears. */
+  useEffect(() => {
+    const G = g.current; if (!over) { G.end = null; setShown(false); return; }
+    const lose = lives <= 0; G.end = { k: lose ? "lose" : "win", t: lose ? -0.45 : 0 };
+    const id = window.setTimeout(() => setShown(true), 9000); return () => window.clearTimeout(id);
+  }, [over]); // eslint-disable-line
   const choose = (o: string) => {
     if (!sc || pickd) return; const cu = g.current.cur; const ok = o === sc.ok; setPickd(o);
     if (o !== "__time" && cu && cu.st === "fly") { cu.st = "rush"; cu.ok = ok; cu.rt = 0; }
     if (ok) { const tf = cu ? Math.max(0, 1 - cu.t / cu.T) : 0; setScore((s) => s + 100 + Math.round(50 * tf) + 25 * streak); setStreak((s) => s + 1); } else { setLives((l) => l - 1); setStreak(0); }
   };
   const chooseRef = useRef(choose); chooseRef.current = choose;
-  g.current.onTimeout = () => chooseRef.current("__time");
+  g.current.onTimeout = () => chooseRef.current("__time"); g.current.onEnd = () => setShown(true);
   const restart = () => { setDeck(shuf(SCS).slice(0, 8)); setI(0); setLives(3); setScore(0); setStreak(0); g.current.shield = {}; g.current.hurt = {}; };
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => { const tg = e.target as HTMLElement | null; if (tg && /^(INPUT|TEXTAREA|SELECT)$/.test(tg.tagName)) return; if (e.key === "Enter" && tg?.tagName !== "BUTTON") { nextRef.current(); return; } const n = Number(e.key); if (n >= 1 && n <= 3) { const o = optsRef.current[n - 1]; if (o) chooseRef.current(o); } };
     addEventListener("keydown", onKey); return () => removeEventListener("keydown", onKey);
   }, []);
   const optsRef = useRef<string[]>([]); optsRef.current = opts;
-  const nextRef = useRef(() => {}); nextRef.current = () => { if (pickd) setI(i + 1); };
+  const nextRef = useRef(() => {}); nextRef.current = () => { if (pickd && !over) setI(i + 1); };
 
   useEffect(() => {
     const c = cv.current!; const ctx = c.getContext("2d")!; let k = fitCanvas(c, TW, TH); const dprv = Math.min(1.5, devicePixelRatio || 1); const fz = (f: string) => f.replace(/(\d+(?:\.\d+)?)px/, (_m, n) => Math.max(Number(n), 8.5 / (k / dprv)).toFixed(1) + "px"); const rs = () => { k = fitCanvas(c, TW, TH); }; addEventListener("resize", rs);
@@ -98,16 +107,49 @@ export function ThreatGame() {
     const ids: NodeId[] = ["browser", "admin", "api", "db"]; const smokes = Object.fromEntries(ids.map((n) => [n, new Smoke(8)])) as Record<NodeId, Smoke>; const cracks: Partial<Record<NodeId, number[][]>> = {};
     const dust = Array.from({ length: 40 }, () => ({ x: Math.random() * TW, y: Math.random() * TH, v: 4 + Math.random() * 10, r: 0.6 + Math.random() * 1.4 }));
     const WIND = 0.7;
+    const mkCr = (n: NodeId) => { cracks[n] = Array.from({ length: 6 }, () => { const a = Math.random() * 6.28; return [Math.cos(a) * 6, Math.sin(a) * 6, Math.cos(a) * (22 + Math.random() * 28) + (Math.random() - 0.5) * 12, Math.sin(a) * (22 + Math.random() * 28) + (Math.random() - 0.5) * 12]; }); };
+    /* finale state */
+    let lastE: TgG["end"] = null, ef: Record<string, boolean> = {}, dead: Partial<Record<NodeId, number>> = {}, aDead = -1, flash = 0, spawnAcc = 0, lastImp = -9;
+    let pk: { path: Pt[]; p: number; v: number; c: string; s: number; o: number }[] = [], shards: { x: number; y: number; vx: number; vy: number; a: number; va: number; s: number; l: number }[] = [];
+    const aSm = new Smoke(10); const PKC = ["#ff4d6d", "#ff3d8a", "#ffb020", "#ff7a45"];
+    const acr = Array.from({ length: 8 }, (_, j) => { const a = (j / 8) * 6.28 + 0.3; return [Math.cos(a) * 5, Math.sin(a) * 5 - 4, Math.cos(a) * (20 + j * 2), Math.sin(a) * (26 + j * 2)]; });
     const prog = (cu: TgCur) => { const base = cu.t < WIND ? 0 : Math.pow((cu.t - WIND) / (cu.T - WIND), 1.6) * 0.96; return cu.st === "fly" ? base : base + (1 - base) * Math.min(1, cu.rt / 0.38); };
     const arrive = (cu: TgCur, ok: boolean) => {
       const P = NP[cu.node], col = TG_COL[cu.k]!; const G = g.current;
-      if (ok) { G.shield[cu.node] = clock; delete G.hurt[cu.node]; rings.push({ x: P.x, y: P.y, c: "#3dffa0", l: 0.7, m: 0.7 }, { x: P.x, y: P.y, c: col, l: 0.5, m: 0.5 }); burst(P.x - 30, P.y, col, 26); burst(P.x, P.y, "#3dffa0", 18); pops.push({ x: P.x, y: P.y - 84, t: "BLOCKED", c: "#3dffa0", l: 1.2 }); }
-      else { G.hurt[cu.node] = clock; delete G.shield[cu.node]; cracks[cu.node] = Array.from({ length: 6 }, () => { const a = Math.random() * 6.28; return [Math.cos(a) * 6, Math.sin(a) * 6, Math.cos(a) * (22 + Math.random() * 28) + (Math.random() - 0.5) * 12, Math.sin(a) * (22 + Math.random() * 28) + (Math.random() - 0.5) * 12]; }); rings.push({ x: P.x, y: P.y, c: "#ff4d6d", l: 0.7, m: 0.7 }, { x: P.x, y: P.y, c: "#ffb020", l: 0.5, m: 0.5 }); burst(P.x, P.y, "#ff4d6d", 44, 300); burst(P.x, P.y, "#ffb020", 20, 200); shake = 0.6; pops.push({ x: P.x, y: P.y - 84, t: "BREACH", c: "#ff4d6d", l: 1.2 }); }
+      if (ok) { G.shield[cu.node] = clock; delete G.hurt[cu.node]; rings.push({ x: P.x, y: P.y, c: "#3dffa0", l: 0.7, m: 0.7 }, { x: P.x, y: P.y, c: col, l: 0.5, m: 0.5 }); burst(P.x - 30, P.y, col, 26); burst(P.x, P.y, "#3dffa0", 18); pops.push({ x: P.x, y: P.y - 84, t: "BLOCKED", c: "#3dffa0", l: 1.2 }); ft.stop(); }
+      else { G.hurt[cu.node] = clock; delete G.shield[cu.node]; mkCr(cu.node); ag.breach(); rings.push({ x: P.x, y: P.y, c: "#ff4d6d", l: 0.7, m: 0.7 }, { x: P.x, y: P.y, c: "#ffb020", l: 0.5, m: 0.5 }); burst(P.x, P.y, "#ff4d6d", 44, 300); burst(P.x, P.y, "#ffb020", 20, 200); shake = 0.6; pops.push({ x: P.x, y: P.y - 84, t: "BREACH", c: "#ff4d6d", l: 1.2 }); }
     };
     const frame = (now: number) => {
       raf = requestAnimationFrame(frame); if (now - last < 12) return; const dt = Math.min(0.05, (now - last) / 1000); last = now; if (!vis || document.hidden) return; clock += dt;
       const G = g.current, cu = G.cur;
       if (cu) { if (cu.st === "fly") { cu.t += dt; if (cu.t >= cu.T) { cu.st = "done"; arrive(cu, false); G.onTimeout(); } } else if (cu.st === "rush") { cu.rt += dt; if (cu.rt >= 0.38) { cu.st = "done"; arrive(cu, cu.ok); } } }
+      const E = G.end;
+      if (E !== lastE) { lastE = E; ef = {}; dead = {}; pk = []; shards = []; aDead = -1; flash = 0; spawnAcc = 0; if (E && E.k === "win") for (const n of ids) { delete G.hurt[n]; delete cracks[n]; G.shield[n] = clock; } }
+      if (E) {
+        E.t += dt; const T = E.t; const once = (key: string, at: number, fn: () => void) => { if (T >= at && !ef[key]) { ef[key] = true; fn(); } };
+        if (E.k === "lose" && T >= 0) {
+          once("s0", 0, () => { pg.launch("dos"); ag.send("flood"); shake = Math.max(shake, 0.25); }); once("s1", 1.0, () => ag.send("flood")); once("s2", 2.0, () => ag.send("flood"));
+          const DT: [NodeId, number][] = [["api", 1.2], ["browser", 1.65], ["admin", 1.9], ["db", 2.4]];
+          for (const [n, d] of DT) {
+            once("h" + n, d - 0.8, () => { if (G.hurt[n] === undefined) { G.hurt[n] = clock; mkCr(n); } delete G.shield[n]; });
+            once("d" + n, d, () => { dead[n] = T; const P = NP[n]; rings.push({ x: P.x, y: P.y, c: "#ff4d6d", l: 0.8, m: 0.8 }, { x: P.x, y: P.y, c: "#ffb020", l: 0.55, m: 0.55 }); burst(P.x, P.y, "#ff4d6d", 50, 320); burst(P.x, P.y, "#ffb020", 24, 220); shake = 0.7; ft.crumble(); if (n === "db") { pg.down(); flash = 1; } });
+          }
+          const alive = ids.filter((n) => dead[n] === undefined);
+          if (alive.length) { const pool: NodeId[] = alive.concat(alive.includes("db") ? ["db", "db"] : []); spawnAcc += (25 + 110 * Math.min(1, T / 2.4)) * dt; while (spawnAcc >= 1) { spawnAcc -= 1; if (pk.length < 150) pk.push({ path: tgPath(pool[rnd(pool.length)]!), p: 0, v: 1 / (0.65 + Math.random() * 0.4), c: PKC[rnd(PKC.length)]!, s: 4 + Math.random() * 4, o: (Math.random() - 0.5) * 24 }); } }
+          for (const q of pk) { q.p += q.v * dt; if (q.p >= 1) { const e = q.path[q.path.length - 1]!; if (fx.length < 260) burst(e.x, e.y + q.o, q.c, 2, 130); if (clock - lastImp > 0.22) { lastImp = clock; ft.hit(); } } } pk = pk.filter((q) => q.p < 1);
+        } else if (E.k === "win") {
+          for (const [n, d] of [["browser", 0.2], ["admin", 0.45], ["api", 0.7], ["db", 0.95]] as [NodeId, number][]) once("b" + n, d, () => { ft.stop(); rings.push({ x: ATK.x, y: ATK.y, c: "#3dffa0", l: 0.45, m: 0.45 }); burst(ATK.x, ATK.y, "#3dffa0", 14, 200); shake = Math.max(shake, 0.15); void n; });
+          once("kill", 1.7, () => {
+            aDead = T; flash = 1; shake = 0.9; rings.push({ x: ATK.x, y: ATK.y, c: "#ff4d6d", l: 0.9, m: 0.9 }, { x: ATK.x, y: ATK.y, c: "#ffffff", l: 0.6, m: 0.6 }, { x: ATK.x, y: ATK.y, c: "#3dffa0", l: 0.75, m: 0.75 });
+            burst(ATK.x, ATK.y, "#ff4d6d", 70, 380); burst(ATK.x, ATK.y, "#ffffff", 30, 300); burst(ATK.x, ATK.y, "#ffb020", 24, 220);
+            for (let q = 0; q < 16; q++) shards.push({ x: ATK.x + (Math.random() - 0.5) * 40, y: ATK.y + (Math.random() - 0.5) * 60, vx: (Math.random() - 0.5) * 420, vy: (Math.random() - 0.5) * 420 - 40, a: Math.random() * 6.28, va: (Math.random() - 0.5) * 10, s: 6 + Math.random() * 12, l: 1.3 + Math.random() * 0.5 });
+            sg.bossDown();
+          });
+        }
+        once("end", E.k === "lose" ? 3.4 : 3.2, () => G.onEnd());
+        aSm.step(dt, ATK.x, ATK.y - 20, aDead >= 0 && T < aDead + 1.6);
+      }
+      for (const s of shards) { s.x += s.vx * dt; s.y += s.vy * dt; s.vx *= 0.985; s.vy *= 0.985; s.a += s.va * dt; s.l -= dt; } shards = shards.filter((s) => s.l > 0); flash = Math.max(0, flash - dt * 2);
       for (const f of fx) { f.x += f.vx * dt; f.y += f.vy * dt; f.vx *= 0.97; f.vy *= 0.97; f.l -= dt; } fx = fx.filter((f) => f.l > 0);
       rings.forEach((r) => { r.l -= dt; }); rings = rings.filter((r) => r.l > 0); pops.forEach((p) => { p.y -= 26 * dt; p.l -= dt; }); pops = pops.filter((p) => p.l > 0); shake = Math.max(0, shake - dt);
       em.step(dt); em2.step(dt); for (const d of dust) { d.x += d.v * dt; if (d.x > TW) d.x = 0; } for (const n of ids) smokes[n].step(dt, NP[n].x, NP[n].y - 30, G.hurt[n] !== undefined);
@@ -123,17 +165,22 @@ export function ThreatGame() {
       ctx.save(); ctx.setLineDash([8, 10]); ctx.lineDashOffset = -clock * 28; ctx.strokeStyle = "rgba(120,170,230,.38)"; ctx.lineWidth = 2; for (const [a, b] of [["browser", "api"], ["admin", "api"], ["api", "db"]] as [NodeId, NodeId][]) { ctx.beginPath(); ctx.moveTo(NP[a].x, NP[a].y); ctx.lineTo(NP[b].x, NP[b].y); ctx.stroke(); } ctx.restore();
       // attack route
       if (cu && cu.st !== "done") { const pts = tgPath(cu.node); ctx.save(); ctx.setLineDash([10, 8]); ctx.lineDashOffset = -clock * 60; ctx.strokeStyle = "rgba(255,77,109,.55)"; ctx.lineWidth = 2.4; ctx.shadowColor = "#ff4d6d"; ctx.shadowBlur = 8; ctx.beginPath(); pts.forEach((q, n) => (n ? ctx.lineTo(q.x, q.y) : ctx.moveTo(q.x, q.y))); ctx.stroke(); ctx.restore(); }
+      // victory beams: every node fires at the attacker
+      if (E && E.k === "win" && aDead < 0) { ctx.save(); ctx.lineCap = "round"; ids.forEach((n, j) => { const d = [0.2, 0.45, 0.7, 0.95][j]!; if (E.t < d) return; ctx.globalAlpha = Math.min(1, (E.t - d) * 6) * (0.65 + 0.3 * Math.sin(clock * 38 + j)); ctx.strokeStyle = "#3dffa0"; ctx.shadowColor = "#3dffa0"; ctx.shadowBlur = 10; ctx.lineWidth = 3 + Math.sin(clock * 30 + j) * 1.2; ctx.beginPath(); ctx.moveTo(NP[n].x, NP[n].y); ctx.lineTo(ATK.x + 18, ATK.y); ctx.stroke(); }); ctx.restore(); }
       // attacker
+      if (aDead < 0) { const lz = !!E && E.k === "lose" && E.t > 0, wdm = E && E.k === "win" ? Math.min(1, Math.max(0, (E.t - 0.2) / 1.5)) : 0, rate = lz ? 2.2 : 0.5;
       ctx.save(); ctx.translate(ATK.x, ATK.y);
-      for (let n = 0; n < 3; n++) { const p = (clock * 0.5 + n / 3) % 1; ctx.strokeStyle = "#ff4d6d"; ctx.globalAlpha = (1 - p) * 0.35; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(0, 0, 24 + p * 64, 0, 7); ctx.stroke(); } ctx.globalAlpha = 1;
-      ctx.translate(Math.random() < 0.04 ? (Math.random() - 0.5) * 8 : 0, 0); ctx.shadowColor = "#ff4d6d"; ctx.shadowBlur = 18; ctx.fillStyle = "rgba(24,4,12,.97)"; ctx.strokeStyle = "#ff4d6d"; ctx.lineWidth = 2.6; ctx.lineJoin = "round";
+      for (let n = 0; n < 3; n++) { const p = (clock * rate + n / 3) % 1; ctx.strokeStyle = "#ff4d6d"; ctx.globalAlpha = (1 - p) * 0.35; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(0, 0, 24 + p * 64, 0, 7); ctx.stroke(); } ctx.globalAlpha = 1;
+      ctx.translate(Math.random() < 0.04 ? (Math.random() - 0.5) * 8 : 0, 0); if (wdm > 0) ctx.translate((Math.random() - 0.5) * 7 * wdm, (Math.random() - 0.5) * 5 * wdm); ctx.shadowColor = "#ff4d6d"; ctx.shadowBlur = 18; ctx.fillStyle = "rgba(24,4,12,.97)"; ctx.strokeStyle = "#ff4d6d"; ctx.lineWidth = 2.6; ctx.lineJoin = "round";
       ctx.beginPath(); ctx.moveTo(0, -42); ctx.quadraticCurveTo(34, -32, 36, 10); ctx.lineTo(20, 40); ctx.lineTo(-20, 40); ctx.lineTo(-36, 10); ctx.quadraticCurveTo(-34, -32, 0, -42); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.shadowBlur = 0;
       ctx.fillStyle = "#000"; ctx.beginPath(); ctx.ellipse(0, -4, 17, 21, 0, 0, 7); ctx.fill(); ctx.fillStyle = "#ff4d6d"; ctx.shadowColor = "#ff4d6d"; ctx.shadowBlur = 12; for (const s of [-1, 1]) { ctx.beginPath(); ctx.moveTo(s * 12, -9); ctx.lineTo(s * 3, -5); ctx.lineTo(s * 12, -2); ctx.closePath(); ctx.fill(); } ctx.shadowBlur = 0;
-      ctx.fillStyle = "#ffb3c0"; ctx.font = fz("800 14px 'JetBrains Mono',monospace"); ctx.textAlign = "center"; ctx.fillText("ATTACKER", 0, 68); ctx.restore();
+      if (wdm > 0) { ctx.strokeStyle = "rgba(255,255,255,.85)"; ctx.lineWidth = 1.5; ctx.lineCap = "round"; for (let j = 0; j < Math.ceil(wdm * 8); j++) { const q = acr[j]!; ctx.beginPath(); ctx.moveTo(q[0]!, q[1]!); ctx.lineTo(q[2]! * 0.55 + 3, q[3]! * 0.55 - 3); ctx.lineTo(q[2]!, q[3]!); ctx.stroke(); } if (Math.random() < 0.3) { ctx.fillStyle = "rgba(255,255,255,.25)"; ctx.fillRect(-38, -40 + Math.random() * 80, 76, 3); } }
+      ctx.fillStyle = "#ffb3c0"; ctx.font = fz("800 14px 'JetBrains Mono',monospace"); ctx.textAlign = "center"; ctx.fillText("ATTACKER", 0, 68); ctx.restore(); }
+      aSm.draw(ctx);
       // nodes
       for (const id of ids) {
-        const P = NP[id]; const isT = !!cu && cu.node === id && cu.st !== "done"; const sh = G.shield[id] !== undefined, hu = G.hurt[id] !== undefined; const col = hu ? "#ff3b5c" : sh ? "#3dffa0" : isT ? "#ff4d6d" : "#8fb4e8";
-        smokes[id].draw(ctx); ctx.save(); ctx.translate(P.x, P.y);
+        const P = NP[id]; const isT = !!cu && cu.node === id && cu.st !== "done"; const sh = G.shield[id] !== undefined, hu = G.hurt[id] !== undefined; const dd = dead[id] !== undefined; const col = dd ? "#7a2f40" : hu ? "#ff3b5c" : sh ? "#3dffa0" : isT ? "#ff4d6d" : "#8fb4e8";
+        smokes[id].draw(ctx); ctx.save(); ctx.translate(P.x, P.y); if (dd) ctx.globalAlpha = Math.random() < 0.12 ? 0.8 : 0.5;
         ctx.beginPath(); for (let n = 0; n < 6; n++) { const a = (Math.PI / 3) * n + Math.PI / 6; ctx.lineTo(Math.cos(a) * 48, Math.sin(a) * 48); } ctx.closePath(); ctx.fillStyle = hu ? "rgba(44,6,16,.96)" : "rgba(6,11,28,.96)"; ctx.shadowColor = col; ctx.shadowBlur = isT ? 28 : sh ? 22 : 8; ctx.fill(); ctx.shadowBlur = 0; ctx.lineWidth = 2.6; ctx.strokeStyle = col; ctx.stroke();
         drawNodeIcon(ctx, id, col, clock);
         if (sh) { ctx.save(); ctx.rotate(clock * 0.4); ctx.setLineDash([12, 9]); ctx.strokeStyle = "#3dffa0"; ctx.globalAlpha = 0.6; ctx.lineWidth = 2; ctx.beginPath(); for (let n = 0; n < 6; n++) { const a = (Math.PI / 3) * n; ctx.lineTo(Math.cos(a) * 60, Math.sin(a) * 60); } ctx.closePath(); ctx.stroke(); ctx.restore(); ctx.fillStyle = "rgba(61,255,160,.06)"; ctx.beginPath(); ctx.arc(0, 0, 58, 0, 7); ctx.fill(); }
@@ -143,8 +190,11 @@ export function ThreatGame() {
           ctx.save(); ctx.rotate(clock * 0.6); ctx.strokeStyle = "#ff4d6d"; ctx.lineWidth = 3; for (let n = 0; n < 4; n++) { ctx.rotate(Math.PI / 2); ctx.beginPath(); ctx.moveTo(-58, -32); ctx.lineTo(-58, -58); ctx.lineTo(-32, -58); ctx.stroke(); } ctx.restore();
           ctx.strokeStyle = "rgba(255,255,255,.1)"; ctx.lineWidth = 5; ctx.beginPath(); ctx.arc(0, 0, 70, 0, 7); ctx.stroke(); ctx.strokeStyle = tc; ctx.shadowColor = tc; ctx.shadowBlur = 10; ctx.beginPath(); ctx.arc(0, 0, 70, -Math.PI / 2, -Math.PI / 2 + 6.2832 * frac); ctx.stroke(); ctx.shadowBlur = 0;
         }
-        ctx.fillStyle = hu ? "#ff9aab" : "#e4eeff"; ctx.font = fz("700 15px 'JetBrains Mono',monospace"); ctx.textAlign = "center"; ctx.fillText(id === "admin" ? "Admin panel" : id === "api" ? "API" : id === "db" ? "Database" : "Browser", 0, 74); ctx.restore();
+        ctx.fillStyle = hu ? "#ff9aab" : "#e4eeff"; ctx.font = fz("700 15px 'JetBrains Mono',monospace"); ctx.textAlign = "center"; ctx.fillText(id === "admin" ? "Admin panel" : id === "api" ? "API" : id === "db" ? "Database" : "Browser", 0, 74); if (dd) { ctx.fillStyle = "#ff4d6d"; ctx.font = fz("800 11px 'JetBrains Mono',monospace"); ctx.fillText("OFFLINE", 0, 92); } ctx.restore();
       }
+      // flood packets (finale)
+      for (const q of pk) { const a = along(q.path, q.p), b = along(q.path, Math.max(0, q.p - 0.09)); ctx.strokeStyle = q.c; ctx.globalAlpha = 0.5; ctx.lineWidth = q.s * 0.7; ctx.beginPath(); ctx.moveTo(b.x, b.y + q.o); ctx.lineTo(a.x, a.y + q.o); ctx.stroke(); ctx.globalAlpha = 1; ctx.fillStyle = q.c; ctx.fillRect(a.x - q.s / 2, a.y + q.o - q.s / 2, q.s, q.s); }
+      for (const s of shards) { ctx.save(); ctx.translate(s.x, s.y); ctx.rotate(s.a); ctx.globalAlpha = Math.min(1, s.l * 1.5); ctx.fillStyle = "#1a0610"; ctx.strokeStyle = "#ff4d6d"; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(-s.s, -s.s * 0.4); ctx.lineTo(s.s * 0.8, -s.s * 0.6); ctx.lineTo(s.s * 0.3, s.s * 0.7); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.restore(); }
       // the incoming attack
       if (cu && cu.st !== "done") {
         const kd = TG_KIND[cu.k]!, col = TG_COL[cu.k]!;
@@ -154,6 +204,9 @@ export function ThreatGame() {
       for (const f of fx) { ctx.globalAlpha = Math.max(0, Math.min(1, f.l * 1.6)); ctx.fillStyle = f.c; const s = 2 + f.l * 3; ctx.fillRect(f.x - s / 2, f.y - s / 2, s, s); } ctx.globalAlpha = 1;
       for (const r of rings) { const p = 1 - r.l / r.m; ctx.strokeStyle = r.c; ctx.globalAlpha = (1 - p) * 0.8; ctx.lineWidth = 4 * (1 - p) + 1; ctx.beginPath(); ctx.arc(r.x, r.y, 10 + p * 90, 0, 7); ctx.stroke(); } ctx.globalAlpha = 1;
       for (const p of pops) { ctx.globalAlpha = Math.min(1, p.l * 2); ctx.fillStyle = p.c; ctx.font = "800 20px 'JetBrains Mono',monospace"; ctx.textAlign = "center"; ctx.shadowColor = p.c; ctx.shadowBlur = 10; ctx.fillText(p.t, p.x, p.y); ctx.shadowBlur = 0; } ctx.globalAlpha = 1;
+      if (E && E.k === "lose" && E.t > 0) { ctx.fillStyle = `rgba(255,30,60,${Math.min(1, E.t / 2.4) * (0.06 + 0.05 * Math.sin(clock * 13))})`; ctx.fillRect(-20, -20, TW + 40, TH + 40); }
+      if (flash > 0) { ctx.fillStyle = E && E.k === "lose" ? `rgba(255,90,100,${flash * 0.55})` : `rgba(255,255,255,${flash * 0.6})`; ctx.fillRect(-20, -20, TW + 40, TH + 40); }
+      if (E) { const t0 = E.k === "lose" ? 2.4 : 1.9; if (E.t >= t0) { const a = Math.min(1, (E.t - t0) * 2.2), c2 = E.k === "lose" ? "#ff4d6d" : "#3dffa0"; ctx.globalAlpha = a; ctx.fillStyle = "rgba(3,6,15,.78)"; ctx.fillRect(-20, TH / 2 - 44, TW + 40, 88); ctx.fillStyle = c2; ctx.shadowColor = c2; ctx.shadowBlur = 18; ctx.font = "800 40px 'JetBrains Mono',monospace"; ctx.textAlign = "center"; ctx.fillText(E.k === "lose" ? "APP BREACHED" : "ATTACKER DESTROYED", TW / 2, TH / 2 + 4); ctx.font = fz("600 14px 'JetBrains Mono',monospace"); ctx.shadowBlur = 0; ctx.fillStyle = "rgba(233,241,255,.75)"; ctx.fillText(E.k === "lose" ? "The flood overwhelmed every defense" : "Every defense held. The attack is over", TW / 2, TH / 2 + 30); ctx.globalAlpha = 1; } }
       ctx.restore(); grit(ctx, TW, TH, { grain: 0.07, scan: 0.07, vig: 0.5 });
     };
     raf = requestAnimationFrame(frame);
@@ -169,10 +222,11 @@ export function ThreatGame() {
         {pickd && sc && !over && <div className="tg-dock"><p className={"lb-out " + (pickd === sc.ok ? "good" : "bad")}>{pickd === sc.ok ? "Blocked! " : pickd === "__time" ? "Too slow! " : "Breach! "}{sc.why}</p><button className="lb-btn" onClick={() => nextRef.current()}>{i + 1 >= deck.length ? "Finish" : "Next threat"} <kbd>Enter</kbd></button></div>}
       </div>
       <OrbKey items={TG_KEY} />
-      {over ? <div className="tr-end"><b>{score}</b><span>{lives <= 0 ? "Breached. Your app fell." : score >= 900 ? "Fortress. Excellent threat modeling." : "Survived. Review the ones you missed."}</span><button className="lb-btn" onClick={restart}>New game (new threats)</button></div> : sc && <>
+      {over && shown ? <div className="tr-end"><b>{score}</b><span>{lives <= 0 ? "Breached. Your app fell." : score >= 900 ? "Fortress. Excellent threat modeling." : "Survived. Review the ones you missed."}</span><button className="lb-btn" onClick={restart}>{lives <= 0 ? "Try again" : "Play again (new threats)"}</button></div> : sc && <>
         <div className="tg-card" style={{ "--c": col } as CSSProperties}><small><svg className="tg-ico" viewBox="-12 -12 24 24" aria-hidden="true"><Shape k={kd} c={col} /></svg>{sc.cat} · attacking the {NODES[sc.node].n}</small><p>{sc.t}</p></div>
         <div className="tg-opts">{opts.map((o, n) => <button key={o} data-k={n + 1} className={"lb-btn" + (pickd ? (o === sc.ok ? " ok" : o === pickd ? " red" : " ghost") : "")} onClick={() => choose(o)}>{o}</button>)}</div>
 </>}
+      <div className="ar-btns"><button className="lb-btn" aria-pressed={sOn} title="Turn the sound effects on or off" onClick={() => { const v = !sOn; snd.setEnabled(v); setSOn(v); }}>{sOn ? "Sound ON" : "Sound OFF"}</button></div>
     </Frame>
   );
 }
@@ -316,7 +370,7 @@ export function DosGame() {
         if (k < 0.45) { const fg = ctx.createRadialGradient(head, l.y, 2, head, l.y, 60); fg.addColorStop(0, "rgba(255,255,255,.95)"); fg.addColorStop(1, "rgba(120,255,255,0)"); ctx.fillStyle = fg; ctx.beginPath(); ctx.arc(head, l.y, 60, 0, 7); ctx.fill(); }
         ctx.shadowBlur = 0; ctx.fillStyle = "rgba(210,255,255,.9)"; ctx.font = "800 12px ui-monospace,monospace"; ctx.textAlign = "left"; ctx.fillText("LASER LANE", 10, l.y - 66); ctx.restore(); }
       for (const h of honeys) { const k = clock - h.t; ctx.save(); ctx.globalAlpha = Math.min(1, h.life - k); ctx.strokeStyle = "rgba(255,200,80,.6)"; ctx.lineWidth = 1.5; ctx.setLineDash([4, 8]); ctx.beginPath(); ctx.arc(h.x, h.y, 170, 0, 7); ctx.stroke(); ctx.setLineDash([]); ctx.fillStyle = "#3a2a08"; ctx.strokeStyle = "#ffb020"; ctx.lineWidth = 2.5; ctx.shadowColor = "#ffb020"; ctx.shadowBlur = 12; ctx.beginPath(); ctx.arc(h.x, h.y, 14, 0, 7); ctx.fill(); ctx.stroke(); ctx.shadowBlur = 0; ctx.fillStyle = "#ffd24a"; ctx.font = "800 10px ui-monospace,monospace"; ctx.textAlign = "center"; ctx.fillText("HONEYPOT", h.x, h.y + 30); ctx.restore(); }
-      for (const d of dots) { { const kd: OrbKind = d.bad ? BK[d.src % 4]! : "ok", cl = ORBC[kd]; if (dots.length < 160 && !d.bad) trail(ctx, kd, d.x - d.vx * 0.09, d.y - d.vy * 0.09, d.x, d.y, cl, clock); if (dots.length > 300) { ctx.fillStyle = cl; ctx.fillRect(d.x - 3, d.y - 3, 6, 6); } else if (d.bad) bug(ctx, d.src % 4, d.x, d.y, 4.4, cl, clock, Math.atan2(d.vy, d.vx)); else chip(ctx, d.x, d.y, 3.6, cl, clock); } if (d.bad && d.x < LX - 20 && dots.length < 140) { ctx.fillStyle = "rgba(255,200,210,.85)"; ctx.font = "600 12px ui-monospace,monospace"; ctx.textAlign = "left"; ctx.fillText("." + d.src, d.x + 8, d.y - 7); } }
+      for (const d of dots) { { const kd: OrbKind = d.bad ? BK[d.src % 4]! : "ok", cl = ORBC[kd]; if (dots.length < 160 && !d.bad) trail(ctx, kd, d.x - d.vx * 0.09, d.y - d.vy * 0.09, d.x, d.y, cl, clock); if (dots.length > SPR_AT) { if (d.bad) { const ang = Math.atan2(d.vy, d.vx), ai = Math.round(((ang + 6.2832) % 6.2832) / 6.2832 * 16) & 15, fr = (Math.floor(clock * 10) + d.src) & 3, k2 = d.src % 4; ctx.drawImage(sprite(`b${k2}|${ai}|${fr}`, (c) => bug(c, k2, 0, 0, 4.4, cl, fr * 0.1, (ai / 16) * 6.2832)), d.x - SPZ / 2, d.y - SPZ / 2, SPZ, SPZ); } else { const f = Math.sin(clock * 5 + d.x * 0.05) > 0 ? 0 : 1; ctx.drawImage(sprite("c" + f, (c) => chip(c, 0, 0, 3.6, cl, f ? 0.9 : 0.3)), d.x - SPZ / 2, d.y - SPZ / 2, SPZ, SPZ); } } else if (d.bad) bug(ctx, d.src % 4, d.x, d.y, 4.4, cl, clock, Math.atan2(d.vy, d.vx)); else chip(ctx, d.x, d.y, 3.6, cl, clock); } if (d.bad && d.x < LX - 20 && dots.length < 140) { ctx.fillStyle = "rgba(255,200,210,.85)"; ctx.font = "600 12px ui-monospace,monospace"; ctx.textAlign = "left"; ctx.fillText("." + d.src, d.x + 8, d.y - 7); } }
       for (const q of sp) { ctx.globalAlpha = Math.max(0, q.l); ctx.fillStyle = q.c; ctx.fillRect(q.x, q.y, 3, 3); } ctx.globalAlpha = 1;
       for (const q of deb) { ctx.save(); ctx.globalAlpha = Math.min(1, q.l * 1.6); ctx.translate(q.x, q.y); ctx.rotate(q.r); ctx.fillStyle = q.c; ctx.fillRect(-q.w / 2, -q.h / 2, q.w, q.h); ctx.restore(); }
       for (const r of rings) { const k = (clock - r.t); ctx.strokeStyle = `rgba(255,255,255,${1 - k})`; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(r.x, r.y, k * 900, 0, 7); ctx.stroke(); }
