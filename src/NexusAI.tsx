@@ -967,7 +967,7 @@ function getReplyCore(raw: string, page: Page, lastTopicKey: string | null): Rep
     return { text: "Doing well, thanks for asking. Ready when you are. Want to learn something or look around the site?", suggestions: ["What can you do?", "Explore the website", "Explain the OSI model"] };
   }
   if (has(q, "who are you", "what are you", "your name", "who made you", "who built you")) {
-    return { text: "I'm Nexus AI, the assistant built into this site. I answer IT, networking and cybersecurity questions and can take you to any page.", suggestions: ["What can you do?", "Explore the website"] };
+    return { text: "I'm Nexus AI, the assistant built into this site. I answer questions about technology (computing, networking, cybersecurity and OT security, engineering, cloud, AI, automation, robotics, energy, biotech, medtech, materials, extended reality and wearables) and this website, and can take you to any page.", suggestions: ["What can you do?", "Explore the website"] };
   }
   if (has(q, "what can you do", "what can you talk", "what do you know", "what can i ask", "what should i ask", "help me", "what topics", "what do you cover", "what else can you") || q === "help") {
     return { text: "I can explain IT and cybersecurity topics (networking, cloud, databases, hardware, threats and defenses), show how this site works, and open any page for you. Ask in plain words, or say \"simply\", \"deeper\" or \"example\" after an answer to change the level. A few ideas:", suggestions: ["Where should I start?", "Explore the website", "What can I do on this page?", "Quiz me", "What is cybersecurity?"] };
@@ -1526,7 +1526,7 @@ export default function NexusAI({ page, setPage, onThemeChange }: NexusAIProps) 
       const welcome: ChatMsg = {
         id: uid(),
         role: "ai",
-        text: "Welcome. I'm NEXUS AI, the virtual assistant for this website. I can show you around, run network tools like a subnet calculator and a live connection test, quiz you, and answer questions about IT, networking, cybersecurity, cloud computing, and more.\n\nTo point you in the right direction: what brings you here today?",
+        text: "Welcome. I'm NEXUS AI, the virtual assistant for this website. I can show you around, run network tools like a subnet calculator and a live connection test, quiz you, and answer questions about technology: computing, networking, cybersecurity, OT security, engineering, cloud, AI, robotics, energy, biotech and more.\n\nTo point you in the right direction: what brings you here today?",
         time: ts(),
         suggestions: WELCOME_CHIPS,
       };

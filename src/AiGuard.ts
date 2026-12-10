@@ -83,8 +83,8 @@ export function inScope(raw: string, extraWords: string[] = []): boolean {
 
 export function offTopicReply(): GuardOut {
   return {
-    text: "That one is outside what I cover. I stick to IT, networking, cybersecurity, computer science, engineering, software, hardware, applications and cloud, plus this website. Want to try one of these?",
-    suggestions: ["Where should I start?", "What is cybersecurity?", "Explain the OSI model", "Safety protocols"],
+    text: "That one is outside what I cover. I stick to technology, such as computing, software, hardware, networking, communications, cybersecurity and OT security, engineering, cloud, AI and machine learning, automation and robotics, energy, biotech, medtech, materials, extended reality and wearables, plus this website. Want to try one of these?",
+    suggestions: ["Where should I start?", "What is OT security?", "What is a robot?", "How do batteries store energy?"],
   };
 }
 

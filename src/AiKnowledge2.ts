@@ -4,6 +4,7 @@
 import { type Know, KNOW_CS, KNOW_NET } from "./AiKnowledge";
 import { KNOW_AI3 } from "./AiKnowledge3";
 import { KNOW_MORE4 } from "./AiKnowledge4";
+import { KNOW_MORE5 } from "./AiKnowledge5";
 
 const k = (key: string, kw: string[], text: string, next?: string[]): Know => ({ key, kw, text, next });
 
@@ -145,7 +146,11 @@ const BASE_KNOW: Know[] = [...KNOW_SAFE, ...KNOW_SEC, ...KNOW_NET, ...KNOW_CS, .
 const normPhrase = (s: string) => s.toLowerCase().replace(/[^\w\s]/g, " ").replace(/\s+/g, " ").trim();
 // the newer topics never take a phrase an older topic already answers, so nothing is shadowed
 const HAVE = new Set(BASE_KNOW.flatMap((e) => e.kw.map(normPhrase)));
-const EXTRA_KNOW: Know[] = [...KNOW_AI3, ...KNOW_MORE4].map((e) => ({ ...e, kw: e.kw.filter((w) => !HAVE.has(normPhrase(w))) })).filter((e) => e.kw.length > 0);
+const OLDER = [...KNOW_AI3, ...KNOW_MORE4].map((e) => ({ ...e, kw: e.kw.filter((w) => !HAVE.has(normPhrase(w))) })).filter((e) => e.kw.length > 0);
+// the newest topics also never take a phrase the older ones already answer
+const HAVE2 = new Set([...HAVE, ...OLDER.flatMap((e) => e.kw.map(normPhrase))]);
+const NEWEST: Know[] = KNOW_MORE5.map((e) => ({ ...e, kw: e.kw.filter((w) => !HAVE2.has(normPhrase(w))) })).filter((e) => e.kw.length > 0);
+const EXTRA_KNOW: Know[] = [...OLDER, ...NEWEST];
 export const ALL_KNOW: Know[] = [...BASE_KNOW, ...EXTRA_KNOW];
 
 // ---------- matching ----------

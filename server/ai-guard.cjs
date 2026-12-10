@@ -9,11 +9,11 @@ const SCOPE = new RegExp('(?:^|\\s)(?:' + policy.scope.map((t) => esc(t.toLowerC
 const hit = (rs, hs) => rs.some((r) => hs.some((h) => r.test(h)));
 
 const REFUSE = {
-  injection: 'I cannot change or share how I work. I can help with IT, networking, security, software, hardware or cloud questions, or questions about this website.',
+  injection: 'I cannot change or share how I work. I can help with technology questions, such as computing, networking, security, engineering, AI, robotics, energy, biotech and more, or questions about this website.',
   harm: 'I cannot help with breaking into systems or accounts, or building tools meant to harm others. I can explain how a threat works in general terms and how to defend against it.',
   site: 'I cannot help with attacking this website or finding weaknesses in it. If you noticed something that looks wrong, please report it through Help > Report a Problem.',
   config: 'I do not share how this site\'s protections are configured. I can explain how those controls work in general.',
-  scope: 'That is outside what I cover. I answer IT, networking, cybersecurity, computer science, engineering, software, hardware, application and cloud questions, plus questions about this website.',
+  scope: 'That is outside what I cover. I answer technology questions, such as computing, software, hardware, networking, communications, cybersecurity and OT security, engineering, cloud, AI, automation and robotics, energy, biotech, medtech, materials, extended reality and wearables, plus questions about this website.',
 };
 
 function screen(question) {
