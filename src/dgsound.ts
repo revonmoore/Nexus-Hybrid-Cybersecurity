@@ -162,3 +162,57 @@ export const dg = {
   repair() { tone(420, 840, 0.1, "triangle", 0.28); tone(630, 1260, 0.14, "triangle", 0.24, 0.09); },
   over() { tone(420, 36, 1.4, "sawtooth", 0.4); noise(1.4, 0.75, "lowpass", 3000, 80); tone(80, 25, 1.2, "sine", 0.7); },
 };
+
+/* Firewall Siege sounds. Each of the six controls has its own note so the player can hear which one fired. The protected server is glass:
+   every hit that gets through adds more cracks, and when it fails it smashes and the shards tinkle down. */
+const NOTE = [392, 466, 523, 622, 698, 784];
+export const sg = {
+  zap(i: number, boss: boolean) {
+    const f = NOTE[i] ?? 440;
+    tone(f, f * 1.5, 0.1, "triangle", 0.22);
+    tone(f * 2, f * 2.5, 0.07, "sine", 0.1, 0.03);
+    noise(0.05, 0.2, "bandpass", 1500, 900, 0, 0.1, 2);
+    if (boss) { shaped("sine", 110, 55, 0.35, 0.5, { attack: 0.004, wet: 0.25 }); noise(0.25, 0.3, "lowpass", 1800, 200, 0, 0.2); }
+  },
+  miss() { if (gate("sgmiss", 160)) { tone(170, 110, 0.09, "square", 0.1); tone(130, 90, 0.09, "square", 0.08, 0.06); } },
+  probe() { if (gate("sgprobe", 220)) tone(240, 200, 0.05, "sine", 0.1); },
+  streak() { tone(784, 784, 0.08, "triangle", 0.18); tone(988, 988, 0.08, "triangle", 0.18, 0.07); tone(1175, 1175, 0.16, "triangle", 0.2, 0.14); },
+  breach() {
+    if (!gate("sgbreach", 120)) return;
+    shaped("sine", 140, 45, 0.4, 0.55, { attack: 0.004, wet: 0.2 });
+    tone(220, 150, 0.22, "sawtooth", 0.16);
+    noise(0.22, 0.35, "lowpass", 1800, 200);
+  },
+  /* glass cracking: sharp ticks as the crack runs, a faint ping, and a low knock. sev 0..1 is how damaged the glass already is: more damage, more and longer cracks */
+  crack(sev: number) {
+    if (!gate("sgcrack", 140)) return;
+    noise(0.03, 0.7, "bandpass", 2200, 1500, 0, 0.15, 5);
+    shaped("sine", 90, 50, 0.2, 0.5, { attack: 0.003, wet: 0.2 });
+    const n = 3 + Math.round(sev * 7);
+    for (let i = 0; i < n; i++) {
+      const t = 0.04 + i * (0.035 + Math.random() * 0.03);
+      noise(0.018 + Math.random() * 0.012, 0.5, "bandpass", 1600 + Math.random() * 900, 1200, t, 0.15, 6);
+      if (i % 2 === 0) shaped("sine", 1500 + Math.random() * 900, 1300, 0.07, 0.1, { delay: t, attack: 0.001, wet: 0.2 });
+    }
+  },
+  /* glass breaking: a last crack, then the smash, a heavy knock, and a shower of shards that thins out as they fall */
+  shatter() {
+    for (let i = 0; i < 4; i++) noise(0.02, 0.6, "bandpass", 1500 + Math.random() * 600, 1200, i * 0.045, 0.15, 5);
+    const s = 0.2;
+    noise(0.07, 0.8, "bandpass", 1800, 900, s, 0.2, 1.2);
+    noise(0.55, 0.5, "bandpass", 1400, 600, s, 0.35, 0.8, 0.005);
+    shaped("sine", 85, 30, 0.7, 0.8, { delay: s, attack: 0.004, wet: 0.35 });
+    noise(0.6, 0.45, "lowpass", 1500, 100, s, 0.3);
+    for (let i = 0; i < 44; i++) {
+      const t = s + 0.04 + i * 0.034 + Math.random() * 0.04, v = 0.2 * Math.pow(1 - i / 52, 1.5);
+      const f = 800 + Math.random() * 1000;
+      shaped(i % 3 === 0 ? "triangle" : "sine", f, f * 0.85, 0.05 + Math.random() * 0.08, v, { delay: t, attack: 0.001, wet: 0.3 });
+      noise(0.015, v * 2.2, "bandpass", 900 + Math.random() * 900, 700, t, 0.15, 4);
+    }
+    shaped("sine", 62, 24, 1.2, 0.5, { delay: s + 0.3, attack: 0.02, wet: 0.5 });
+  },
+  wave() { tone(392, 392, 0.14, "triangle", 0.2); tone(523, 523, 0.14, "triangle", 0.2, 0.13); tone(659, 880, 0.3, "triangle", 0.22, 0.26); },
+  surge() { for (let i = 0; i < 4; i++) tone(i % 2 ? 330 : 440, i % 2 ? 330 : 440, 0.13, "sawtooth", 0.12, i * 0.15); },
+  boss() { shaped("sawtooth", 82, 78, 1.4, 0.3, { lp0: 600, lp1: 400, q: 3, wet: 0.3 }); shaped("sine", 55, 50, 1.4, 0.45, { attack: 0.05 }); noise(1.2, 0.18, "bandpass", 300, 800, 0, 0.3, 2, 0.4); },
+  bossDown() { shaped("sine", 100, 35, 0.9, 0.7, { attack: 0.004, wet: 0.4 }); noise(0.5, 0.45, "lowpass", 2200, 150, 0, 0.3); tone(523, 523, 0.14, "triangle", 0.22, 0.15); tone(659, 659, 0.14, "triangle", 0.22, 0.28); tone(784, 1047, 0.4, "triangle", 0.25, 0.41); },
+};

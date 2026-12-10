@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { Frame } from "./LabFrame";
 import { grit, Embers, orb, trail, type OrbKind } from "./gritfx";
 import { Shape } from "./OrbKey";
+import { dg as snd, sg } from "./dgsound";
 
 /* FIREWALL SIEGE: a real-time threat-model game.
    The six STRIDE threat families attack the firewall in waves, probing for a way through. Hit the matching
@@ -110,6 +111,7 @@ const pick = <T,>(a: T[]): T => a[Math.floor(Math.random() * a.length)]!;
 
 export function ThreatLive() {
   const cv = useRef<HTMLCanvasElement>(null);
+  const [snOn, setSnOn] = useState(snd.enabled());
   const api = useRef({ start: () => {}, fire: (_i: number) => {} });
   const [h, setH] = useState<Hud>({ health: 100, score: 0, wave: 1, combo: 0, run: false, over: false, blocked: 0, missed: [0, 0, 0, 0, 0, 0], tip: "", cd: [0, 0, 0, 0, 0, 0], best: bestGet(), seen: 0 });
 
@@ -143,7 +145,7 @@ export function ThreatLive() {
     const lanes = [80, 150, 220, 290, 360, 430, 495];
 
     const burst = (x: number, y: number, col: string, n: number, sp = 200) => { for (let i = 0; i < n; i++) { const a = Math.random() * 6.28, v = 30 + Math.random() * sp; fx.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, l: 0.5 + Math.random() * 0.6, c: col }); } };
-    const reset = () => { th = []; fx = []; beams = []; health = 100; score = 0; wave = 1; waveT = 0; combo = 0; blocked = 0; spawnT = 0.35; pops = []; rings = []; banner = null; surged = false; slow = 0; cracks.length = 0; shards = []; overAt = -99; say("WAVE 1", "#7ff3ea"); tip = "Match the colour: press 1-6 or tap a control"; tipT = clock + 4; over = false; run = true; missed = [0, 0, 0, 0, 0, 0]; bossDone = 0; };
+    const reset = () => { snd.start(); th = []; fx = []; beams = []; health = 100; score = 0; wave = 1; waveT = 0; combo = 0; blocked = 0; spawnT = 0.35; pops = []; rings = []; banner = null; surged = false; slow = 0; cracks.length = 0; shards = []; overAt = -99; say("WAVE 1", "#7ff3ea"); tip = "Match the colour: press 1-6 or tap a control"; tipT = clock + 4; over = false; run = true; missed = [0, 0, 0, 0, 0, 0]; bossDone = 0; };
     api.current.start = reset;
 
     const spawn = (boss = false, forced = -1) => {
@@ -164,10 +166,10 @@ export function ThreatLive() {
       const list = th.filter((q) => (q.state === "in" || q.state === "probe") && q.chain[q.step] === i).sort((a, b) => b.x - a.x);
       const t = list[0];
       cd[i] = 0.35;
-      if (!t) { combo = 0; misfire = i; misfireT = clock; tip = `No ${CATS[i]!.name} threat right now. ${CATS[i]!.ctl} stops ${CATS[i]!.what}`; tipT = clock + 2.5; return; }
-      beams.push({ x: t.x, y: t.y, col: CATS[i]!.col, t: clock }); burst(t.x, t.y, CATS[i]!.col, t.boss ? 30 : 18); rings.push({ x: t.x, y: t.y, c: CATS[i]!.col, l: 0.45, m: 0.45 }, { x: WALL, y: t.y, c: CATS[i]!.col, l: 0.5, m: 0.5 }); shake = Math.max(shake, t.boss ? 0.3 : 0.12);
-      if (t.boss) { t.step++; score += 60 * (1 + Math.floor(combo / 4)); if (t.step >= t.chain.length) { t.state = "dead"; burst(t.x, t.y, "#ffd166", 80, 400); shake = 0.5; health = Math.min(100, health + 20); score += 400; bossDone++; slow = 0.45; say("ZERO-DAY DOWN", "#ffd166"); tip = "Zero-day neutralised +20 health"; tipT = clock + 3; } else { t.cat = t.chain[t.step]!; t.t = 0; t.state = "probe"; } return; }
-      t.state = "dead"; tip = `STOPPED · ${t.text}: ${t.desc}`; tipT = clock + 3; blocked++; combo++; const pts = 10 * (1 + Math.floor(combo / 4)); score += pts; pops.push({ x: t.x, y: t.y - 34, t: `+${pts}`, c: CATS[i]!.col, l: 0.9 }); if (combo >= 4 && combo % 4 === 0) say(`${combo} STREAK  x${1 + Math.floor(combo / 4)}`, "#ffd166");
+      if (!t) { sg.miss(); combo = 0; misfire = i; misfireT = clock; tip = `No ${CATS[i]!.name} threat right now. ${CATS[i]!.ctl} stops ${CATS[i]!.what}`; tipT = clock + 2.5; return; }
+      sg.zap(i, !!t.boss); beams.push({ x: t.x, y: t.y, col: CATS[i]!.col, t: clock }); burst(t.x, t.y, CATS[i]!.col, t.boss ? 30 : 18); rings.push({ x: t.x, y: t.y, c: CATS[i]!.col, l: 0.45, m: 0.45 }, { x: WALL, y: t.y, c: CATS[i]!.col, l: 0.5, m: 0.5 }); shake = Math.max(shake, t.boss ? 0.3 : 0.12);
+      if (t.boss) { t.step++; score += 60 * (1 + Math.floor(combo / 4)); if (t.step >= t.chain.length) { t.state = "dead"; burst(t.x, t.y, "#ffd166", 80, 400); shake = 0.5; health = Math.min(100, health + 20); score += 400; bossDone++; slow = 0.45; say("ZERO-DAY DOWN", "#ffd166"); sg.bossDown(); tip = "Zero-day neutralised +20 health"; tipT = clock + 3; } else { t.cat = t.chain[t.step]!; t.t = 0; t.state = "probe"; } return; }
+      t.state = "dead"; tip = `STOPPED · ${t.text}: ${t.desc}`; tipT = clock + 3; blocked++; combo++; const pts = 10 * (1 + Math.floor(combo / 4)); score += pts; pops.push({ x: t.x, y: t.y - 34, t: `+${pts}`, c: CATS[i]!.col, l: 0.9 }); if (combo >= 4 && combo % 4 === 0) sg.streak(); if (combo >= 4 && combo % 4 === 0) say(`${combo} STREAK  x${1 + Math.floor(combo / 4)}`, "#ffd166");
     };
     api.current.fire = fire;
     const key = (e: KeyboardEvent) => { const tg = e.target as HTMLElement | null; if (tg && /^(INPUT|TEXTAREA|SELECT)$/.test(tg.tagName)) return; if (!vis || !run) return; if (e.key >= "1" && e.key <= "6") { e.preventDefault(); fire(Number(e.key) - 1); } };
@@ -180,18 +182,18 @@ export function ThreatLive() {
       clock += dt;
       for (let i = 0; i < 6; i++) cd[i] = Math.max(0, cd[i]! - dt);
       if (run && !over) {
-        waveT += dt; if (waveT > 24) { waveT = 0; wave++; surged = false; say(`WAVE ${wave}`, "#7ff3ea"); tip = `WAVE ${wave}`; tipT = clock + 2.5; if (wave % 4 === 0) spawn(true); }
-        if (!surged && waveT > 11 && wave >= 2) { surged = true; const sg = pick(wave === 2 ? [0, 3, 4] : [0, 1, 2, 3, 4, 5]); say(`${CATS[sg]!.name.toUpperCase()} SURGE`, CATS[sg]!.col); for (let n = 0; n < 3; n++) setTimeout(() => run && spawn(false, sg), n * 380); }
+        waveT += dt; if (waveT > 24) { waveT = 0; wave++; surged = false; say(`WAVE ${wave}`, "#7ff3ea"); tip = `WAVE ${wave}`; tipT = clock + 2.5; sg.wave(); if (wave % 4 === 0) { spawn(true); sg.boss(); } }
+        if (!surged && waveT > 11 && wave >= 2) { surged = true; const sgi = pick(wave === 2 ? [0, 3, 4] : [0, 1, 2, 3, 4, 5]); say(`${CATS[sgi]!.name.toUpperCase()} SURGE`, CATS[sgi]!.col); sg.surge(); for (let n = 0; n < 3; n++) setTimeout(() => run && spawn(false, sgi), n * 380); }
         spawnT -= dt; if (spawnT <= 0) { spawn(); if (wave >= 3 && Math.random() < 0.3) setTimeout(() => run && spawn(), 250); spawnT = Math.max(0.5, 1.5 - wave * 0.12) * (0.7 + Math.random() * 0.6); }
         const probeTime = Math.max(1.5, 3.2 - wave * 0.2);
         for (const q of th) {
-          if (q.state === "in") { q.x += q.vx * dt; if (q.x >= WALL - 26) { q.x = WALL - 26; q.state = "probe"; q.t = 0; wallFlash = clock; } }
-          else if (q.state === "probe") { q.t += dt; q.jit += dt * 14; if (q.t >= (q.boss ? probeTime * 2.4 : probeTime)) { q.state = "through"; shake = 0.4; flash = clock; combo = 0; missed[q.chain[q.step]!]!++; tip = `BREACH · ${q.text}: ${q.desc}. ${CATS[q.chain[q.step]!]!.ctl} would have stopped it`; tipT = clock + 3.5; burst(WALL, q.y, "#ff4d6d", 24); pops.push({ x: WALL - 44, y: q.y - 34, t: "BREACH", c: "#ff4d6d", l: 1 }); rings.push({ x: WALL, y: q.y, c: "#ff4d6d", l: 0.6, m: 0.6 }); slow = 0.12; } }
-          else if (q.state === "through") { q.x += 360 * dt; const dy = SY - q.y; q.y += dy * Math.min(1, dt * 3); if (q.x >= SX - 40) { q.state = "dead"; health -= q.boss ? 35 : 12; flash = clock; shake = 0.45; burst(SX, SY, "#ff4d6d", 36, 300); rings.push({ x: SX, y: SY, c: "#ff4d6d", l: 0.7, m: 0.7 }); while (cracks.length < Math.min(9, Math.ceil((100 - Math.max(0, health)) / 12))) cracks.push(mkCrack()); } }
+          if (q.state === "in") { q.x += q.vx * dt; if (q.x >= WALL - 26) { q.x = WALL - 26; q.state = "probe"; q.t = 0; wallFlash = clock; sg.probe(); } }
+          else if (q.state === "probe") { q.t += dt; q.jit += dt * 14; if (q.t >= (q.boss ? probeTime * 2.4 : probeTime)) { q.state = "through"; shake = 0.4; flash = clock; combo = 0; missed[q.chain[q.step]!]!++; tip = `BREACH · ${q.text}: ${q.desc}. ${CATS[q.chain[q.step]!]!.ctl} would have stopped it`; tipT = clock + 3.5; burst(WALL, q.y, "#ff4d6d", 24); pops.push({ x: WALL - 44, y: q.y - 34, t: "BREACH", c: "#ff4d6d", l: 1 }); rings.push({ x: WALL, y: q.y, c: "#ff4d6d", l: 0.6, m: 0.6 }); slow = 0.12; sg.breach(); } }
+          else if (q.state === "through") { q.x += 360 * dt; const dy = SY - q.y; q.y += dy * Math.min(1, dt * 3); if (q.x >= SX - 40) { q.state = "dead"; health -= q.boss ? 35 : 12; flash = clock; shake = 0.45; burst(SX, SY, "#ff4d6d", 36, 300); rings.push({ x: SX, y: SY, c: "#ff4d6d", l: 0.7, m: 0.7 }); while (cracks.length < Math.min(9, Math.ceil((100 - Math.max(0, health)) / 12))) cracks.push(mkCrack()); if (health > 0) sg.crack(1 - Math.max(0, health) / 100); } }
         }
         th = th.filter((q) => q.state !== "dead");
         health = Math.min(100, health + dt * 0.4);
-        if (health <= 0) { health = 0; over = true; run = false; overAt = clock; shatter(); slow = 0.5; shake = 1; th = []; if (score > best) { best = Math.round(score); bestSet(best); } }
+        if (health <= 0) { health = 0; over = true; run = false; overAt = clock; shatter(); sg.shatter(); slow = 0.5; shake = 1; th = []; if (score > best) { best = Math.round(score); bestSet(best); } }
       }
       for (const f of fx) { f.x += f.vx * dt; f.y += f.vy * dt; f.vx *= 0.98; f.vy *= 0.98; f.l -= dt; } fx = fx.filter((f) => f.l > 0);
       beams = beams.filter((b) => clock - b.t < 0.2); shake = Math.max(0, shake - dt);
@@ -312,6 +314,7 @@ export function ThreatLive() {
             </button>
           ))}
         </div>
+        <div className="ar-btns"><button className="lb-btn" aria-pressed={snOn} title="Turn the game sound effects on or off" onClick={() => { const v = !snOn; snd.setEnabled(v); setSnOn(v); }}>{snOn ? "Sound ON" : "Sound OFF"}</button></div>
       </div>
     </Frame>
   );
