@@ -43,10 +43,10 @@ const ITEMS: Item[] = [
     id: "bit-fighter", name: "Bit Fighter", page: "tech", pageLabel: "Technology Interests",
     alias: /\bbit ?fighter\b|\bbit fight(er|ers)?\b|\bbit ?figh?ter\b|\bpatch ?jet\b/,
     text:
-      "Bit Fighter is an arcade game on the Technology Interests page. It is a vertical shooter: you fly a patch-jet and clean the network of computer viruses across 5 levels, and each level ends with a different boss:\n" +
-      "1. Worm Outbreak (Mega Worm)\n2. Trojan Horse (Trojan Horse)\n3. Ransom Zone (Ransomware)\n4. Botnet City (Botnet Queen)\n5. Rootkit Core (APT-Zero)\n\n" +
+      "Bit Fighter is an arcade game on the Technology Interests page. It is a vertical shooter: you fly a patch-jet and clean the network of computer viruses across 8 levels, and each level ends with a different boss:\n" +
+      "1. Worm Outbreak (Mega Worm)\n2. Trojan Horse (Trojan Horse)\n3. Ransom Zone (Ransomware)\n4. Botnet City (Botnet Queen)\n5. Rootkit Core (APT-Zero)\n6. Phishing Tide (Phish King)\n7. Data Center (Logic Bomb)\n8. The Darknet (Nexus Overlord)\n\n" +
       "Fly with the mouse or touch (drag), or the arrow keys or WASD. Space drops a bomb and P pauses. You pick Easy, Normal or Hard, and your best score is saved in your own browser. Each level has its own theme track, and there are two kinds of pickups: power-ups, and bits.\n\n" +
-      "The last 4 bits you collect (0s and 1s) set your weapon: 0000 is the standard NULL shot, 1111 is BROADCAST (a wide fan), 1010 or 0101 is PULSE (a rapid stream), 1100 or 0011 is MASK (a piercing beam), a single 1 is GATEWAY (homing darts), and three 1s, 0110 or 1001 is ROUTER (ricochet shots). Fill all 8 bits as a valid subnet mask (ones, then zeros) for a free bomb. Beat all five bosses to reach the NETWORK CLEAN ending; lose all your lives and you are SHOT DOWN.",
+      "The last 4 bits you collect (0s and 1s) set your weapon: 0000 is the standard NULL shot, 1111 is BROADCAST (a wide fan), 1010 or 0101 is PULSE (a rapid stream), 1100 or 0011 is MASK (a piercing beam), a single 1 is GATEWAY (homing darts), and three 1s, 0110 or 1001 is ROUTER (ricochet shots). Fill all 8 bits as a valid subnet mask (ones, then zeros) for a free bomb. Beat all eight bosses to reach the NETWORK CLEAN ending, then choose Enter endless mode: the levels and bosses repeat, but every stage adds tougher enemies, faster fire and bigger boss health, so you see how far you can get; lose all your lives and you are SHOT DOWN.",
     chips: ["What is Threat Radar?", "What is ransomware?", "What is a botnet?"],
   },
   {
@@ -182,7 +182,7 @@ const CROSS: [RegExp, string, string][] = [
   [/\b(ddos|dos|denial of service|rate limit(ing)?)\b/, "Defend the server", "a game on the DoS/DDoS Detection page where you ban attackers without locking out real users"],
   [/\b(botnet|botnets|command and control)\b/, "the botnet demo", "a demo on the Botnet Detection page where you infect machines and watch the call-home rhythm"],
   [/\b(sql injection|defense in depth|defence in depth|layered security|tls|content security policy|csp)\b/, "the Live gauntlet", "a game on the Secure Architecture page where you switch security gates off and see what slips through"],
-  [/\b(malware|virus|viruses|worm|trojan|ransomware|rootkit)\b/, "Bit Fighter", "an arcade game on the Technology Interests page where you fight viruses across 5 levels"],
+  [/\b(malware|virus|viruses|worm|trojan|ransomware|rootkit)\b/, "Bit Fighter", "an arcade game on the Technology Interests page where you fight viruses across 8 levels plus an endless mode"],
   [/\b(password|passwords|passphrase|entropy)\b/, "the Password cracker", "a tool on the Cybersecurity Awareness page that shows how long a password would take to crack"],
   [/\b(soc|siem|alert triage|security operations)\b/, "the SOC analyst game", "a game on the Cybersecurity Awareness page where you triage alerts against a timer"],
   [/\b(machine learning|isolation forest|one class svm|classifier|decision boundary)\b/, "the Live machine learning lab", "a lab on the Model Comparison page that trains six models in your browser"],

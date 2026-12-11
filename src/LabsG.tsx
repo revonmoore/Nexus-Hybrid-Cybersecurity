@@ -2,7 +2,7 @@ import { bfa } from "./bfsound";
 import { useEffect, useRef, useState } from "react";
 import { Frame } from "./LabFrame";
 
-/* BIT FIGHTER: a vertical shooter. You fly a patch-jet against computer viruses across 5 levels, each ending
+/* BIT FIGHTER: a vertical shooter. You fly a patch-jet against computer viruses across 8 levels, then an endless mode, each ending
    in a different boss. Wave patterns are random every run. Runs entirely in the browser. */
 
 let W = 960, H = 720;
@@ -16,6 +16,9 @@ const LEVELS = [
   { name: "RANSOM ZONE", boss: "RANSOMWARE", col: "#ff4d6d", dur: 46 },
   { name: "BOTNET CITY", boss: "BOTNET QUEEN", col: "#7bf15a", dur: 48 },
   { name: "ROOTKIT CORE", boss: "APT-ZERO", col: "#b565ff", dur: 52 },
+  { name: "PHISHING TIDE", boss: "PHISH KING", col: "#4cc9f0", dur: 54 },
+  { name: "DATA CENTER", boss: "LOGIC BOMB", col: "#ffe14d", dur: 56 },
+  { name: "THE DARKNET", boss: "NEXUS OVERLORD", col: "#ff3df2", dur: 60 },
 ];
 /* NET-CALC: the last 4 bits you collect pick your weapon */
 const WPC: Record<string, string> = { NULL: "#38e8d0", BROADCAST: "#ffd166", PULSE: "#4cc9f0", MASK: "#ff6b8a", GATEWAY: "#7bf15a", ROUTER: "#c18bff" };
@@ -48,14 +51,15 @@ const BADGES = [
   { id: "l1", n: "Worm squasher", d: "Beat level 1" },
   { id: "nobomb3", n: "Bomb-free", d: "Beat level 3 without using a bomb" },
   { id: "untouched", n: "Untouchable", d: "Beat any level without being hit" },
-  { id: "clean", n: "Network clean", d: "Beat all 5 levels" },
+  { id: "clean", n: "Network clean", d: "Beat all 8 levels" },
+  { id: "endless", n: "Endless runner", d: "Clear 3 endless stages" },
 ];
 const badgeGet = (): string[] => { try { const v = JSON.parse(localStorage.getItem("nexus-bitfighter-badges") || "[]"); return Array.isArray(v) ? v.filter((x) => typeof x === "string") : []; } catch { return []; } };
 const TRAINS = ["1100", "0011", "1111", "1010", "1000", "0000", "1110", "0110", "0101", "0001"];
 
 export function BitFighter() {
   const cv = useRef<HTMLCanvasElement>(null);
-  const api = useRef({ start: (_d: Diff) => {}, next: () => {}, bomb: () => {}, pause: () => {} });
+  const api = useRef({ start: (_d: Diff) => {}, next: () => {}, endless: () => {}, bomb: () => {}, pause: () => {} });
   const muteRef = useRef(false);
   const [mute, setMute] = useState(false); muteRef.current = mute;
   const [diff, setDiff] = useState<Diff>("normal");
@@ -93,16 +97,19 @@ export function BitFighter() {
     dimsChanged();
 
     const burst = (x: number, y: number, col: string, n: number, sp = 240) => { for (let i = 0; i < n; i++) { const a = rnd(0, 6.28), v = rnd(30, sp); fx.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, l: rnd(0.4, 1), c: col, s: rnd(1.5, 3.5) }); } };
-    const mk = (k: string, x: number, y: number, hp: number, r: number, pts: number, o: Partial<E> = {}): E => { const e: E = { id: ++id, k, x, y, vx: 0, vy: 0, hp: hp * D.hp, max: hp * D.hp, r, t: 0, f: rnd(0.6, 2), a: 0, b: 0, c: 0, pts, flash: 0, ...o }; es.push(e); return e; };
-    const shoot = (x: number, y: number, ang: number, sp: number, col = "#ff6b8a", r = 6, home = false) => { const v = sp * D.bs; bs.push({ x, y, vx: Math.cos(ang) * v, vy: Math.sin(ang) * v, r, col, home }); };
+    const mk = (k: string, x: number, y: number, hp: number, r: number, pts: number, o: Partial<E> = {}): E => { const e: E = { id: ++id, k, x, y, vx: 0, vy: 0, hp: hp * D.hp * Math.min(4, 1 + 0.3 * dif()), max: hp * D.hp * Math.min(4, 1 + 0.3 * dif()), r, t: 0, f: rnd(0.6, 2), a: 0, b: 0, c: 0, pts, flash: 0, ...o }; es.push(e); return e; };
+    const shoot = (x: number, y: number, ang: number, sp: number, col = "#ff6b8a", r = 6, home = false) => { const v = sp * D.bs * Math.min(1.45, 1 + 0.045 * dif()); bs.push({ x, y, vx: Math.cos(ang) * v, vy: Math.sin(ang) * v, r, col, home }); };
     const aim = (x: number, y: number) => Math.atan2(py - y, px - x);
     const fan = (x: number, y: number, n: number, spread: number, sp: number, base = Math.PI / 2, col = "#ff6b8a") => { for (let i = 0; i < n; i++) shoot(x, y, base + (n === 1 ? 0 : (i / (n - 1) - 0.5) * spread), sp, col); };
 
     /* ---- waves ---- */
-    const L = () => level + 1;
+    const lc = () => (level < 8 ? level : (level - 8) % 8);
+    const dif = () => Math.max(0, level - 7);
+    const frm = () => D.fr * (1 + 0.07 * dif());
+    const L = () => lc() + 1;
     const wave = () => {
       const l = L(); const pool: (() => void)[] = [];
-      const worms = () => { const n = rint(4, 6) + (l > 3 ? 1 : 0), x0 = rnd(90, W - 90 - n * 40), amp = rnd(40, 90); for (let i = 0; i < n; i++) mk("worm", x0 + i * 40, -30 - i * 38, 3, 17, 50, { vy: 95 + l * 10, a: x0 + i * 40, b: amp }); };
+      const worms = () => { const n = rint(4, 6) + (l > 3 ? 1 : 0) + (l > 6 ? 1 : 0), x0 = rnd(90, W - 90 - n * 40), amp = rnd(40, 90); for (let i = 0; i < n; i++) mk("worm", x0 + i * 40, -30 - i * 38, 3, 17, 50, { vy: 95 + l * 10, a: x0 + i * 40, b: amp }); };
       const vee = () => { const cx = rnd(160, W - 160); for (let i = 0; i < 7; i++) { const o = i - 3; mk("drone", cx + o * 44, -30 - Math.abs(o) * 34, 2, 15, 40, { vy: 130 + l * 10 }); } };
       const eyes = () => { for (let i = 0; i < rint(2, 3); i++) mk("eye", rnd(80, W - 80), -30, 6, 21, 120, { vy: 110, b: rnd(130, 260), a: Math.random() < 0.5 ? 1 : -1 }); };
       const mines = () => { for (let i = 0; i < rint(2, 4); i++) mk("mine", rnd(60, W - 60), -30 - i * 60, 5, 20, 90, { vy: 70, vx: rnd(-25, 25) }); };
@@ -113,7 +120,11 @@ export function BitFighter() {
       if (l >= 3) pool.push(trojan, dash);
       if (l >= 4) pool.push(eyes, trojan, dash);
       if (l >= 5) { pool.push(worms, eyes, trojan); }
+      if (l >= 6) pool.push(vee, mines, dash, eyes);
       pick(pool)(); if (l >= 4 && Math.random() < 0.4) pick(pool)();
+      if (l >= 6 && Math.random() < 0.45) pick(pool)();
+      for (let k = 0; k < Math.floor(dif() / 3); k++) pick(pool)();
+      if (Math.random() < Math.min(0.6, dif() * 0.07)) pick(pool)();
     };
 
     /* ---- bosses ---- */
@@ -126,11 +137,14 @@ export function BitFighter() {
       if (l === 3) boss = mk("b3", W / 2, -160, 150, 50, 6000, { boss: true, vy: 70 });
       if (l === 4) { boss = mk("b4", W / 2, -160, 110, 44, 7500, { boss: true, vy: 70 }); for (let i = 0; i < 8; i++) mk("bot", W / 2, -160, 7, 14, 80, { a: (i * Math.PI) / 4, f: rnd(1, 3) }); }
       if (l === 5) boss = mk("b5", W / 2, -180, 330, 54, 12000, { boss: true, vy: 70 });
+      if (l === 6) boss = mk("b6", W / 2, -170, 230, 56, 14000, { boss: true, vy: 70 });
+      if (l === 7) boss = mk("b7", W / 2, -170, 270, 58, 16000, { boss: true, vy: 70 });
+      if (l === 8) boss = mk("b8", W / 2, -190, 420, 64, 20000, { boss: true, vy: 70 });
     };
     const hubOpen = () => es.every((e) => e.k !== "bot");
     const bossUpdate = (e: E, dt: number) => {
       const l = L(); const ready = e.y >= 150 || e.t > 3; if (!ready) { e.y += e.vy * dt; return; }
-      const frac = e.hp / e.max; e.t += dt; e.f -= dt;
+      const frac = e.hp / e.max; e.t += dt; e.f -= dt; if (dif() > 0) e.f -= dt * Math.min(0.9, 0.1 * dif());
       if (l === 1) {
         const sp = frac < 0.5 ? 1.9 : 1.2; e.a += dt * sp; e.x = W / 2 + Math.sin(e.a) * (W / 2 - 80); e.y = 170 + Math.sin(e.a * 2.1) * 90 + (frac < 0.5 ? Math.sin(e.a * 0.7) * 60 : 0);
         trail.unshift({ x: e.x, y: e.y }); if (trail.length > 400) trail.length = 400;
@@ -177,13 +191,35 @@ export function BitFighter() {
         if (ph === 2) { if (sweep.t < 0) { e.c -= dt; if (e.c <= 0) { sweep = { y: rnd(260, H - 160), t: -1 + -0.0001 }; sweep.t = -0.001; e.c = 4; } } }
         if (ph === 3 && Math.random() < dt * 0.35 && es.filter((q) => q.k === "drone").length < 4) mk("drone", rnd(60, W - 60), -20, 2, 15, 30, { vy: 160 });
       }
+      if (l === 6) {
+        e.x = W / 2 + Math.sin(e.t * 0.7) * (W / 2 - 110); e.y = 150 + Math.sin(e.t * 1.3) * 35;
+        if (e.f <= 0) { e.f = frac < 0.5 ? 0.8 : 1.2; fan(e.x, e.y + 30, frac < 0.5 ? 7 : 5, 1.2, 260, aim(e.x, e.y), "#4cc9f0"); }
+        e.c -= dt; if (e.c <= 0) { e.c = frac < 0.5 ? 3.2 : 4.6; shoot(e.x - 40, e.y + 20, aim(e.x - 40, e.y + 20), 170, "#ffd166", 10, true); shoot(e.x + 40, e.y + 20, aim(e.x + 40, e.y + 20), 170, "#ffd166", 10, true); if (frac < 0.5) for (let i = 0; i < 5; i++) mk("drone", e.x + (i - 2) * 50, e.y + 40, 2, 15, 40, { vy: 150 }); }
+      }
+      if (l === 7) {
+        e.x = W / 2 + Math.sin(e.t * 0.45) * 150; e.y = 160 + Math.sin(e.t * 0.9) * 25; e.a += dt * (frac < 0.5 ? 1.6 : 1.0);
+        e.c -= dt;
+        if (e.c <= 0) { e.c = frac < 0.5 ? 2.4 : 3.4; const n = 24, g = (((Math.round(aim(e.x, e.y) / ((Math.PI * 2) / n)) - 1) % n) + n) % n; for (let i = 0; i < n; i++) { if ((i - g + n) % n < 3) continue; shoot(e.x, e.y, (i * Math.PI * 2) / n, 200, "#ffe14d", 7); } }
+        if (e.f <= 0) { e.f = frac < 0.5 ? 1.0 : 1.5; fan(e.x, e.y, 3, 0.4, 290, aim(e.x, e.y)); }
+        if (frac < 0.5) { e.b -= dt; if (e.b <= 0) { e.b = 5; beams.push({ x: px, t: -1.2, w: 40 }); beams.push({ x: rnd(50, W - 50), t: -1.4, w: 40 }); } }
+      }
+      if (l === 8) {
+        const ph = frac > 0.66 ? 1 : frac > 0.33 ? 2 : 3;
+        e.x = W / 2 + Math.sin(e.t * 0.4) * (W / 2 - 120); e.y = 155 + Math.sin(e.t * 0.8) * 40; e.a += dt * (ph === 3 ? 1.9 : 1.2);
+        const rate = ph === 1 ? 8 : ph === 2 ? 6 : 11, arms = ph === 3 ? 4 : 2;
+        if (Math.floor(e.t * rate) !== Math.floor((e.t - dt) * rate)) { for (let k = 0; k < arms; k++) shoot(e.x, e.y, e.a + (k * Math.PI * 2) / arms, 215, "#ff3df2", 6); }
+        if (e.f <= 0) { e.f = ph === 1 ? 1.8 : 1.3; fan(e.x, e.y + 30, ph === 1 ? 5 : 7, 1.3, 270, aim(e.x, e.y), "#ffd166"); }
+        if (ph >= 2) { e.c -= dt; if (e.c <= 0) { e.c = ph === 2 ? 4.2 : 3.2; if (sweep.t < 0) sweep = { y: rnd(260, H - 160), t: -0.001 }; beams.push({ x: px, t: -1.2, w: 40 }); } }
+        if (ph === 3 && Math.random() < dt * 0.35 && es.filter((q) => q.k === "drone").length < 4) mk("drone", rnd(60, W - 60), -20, 2, 15, 30, { vy: 160 });
+      }
     };
 
     /* ---- control ---- */
     const reset = (d: Diff) => { D = DIFF[d]; curD = d; best = bestGet(d); paused = false; usedW.clear(); mz = []; btoast = null; shotN = 0; musStep = 0; musT = 0; es = []; bs = []; pbs = []; pks = []; fx = []; plates = []; beams = []; trail = []; boss = null; sweep = { y: 0, t: -1 }; px = W / 2; py = H - 120; tx = px; ty = py; lives = D.lives; bombs = D.bombs; power = 1; shield = 0; reg = []; hist = []; drones = 0; buffT = 0; lastW = "NULL"; toast = null; inv = 1.5; score = 0; bits = 0; level = 0; runTime = 0; startLevel(); mode = "play"; };
-    const startLevel = () => { lt = 0; spawnT = 1.2; bossSpawned = false; bossDead = false; boss = null; es = es.filter(() => false); bs = []; beams = []; plates = []; trail = []; sweep = { y: 0, t: -1 }; inv = 1.5; trainT = 5; gate = null; gateDone = false; gateAt = LEVELS[Math.min(4, level)]!.dur * 0.42; lvBombs = 0; lvHits = 0; };
+    const startLevel = () => { lt = 0; spawnT = 1.2; bossSpawned = false; bossDead = false; boss = null; es = es.filter(() => false); bs = []; beams = []; plates = []; trail = []; sweep = { y: 0, t: -1 }; inv = 1.5; trainT = 5; gate = null; gateDone = false; gateAt = LEVELS[lc()]!.dur * 0.42; lvBombs = 0; lvHits = 0; };
     api.current.start = (d) => { bfa.unlock(); if (!ac) { try { ac = new (window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext)(); } catch { ac = null; } } setDims(); reset(d); playing = true; bfa.set(muteRef.current, musicRef.current); bfa.restart(); beep(500, 0.15, "triangle"); };
-    api.current.next = () => { level++; if (level >= 5) { mode = "win"; playing = false; bfa.win(); unlock("clean"); saveBest(); return; } startLevel(); mode = "play"; beep(600, 0.15, "triangle"); };
+    api.current.endless = () => { level = 8; lives = Math.max(lives, 3); bombs = Math.max(bombs, 2); playing = true; startLevel(); mode = "play"; bfa.restart(); beep(600, 0.15, "triangle"); };
+    api.current.next = () => { if (level === 7) { mode = "win"; playing = false; bfa.win(); unlock("clean"); saveBest(); return; } level++; startLevel(); mode = "play"; beep(600, 0.15, "triangle"); };
     const useBomb = () => { if (mode !== "play" || paused || bombs <= 0) return; bombs--; lvBombs++; bs = []; shake = 0.6; beep(120, 0.5, "sawtooth", 0.06); burst(px, py, "#ffd166", 80, 500); for (const e of es) { e.hp -= e.boss ? 12 : 12; e.flash = 0.15; } inv = Math.max(inv, 1.2); };
     api.current.bomb = useBomb; api.current.pause = () => { if (mode === "play") paused = !paused; };
     const hurt = () => {
@@ -194,7 +230,7 @@ export function BitFighter() {
     };
     const spawnTrain = (pat: string, x: number) => { const g = ++trainId; for (let i = 0; i < pat.length; i++) pks.push({ x, y: -24 - i * 58, k: "bit", v: Number(pat[i]), tr: g }); };
     const gateNeed = () => { if (!gate) return ""; const tgt = "1".repeat(gate.n) + "0".repeat(8 - gate.n); let s8 = reg.join(""); if (!tgt.startsWith(s8)) { reg = []; bits = 0; s8 = ""; } return tgt.slice(s8.length); };
-    const startGate = () => { const n = [2, 3, 4, 5, 6][Math.min(4, level)]!; gate = { n, t: 34, max: 34, again: 11 }; reg = []; bits = 0; spawnTrain("1".repeat(n) + "0".repeat(8 - n), rnd(150, W - 150)); toast = { text: `SUBNET GATE /${24 + n}`, sub: `Collect ${n} ones, then ${8 - n} zeros (${2 ** (8 - n) - 2} hosts)`, until: clock + 3.2, c: "#ffd166" }; tone(500, 1000, 0.25, "triangle", 0.03); };
+    const startGate = () => { const n = [2, 3, 4, 5, 6, 4, 5, 6][lc()]!; gate = { n, t: 34, max: 34, again: 11 }; reg = []; bits = 0; spawnTrain("1".repeat(n) + "0".repeat(8 - n), rnd(150, W - 150)); toast = { text: `SUBNET GATE /${24 + n}`, sub: `Collect ${n} ones, then ${8 - n} zeros (${2 ** (8 - n) - 2} hosts)`, until: clock + 3.2, c: "#ffd166" }; tone(500, 1000, 0.25, "triangle", 0.03); };
     const killE = (e: E) => {
       score += e.pts; burst(e.x, e.y, e.boss ? "#ffd166" : "#ffffff", e.boss ? 90 : 18, e.boss ? 450 : 200); beep(e.boss ? 90 : 200 + rint(0, 120), e.boss ? 0.8 : 0.1, e.boss ? "sawtooth" : "square", e.boss ? 0.07 : 0.03);
       if (e.k === "mine") for (let i = 0; i < 8; i++) shoot(e.x, e.y, (i * Math.PI) / 4, 170, "#ffb020", 6);
@@ -251,11 +287,11 @@ export function BitFighter() {
       for (let k = 0; k < 9; k++) { const f = ((k + (clock * 0.35) % 1) / 9), y = H * 0.42 + (H * 0.58) * f * f; ctx.moveTo(0, y); ctx.lineTo(W, y); }
       ctx.stroke();
       /* slow drifting level motif: cells, crates, locks, nodes, glyphs */
-      const lv = Math.min(4, level); ctx.save(); ctx.strokeStyle = rgba(col, 0.2); ctx.lineWidth = 1.4; ctx.shadowBlur = 0;
+      const lv = lc(); ctx.save(); ctx.strokeStyle = rgba(col, 0.2); ctx.lineWidth = 1.4; ctx.shadowBlur = 0;
       for (let i = 0; i < 12; i++) {
         const x = (i * 163.7 + 40) % W, y = ((i * 97.3 + clock * (14 + (i % 4) * 7)) % (H + 120)) - 60, s = 12 + (i % 3) * 8;
-        ctx.save(); ctx.translate(x, y); ctx.rotate(lv === 1 || lv === 4 ? clock * 0.2 + i : 0); ctx.beginPath();
-        if (lv === 0) ctx.arc(0, 0, s, 0, 7); else if (lv === 1) ctx.rect(-s, -s, s * 2, s * 2); else if (lv === 2) { ctx.rect(-s, -s * 0.2, s * 2, s * 1.2); ctx.arc(0, -s * 0.2, s * 0.6, Math.PI, 0); } else if (lv === 3) { for (const q of ngon(6, s)) ctx.lineTo(q[0]!, q[1]!); ctx.closePath(); } else { ctx.moveTo(0, -s); ctx.lineTo(s, s * 0.8); ctx.lineTo(-s, s * 0.8); ctx.closePath(); }
+        ctx.save(); ctx.translate(x, y); ctx.rotate(lv === 1 || lv >= 4 ? clock * 0.2 + i : 0); ctx.beginPath();
+        if (lv === 0) ctx.arc(0, 0, s, 0, 7); else if (lv === 1) ctx.rect(-s, -s, s * 2, s * 2); else if (lv === 2) { ctx.rect(-s, -s * 0.2, s * 2, s * 1.2); ctx.arc(0, -s * 0.2, s * 0.6, Math.PI, 0); } else if (lv === 3) { for (const q of ngon(6, s)) ctx.lineTo(q[0]!, q[1]!); ctx.closePath(); } else if (lv === 4) { ctx.moveTo(0, -s); ctx.lineTo(s, s * 0.8); ctx.lineTo(-s, s * 0.8); ctx.closePath(); } else if (lv === 5) { ctx.moveTo(-s, 0); ctx.lineTo(s, 0); ctx.moveTo(0, -s); ctx.lineTo(0, s); ctx.moveTo(0, -s * 0.5); ctx.arc(0, 0, s * 0.5, 0, 7); } else if (lv === 6) { ctx.rect(-s * 0.7, -s * 0.7, s * 1.4, s * 1.4); ctx.moveTo(s * 0.35, 0); ctx.arc(0, 0, s * 0.35, 0, 7); } else { for (const q of ngon(8, s)) ctx.lineTo(q[0]!, q[1]!); ctx.closePath(); ctx.moveTo(s * 0.5, 0); ctx.arc(0, 0, s * 0.5, 0, 7); }
         ctx.stroke(); ctx.restore();
       }
       ctx.restore();
@@ -407,6 +443,39 @@ export function BitFighter() {
         for (let k = 0; k < 3; k++) { const a = -e.a * 1.3 + k * 2.094; GLOW(Math.cos(a) * 74, Math.sin(a) * 74, 9, pc, 1); }
         ctx.restore();
       }
+      if (l === 6) {
+        ctx.save(); ctx.translate(e.x, e.y); const wag = Math.sin(e.t * 4) * 8;
+        ctx.lineWidth = 2; P([[-20, -40], [wag, -76], [20, -40]], fl ? "#fff" : rgba(col, 0.7));
+        for (const sd of [-1, 1]) P([[sd * 36, -6], [sd * 70, 8 + wag * 0.5], [sd * 40, 26]], fl ? "#fff" : rgba(col, 0.55));
+        P([[0, -48], [34, -22], [46, 14], [24, 46], [0, 54], [-24, 46], [-46, 14], [-34, -22]], GL(-50, 54, col, fl));
+        ctx.shadowBlur = 0; ctx.lineWidth = 1.3; for (let i = 0; i < 3; i++) { ctx.beginPath(); ctx.arc(0, -20 + i * 14, 30 - i * 5, 0.3, Math.PI - 0.3); ctx.stroke(); }
+        P([[-15, -6], [15, -6], [15, 16], [-15, 16]], "#06142a", false); ctx.lineWidth = 1.6; ctx.beginPath(); ctx.moveTo(-15, -6); ctx.lineTo(0, 7); ctx.lineTo(15, -6); ctx.stroke();
+        eyeball(-18, 28, 8, la, col, -1); eyeball(18, 28, 8, la, col, 1);
+        ctx.strokeStyle = fl ? "#fff" : "#ffd166"; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(0, -48); ctx.quadraticCurveTo(-4, 76, 30, 82); ctx.stroke(); ctx.beginPath(); ctx.arc(30, 90, 8, -Math.PI / 2, Math.PI * 0.9); ctx.stroke();
+        GLOW(30, 82, 12 + Math.sin(e.t * 8) * 3, "#ffd166", 1);
+        ctx.restore();
+      }
+      if (l === 7) {
+        ctx.save(); ctx.translate(e.x, e.y); const fr = e.hp / e.max, pulse = 0.5 + 0.5 * Math.sin(e.t * (4 + (1 - fr) * 12));
+        ctx.lineWidth = 2.2; P(ngon(14, 56, e.a * 0.2), GL(-56, 56, col, fl));
+        ctx.shadowBlur = 0; ctx.lineWidth = 1.3; ctx.beginPath(); ctx.arc(0, 0, 40, 0, 7); ctx.stroke();
+        for (let i = 0; i < 6; i++) { const a = e.a + (i * Math.PI) / 3; ctx.fillStyle = fl ? "#fff" : rgba(col, 0.85); ctx.font = "800 13px 'JetBrains Mono',monospace"; ctx.textAlign = "center"; ctx.fillText(i % 2 ? "1" : "0", Math.cos(a) * 47, Math.sin(a) * 47 + 4); }
+        GLOW(0, 0, 22 + pulse * 12, fr < 0.5 ? "#ff4d6d" : col, 0.7 + 0.3 * pulse);
+        ctx.strokeStyle = fl ? "#fff" : "#c9c9d6"; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(0, -56); ctx.quadraticCurveTo(10, -72, 22, -70); ctx.stroke();
+        GLOW(22, -70, 9 + Math.random() * 4, "#ff9a3d", 1);
+        for (const sd of [-1, 1]) P([[sd * 52, -10], [sd * 70, -4], [sd * 70, 14], [sd * 52, 20]], dark);
+        ctx.restore();
+      }
+      if (l === 8) {
+        ctx.save(); ctx.translate(e.x, e.y);
+        const ph = e.hp / e.max > 0.66 ? 1 : e.hp / e.max > 0.33 ? 2 : 3; const pc = ph === 1 ? "#ff3df2" : ph === 2 ? "#7ff3ea" : "#ffe14d"; ctx.strokeStyle = fl ? "#fff" : pc; ctx.shadowColor = pc;
+        for (let k = 0; k < 4; k++) { ctx.save(); ctx.rotate(e.a * (k % 2 ? -0.8 : 0.8) + k * 0.4); ctx.lineWidth = 2.6 - k * 0.5; ctx.beginPath(); for (const q of ngon(8, 74 - k * 14)) ctx.lineTo(q[0]!, q[1]!); ctx.closePath(); ctx.stroke(); ctx.restore(); }
+        for (let i = 0; i < 8; i++) { const a = (i * Math.PI) / 4 - e.a * 0.5, tip = 56 + Math.sin(e.t * 4 + i) * 5; P([[Math.cos(a - 0.12) * 30, Math.sin(a - 0.12) * 30], [Math.cos(a) * tip, Math.sin(a) * tip], [Math.cos(a + 0.12) * 30, Math.sin(a + 0.12) * 30]], fl ? "#fff" : rgba(pc, 0.8)); }
+        ctx.lineWidth = 2; P(ngon(8, 30, e.a * 0.5), dark); GLOW(0, 0, 26, pc, 0.95); ctx.shadowBlur = 0;
+        ctx.fillStyle = "#050818"; ctx.beginPath(); ctx.ellipse(Math.cos(la) * 7, Math.sin(la) * 4, 4, 11, 0, 0, 7); ctx.fill();
+        for (let k = 0; k < 4; k++) { const a = e.a * 1.2 + (k * Math.PI) / 2; GLOW(Math.cos(a) * 92, Math.sin(a) * 92, 9, pc, 1); }
+        ctx.restore();
+      }
       ctx.restore();
     };
 
@@ -415,7 +484,7 @@ export function BitFighter() {
       const dt = Math.min(0.04, (now - last) / 1000); last = now;
       if (!vis || document.hidden) return;
       clock += dt;
-      const lvl = LEVELS[Math.min(4, level)]!;
+      const lvl = LEVELS[lc()]!;
       if (mode === "play" && !paused) {
         runTime += dt; lt += dt; inv = Math.max(0, inv - dt); shake = Math.max(0, shake - dt); if (buffT > 0) { buffT -= dt; if (buffT <= 0) drones = 0; }
         const kx = (keys.has("arrowright") || keys.has("d") ? 1 : 0) - (keys.has("arrowleft") || keys.has("a") ? 1 : 0), ky = (keys.has("arrowdown") || keys.has("s") ? 1 : 0) - (keys.has("arrowup") || keys.has("w") ? 1 : 0);
@@ -423,21 +492,21 @@ export function BitFighter() {
         tx = Math.max(24, Math.min(W - 24, tx)); ty = Math.max(70, Math.min(H - 30, ty));
         px += (tx - px) * Math.min(1, dt * 14); py += (ty - py) * Math.min(1, dt * 14);
         fireT -= dt; if (fireT <= 0) { fireT = firePlayer(); }
-        bfa.set(muteRef.current, musicRef.current); bfa.tick(level, bossSpawned && !bossDead);
+        bfa.set(muteRef.current, musicRef.current); bfa.tick(lc(), bossSpawned && !bossDead, dif());
         if (!bossSpawned) { trainT -= dt; if (trainT <= 0) { trainT = rnd(14, 20); if (!gate) spawnTrain(pick(TRAINS), rnd(110, W - 110)); } if (!gateDone && !gate && lt >= gateAt && lt < lvl.dur - 8) startGate(); } else if (gate) { gate = null; gateDone = true; }
         if (gate) { gate.t -= dt; gate.again -= dt; if (gate.again <= 0) { gate.again = 11; const need = gateNeed(); if (need) spawnTrain(need, rnd(110, W - 110)); } if (gate.t <= 0) { gate = null; gateDone = true; toast = { text: "GATE MISSED", sub: "Keep going. The next level has another one.", until: clock + 2.4, c: "#ff8a8a" }; } }
-        if (!bossSpawned) { spawnT -= dt; if (lt < lvl.dur && spawnT <= 0) { wave(); spawnT = Math.max(1.2, 3.6 - L() * 0.38) * 0.82 * rnd(0.8, 1.2); } if (lt >= lvl.dur && es.length < 3) spawnBoss(); }
+        if (!bossSpawned) { spawnT -= dt; if (lt < lvl.dur && spawnT <= 0) { wave(); spawnT = Math.max(0.65, Math.max(1.2, 3.6 - L() * 0.38) * 0.82 / (1 + 0.1 * dif()) * rnd(0.8, 1.2)); } if (lt >= lvl.dur && es.length < 3) spawnBoss(); }
         // enemies
         for (const e of es) {
           e.t += dt; e.flash = Math.max(0, e.flash - dt);
           if (e.boss) { if (!bossDead) bossUpdate(e, dt); continue; }
-          if (e.k === "worm") { e.y += e.vy * dt; e.x = e.a + Math.sin(e.t * 2.4) * e.b; e.f -= dt; if (e.f <= 0) { e.f = rnd(2.2, 4) / D.fr; shoot(e.x, e.y, Math.PI / 2, 230); } }
-          else if (e.k === "drone") { e.y += e.vy * dt; e.f -= dt; if (e.f <= 0 && L() > 2) { e.f = rnd(2.5, 5) / D.fr; shoot(e.x, e.y, Math.PI / 2, 240); } }
-          else if (e.k === "eye") { if (e.y < 130 + e.b * 0.2) e.y += e.vy * dt; else { e.x += e.a * 70 * dt; if (e.x < 40 || e.x > W - 40) e.a *= -1; if (e.t > 9) e.y += 160 * dt; } e.f -= dt; if (e.f <= 0 && e.y > 0) { e.f = rnd(1.4, 2.2) / D.fr; shoot(e.x, e.y, aim(e.x, e.y), 290, "#ffd166"); } }
+          if (e.k === "worm") { e.y += e.vy * dt; e.x = e.a + Math.sin(e.t * 2.4) * e.b; e.f -= dt; if (e.f <= 0) { e.f = rnd(2.2, 4) / frm(); shoot(e.x, e.y, Math.PI / 2, 230); } }
+          else if (e.k === "drone") { e.y += e.vy * dt; e.f -= dt; if (e.f <= 0 && L() > 2) { e.f = rnd(2.5, 5) / frm(); shoot(e.x, e.y, Math.PI / 2, 240); } }
+          else if (e.k === "eye") { if (e.y < 130 + e.b * 0.2) e.y += e.vy * dt; else { e.x += e.a * 70 * dt; if (e.x < 40 || e.x > W - 40) e.a *= -1; if (e.t > 9) e.y += 160 * dt; } e.f -= dt; if (e.f <= 0 && e.y > 0) { e.f = rnd(1.4, 2.2) / frm(); shoot(e.x, e.y, aim(e.x, e.y), 290, "#ffd166"); } }
           else if (e.k === "mine") { e.x += e.vx * dt; e.y += e.vy * dt; if (e.x < 20 || e.x > W - 20) e.vx *= -1; }
-          else if (e.k === "trojan") { e.y += (e.y < 150 ? e.vy : 0) * dt; e.x += e.a * 50 * dt; if (e.x < 60 || e.x > W - 60) e.a *= -1; e.f -= dt; if (e.f <= 0) { e.f = 1.7 / D.fr; fan(e.x, e.y, 3 + (L() > 3 ? 2 : 0), 0.9, 250, aim(e.x, e.y), "#c18bff"); } if (e.t > 14) e.y += 120 * dt; }
+          else if (e.k === "trojan") { e.y += (e.y < 150 ? e.vy : 0) * dt; e.x += e.a * 50 * dt; if (e.x < 60 || e.x > W - 60) e.a *= -1; e.f -= dt; if (e.f <= 0) { e.f = 1.7 / frm(); fan(e.x, e.y, 3 + (L() > 3 ? 2 : 0), 0.9, 250, aim(e.x, e.y), "#c18bff"); } if (e.t > 14) e.y += 120 * dt; }
           else if (e.k === "dasher") { if (e.c === 0) { e.x += (e.x < W / 2 ? 1 : -1) * 220 * dt; if (e.t > 1 + e.b) { e.c = 1; e.vx = (px - e.x) * 0.9; e.vy = 520; } } else { e.x += e.vx * dt; e.y += e.vy * dt; } }
-          else if (e.k === "bot") { e.f -= dt; if (e.f <= 0) { e.f = rnd(2.2, 3.6) / D.fr; shoot(e.x, e.y, aim(e.x, e.y), 240, "#9bff7a"); } }
+          else if (e.k === "bot") { e.f -= dt; if (e.f <= 0) { e.f = rnd(2.2, 3.6) / frm(); shoot(e.x, e.y, aim(e.x, e.y), 240, "#9bff7a"); } }
         }
         // plates (L2) and L1 segments
         const segs: { x: number; y: number; r: number }[] = [];
@@ -465,11 +534,11 @@ export function BitFighter() {
           if (used) b.y = -999;
         }
         pbs = pbs.filter((b) => b.y > -30 && b.y < H + 40 && b.x > -30 && b.x < W + 30);
-        if (boss && boss.hp <= 0 && !bossDead) { bossDead = true; endT = clock + 3; score += 3000 * L() + lives * 300; shake = 0.8; beep(90, 0.8, "sawtooth", 0.07); bs = []; for (let i = 0; i < 6; i++) setTimeout(() => burst(boss ? boss.x + rnd(-60, 60) : W / 2, boss ? boss.y + rnd(-40, 40) : 200, "#ffd166", 40, 400), i * 260); es = es.filter((e) => e === boss || e.k === "never"); }
+        if (boss && boss.hp <= 0 && !bossDead) { bossDead = true; endT = clock + 3; score += 3000 * (L() + dif()) + lives * 300; shake = 0.8; beep(90, 0.8, "sawtooth", 0.07); bs = []; for (let i = 0; i < 6; i++) setTimeout(() => burst(boss ? boss.x + rnd(-60, 60) : W / 2, boss ? boss.y + rnd(-40, 40) : 200, "#ffd166", 40, 400), i * 260); es = es.filter((e) => e === boss || e.k === "never"); }
         if (boss && bossDead) { score += 0; }
         for (const e of es) { if (e.hp <= 0 && !(e.boss && bossDead && e.hp > -999)) { if (e.boss) { e.hp = -9999; } else killE(e); } }
         es = es.filter((e) => e.hp > -9999 && e.hp > (e.boss ? -1e9 : 0) && e.y < H + 60 && e.x > -80 && e.x < W + 80);
-        if (bossDead && clock > endT) { es = []; mode = "clear"; saveBest(); if (level === 0) unlock("l1"); if (level === 2 && lvBombs === 0) unlock("nobomb3"); if (lvHits === 0) unlock("untouched"); bfa.clear(level); }
+        if (bossDead && clock > endT) { es = []; mode = "clear"; saveBest(); if (level === 0) unlock("l1"); if (level === 2 && lvBombs === 0) unlock("nobomb3"); if (level >= 10) unlock("endless"); if (lvHits === 0) unlock("untouched"); bfa.clear(lc()); }
         // enemy bullets
         for (const b of bs) { if (b.home) { const a = Math.atan2(py - b.y, px - b.x), sp = Math.hypot(b.vx, b.vy); const ca = Math.atan2(b.vy, b.vx); let d = a - ca; while (d > Math.PI) d -= 6.283; while (d < -Math.PI) d += 6.283; const na = ca + Math.max(-1.2 * dt, Math.min(1.2 * dt, d)); b.vx = Math.cos(na) * sp; b.vy = Math.sin(na) * sp; } b.x += b.vx * dt; b.y += b.vy * dt; if (Math.hypot(b.x - px, b.y - py) < b.r + 5) { b.y = 9999; hurt(); } }
         bs = bs.filter((b) => b.y < H + 30 && b.y > -40 && b.x > -30 && b.x < W + 30);
@@ -519,7 +588,7 @@ export function BitFighter() {
       // HUD
       if (mode === "play" || mode === "clear") {
         ctx.textAlign = "left"; ctx.font = "800 20px 'JetBrains Mono',monospace"; ctx.fillStyle = "#fff"; ctx.fillText(String(score).padStart(7, "0"), 14, 30);
-        ctx.font = "700 11px 'JetBrains Mono',monospace"; ctx.fillStyle = lvl.col; ctx.fillText(`LEVEL ${level + 1}/5 · ${lvl.name}`, 14, 48);
+        ctx.font = "700 11px 'JetBrains Mono',monospace"; ctx.fillStyle = lvl.col; ctx.fillText(level < 8 ? `LEVEL ${level + 1}/8 · ${lvl.name}` : `ENDLESS ${level - 7} · ${lvl.name}`, 14, 48);
         for (let i = 0; i < lives; i++) { ctx.fillStyle = "#38e8d0"; ctx.beginPath(); ctx.moveTo(W - 24 - i * 24, 16); ctx.lineTo(W - 16 - i * 24, 34); ctx.lineTo(W - 32 - i * 24, 34); ctx.closePath(); ctx.fill(); }
         ctx.textAlign = "right"; ctx.fillStyle = "#ff9a8a"; ctx.fillText(`BOMBS ${"●".repeat(bombs)}`, W - 14, 52);
         { const s8 = reg.join(""), okm = /^1*0*$/.test(s8), ones = (s8.match(/1/g) || []).length, val = parseInt(s8.padEnd(8, "0"), 2) || 0, hosts = ones >= 8 ? 1 : ones === 7 ? 2 : 2 ** (8 - ones) - 2;
@@ -540,7 +609,7 @@ export function BitFighter() {
         if (paused && mode === "play") { ctx.fillStyle = "rgba(3,6,15,.72)"; ctx.fillRect(0, 0, W, H); ctx.textAlign = "center"; ctx.fillStyle = "#38e8d0"; ctx.shadowColor = "#38e8d0"; ctx.shadowBlur = 16; ctx.font = "800 54px 'JetBrains Mono',monospace"; ctx.fillText("PAUSED", W / 2, H / 2 - 6); ctx.shadowBlur = 0; ctx.fillStyle = "#fff"; ctx.font = "700 16px 'JetBrains Mono',monospace"; ctx.fillText("Press P or Esc, or tap the game, to resume", W / 2, H / 2 + 28); }
         if (boss && !bossDead) { const fr = Math.max(0, boss.hp / boss.max), bx = W < 700 ? 14 : 110, by = W < 700 ? 100 : 62, ly = W < 700 ? 124 : 86; ctx.fillStyle = "rgba(255,255,255,.15)"; ctx.fillRect(bx, by, W - 2 * bx, 9); ctx.fillStyle = lvl.col; ctx.shadowColor = lvl.col; ctx.shadowBlur = 10; ctx.fillRect(bx, by, (W - 2 * bx) * fr, 9); ctx.shadowBlur = 0; ctx.textAlign = "center"; ctx.fillStyle = "#fff"; ctx.font = "800 12px 'JetBrains Mono',monospace"; ctx.fillText(lvl.boss, W / 2, ly); }
         if (clock < warnT) { ctx.textAlign = "center"; ctx.fillStyle = `rgba(255,60,80,${0.5 + 0.5 * Math.sin(clock * 14)})`; ctx.font = "800 54px 'JetBrains Mono',monospace"; ctx.fillText("WARNING", W / 2, H / 2 - 20); ctx.font = "700 20px 'JetBrains Mono',monospace"; ctx.fillStyle = "#fff"; ctx.fillText(lvl.boss, W / 2, H / 2 + 16); }
-        else if (lt < 2.2 && mode === "play") { ctx.textAlign = "center"; ctx.fillStyle = `rgba(255,255,255,${Math.min(1, 2.2 - lt)})`; ctx.font = "800 34px 'JetBrains Mono',monospace"; ctx.fillText(`LEVEL ${level + 1}`, W / 2, H / 2 - 20); ctx.font = "700 16px 'JetBrains Mono',monospace"; ctx.fillStyle = lvl.col; ctx.fillText(lvl.name, W / 2, H / 2 + 12); }
+        else if (lt < 2.2 && mode === "play") { ctx.textAlign = "center"; ctx.fillStyle = `rgba(255,255,255,${Math.min(1, 2.2 - lt)})`; ctx.font = "800 34px 'JetBrains Mono',monospace"; ctx.fillText(level < 8 ? `LEVEL ${level + 1}` : `ENDLESS ${level - 7}`, W / 2, H / 2 - 20); ctx.font = "700 16px 'JetBrains Mono',monospace"; ctx.fillStyle = lvl.col; ctx.fillText(level < 8 ? lvl.name : `${lvl.name} · THREAT +${dif() * 10}%`, W / 2, H / 2 + 12); }
       }
       if (performance.now() - hudT > 160) { hudT = performance.now(); setH({ mode, score: Math.round(score), lives, bombs, level: level + 1, best: Math.max(best, Math.round(score)), time: Math.round(runTime), bits, wpn: lastW, paused }); }
     };
@@ -548,14 +617,14 @@ export function BitFighter() {
     return () => { cancelAnimationFrame(raf); removeEventListener("resize", rs); removeEventListener("keydown", key); removeEventListener("keyup", key); document.removeEventListener("visibilitychange", autoPause); removeEventListener("blur", autoPause); c.removeEventListener("pointermove", ptr); c.removeEventListener("pointerdown", ptr); io.disconnect(); try { ac?.close(); } catch { /* ignore */ } };
   }, []);
 
-  const L = LEVELS[Math.min(4, h.level - 1)]!;
+  const L = LEVELS[h.level <= 8 ? h.level - 1 : (h.level - 9) % 8]!;
   return (
     <Frame eyebrow="Arcade" title="Bit Fighter: clean the network of viruses" note={null}>
       <div className="bb">
         <div className="bb-bar">
           <span><small>SCORE</small><b>{h.score.toLocaleString()}</b></span>
           <span><small>BEST</small><b>{h.best.toLocaleString()}</b></span>
-          <span><small>LEVEL</small><b>{h.level} / 5</b></span>
+          <span><small>LEVEL</small><b>{h.level <= 8 ? h.level + " / 8" : "∞ " + (h.level - 8)}</b></span>
           <span><small>LIVES</small><b>{"▲".repeat(Math.max(0, h.lives))}</b></span>
           <button className="bb-mini" onClick={() => api.current.bomb()} disabled={h.mode !== "play"}>Bomb ({h.bombs})</button>
           <button className="bb-mini" style={{ marginLeft: 0 }} onClick={() => api.current.pause()} disabled={h.mode !== "play"}>{h.paused ? "Resume" : "Pause"}</button>
@@ -567,12 +636,12 @@ export function BitFighter() {
           <button className="bf-tbomb" onClick={() => api.current.bomb()} disabled={h.mode !== "play" || h.paused || h.bombs <= 0} aria-label={`Use a bomb, ${h.bombs} left`}><b>BOMB</b><small>{h.bombs}</small></button>
           {h.mode !== "play" && (
             <div className={`bb-ov ${h.mode === "over" ? "bad" : ""}`}>
-              {h.mode === "menu" && <><b>BIT FIGHTER</b><span>Pilot the patch-jet through <b style={{ color: "#7ff3ea" }}>5 levels</b> of viruses. Each level ends with a different boss. Your ship fires automatically: just move.<br />Grab <b style={{ color: "#ffd166" }}>P</b> for power, <b style={{ color: "#4cc9f0" }}>S</b> for shield, <b style={{ color: "#ff4d6d" }}>B</b> for bombs. The <b style={{ color: "#38e8d0" }}>last 4 bits you collect pick your weapon</b>.</span>
+              {h.mode === "menu" && <><b>BIT FIGHTER</b><span>Pilot the patch-jet through <b style={{ color: "#7ff3ea" }}>8 levels</b> of viruses. Each level ends with a different boss. Beat all eight to unlock <b style={{ color: "#ffd166" }}>endless mode</b>, which gets harder every stage. Your ship fires automatically: just move.<br />Grab <b style={{ color: "#ffd166" }}>P</b> for power, <b style={{ color: "#4cc9f0" }}>S</b> for shield, <b style={{ color: "#ff4d6d" }}>B</b> for bombs. The <b style={{ color: "#38e8d0" }}>last 4 bits you collect pick your weapon</b>.</span>
                 <div className="bf-diff">{(["easy", "normal", "hard"] as Diff[]).map((d) => <button key={d} className={"bb-mini" + (diff === d ? " on" : "")} aria-pressed={diff === d} onClick={() => setDiff(d)}>{d}</button>)}</div>
                 <button className="lb-btn" onClick={() => api.current.start(diff)}>Launch</button><small>Mouse or touch: drag to fly · Keys: arrows/WASD · Space: bomb · P: pause</small></>}
-              {h.mode === "clear" && <><b>LEVEL {h.level} CLEAR</b><span>{L.boss} destroyed. Score {h.score.toLocaleString()}.</span><button className="lb-btn" onClick={() => api.current.next()}>{h.level >= 5 ? "Finish" : `Start level ${h.level + 1}`}</button></>}
-              {h.mode === "over" && <><b>SHOT DOWN</b><span>Reached level {h.level} · score {h.score.toLocaleString()}{h.score >= h.best && h.score > 0 ? " · new best" : ""}</span><button className="lb-btn" onClick={() => api.current.start(diff)}>Try again</button></>}
-              {h.mode === "win" && <><b>NETWORK CLEAN</b><span>All five bosses destroyed in {Math.floor(h.time / 60)}:{String(h.time % 60).padStart(2, "0")}. Final score {h.score.toLocaleString()}.</span><button className="lb-btn" onClick={() => api.current.start(diff)}>Play again</button></>}
+              {h.mode === "clear" && <><b>{h.level > 8 ? `ENDLESS ${h.level - 8} CLEAR` : `LEVEL ${h.level} CLEAR`}</b><span>{L.boss} destroyed. Score {h.score.toLocaleString()}.</span><button className="lb-btn" onClick={() => api.current.next()}>{h.level === 8 ? "Finish" : h.level > 8 ? `Start endless ${h.level - 7}` : `Start level ${h.level + 1}`}</button></>}
+              {h.mode === "over" && <><b>SHOT DOWN</b><span>{h.level > 8 ? `Reached endless stage ${h.level - 8}` : `Reached level ${h.level}`} · score {h.score.toLocaleString()}{h.score >= h.best && h.score > 0 ? " · new best" : ""}</span><button className="lb-btn" onClick={() => api.current.start(diff)}>Try again</button></>}
+              {h.mode === "win" && <><b>NETWORK CLEAN</b><span>All eight bosses destroyed in {Math.floor(h.time / 60)}:{String(h.time % 60).padStart(2, "0")}. Final score {h.score.toLocaleString()}.</span><button className="lb-btn" onClick={() => api.current.endless()}>Enter endless mode</button><button className="lb-btn" onClick={() => api.current.start(diff)}>Play again</button></>}
             </div>
           )}
         </div>

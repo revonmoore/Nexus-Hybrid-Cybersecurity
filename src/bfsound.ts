@@ -78,6 +78,12 @@ const THEMES: Theme[] = [
   { bpm: 116, root: 42, prog: [0, 3, -2, 0], bass: [0, N, N, 0, N, N, 7, N, 0, N, 3, N, N, 5, N, 7], bw: "sawtooth", lead: [12, N, 19, N, 16, N, 19, N, 12, N, 19, N, 21, N, 19, 16], lw: "square", lo: 24, lcut: 2600, kick: [0, 3, 8, 11], snare: [4, 12], hat: [2, 6, 10, 14, 15] },
   /* 5 ROOTKIT CORE: fast and epic in C# minor */
   { bpm: 148, root: 37, prog: [0, 0, 1, -1], bass: [0, 0, 0, 0, 12, 0, 0, 0, 0, 0, 0, 0, 12, 0, 13, 0], bw: "sawtooth", lead: [24, 27, 31, 27, 24, 27, 31, 34, 24, 27, 31, 27, 36, 34, 31, 27], lw: "sawtooth", lo: 12, lcut: 3400, kick: [0, 4, 8, 12, 14], snare: [4, 12], hat: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15], arp: true },
+  /* 6 PHISHING TIDE: a shimmering arpeggio in G minor */
+  { bpm: 122, root: 43, prog: [0, 3, -2, -4], bass: [0, N, N, 0, N, 0, N, N, 7, N, N, 7, N, 5, N, N], bw: "triangle", lead: [19, N, 22, N, 26, N, 22, N, 19, N, 24, N, 22, N, 19, N], lw: "square", lo: 12, lcut: 2800, kick: [0, 6, 8], snare: [4, 12], hat: [2, 6, 10, 14] },
+  /* 7 DATA CENTER: a tense, driving pulse in B minor */
+  { bpm: 136, root: 47, prog: [0, 0, 5, -2], bass: [0, 0, N, 0, 0, N, 12, N, 0, 0, N, 0, 7, N, 5, N], bw: "sawtooth", lead: [N, 24, N, 23, N, 24, N, 26, N, 24, N, 23, N, 19, N, N], lw: "sawtooth", lo: 12, lcut: 2400, kick: [0, 4, 8, 12], snare: [4, 12, 15], hat: [0, 2, 4, 6, 8, 10, 12, 14, 15] },
+  /* 8 DARKNET: the fastest, biggest theme in D# minor */
+  { bpm: 156, root: 39, prog: [0, -2, -4, -1], bass: [0, 0, 12, 0, 0, 0, 12, 0, 0, 0, 12, 0, 15, 0, 13, 0], bw: "sawtooth", lead: [24, 27, 31, 34, 36, 34, 31, 27, 24, 27, 31, 36, 39, 36, 34, 31], lw: "sawtooth", lo: 12, lcut: 3800, kick: [0, 3, 4, 8, 11, 12], snare: [4, 12], hat: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15], arp: true },
 ];
 let th = 0, step = 0, nextT = 0, lastBoss = false;
 function playStep(T: Theme, s: number, t: number, boss: boolean) {
@@ -97,13 +103,13 @@ export const bfa = {
   out(): GainNode | null { return ac ? sfx : null; },
   ready() { return !!ac; },
   /* call every frame while the game is running: schedules the level theme a little ahead of time */
-  tick(level: number, boss: boolean) {
+  tick(level: number, boss: boolean, push = 0) {
     if (muted || !musicOn || !ctx()) return;
-    const a = ac!, lv = Math.max(0, Math.min(4, level)), T = THEMES[lv]!;
+    const a = ac!, lv = Math.max(0, Math.min(7, level)), T = THEMES[lv]!;
     if (lv !== th) { th = lv; step = 0; nextT = a.currentTime + 0.05; }
     if (boss !== lastBoss) lastBoss = boss;
     if (nextT < a.currentTime - 0.25) nextT = a.currentTime + 0.05;
-    const sd = 60 / T.bpm / 4 / (boss ? 1.06 : 1);
+    const sd = 60 / T.bpm / 4 / (boss ? 1.06 : 1) / (1 + Math.min(10, push) * 0.025);
     while (nextT < a.currentTime + 0.18) { playStep(T, step, nextT, boss); nextT += sd; step++; }
   },
   restart() { step = 0; if (ac) nextT = ac.currentTime + 0.05; },
@@ -142,7 +148,7 @@ export const bfa = {
   /* level clear: an ascending run in the level's own key, then a held chord */
   clear(level: number) {
     if (!on()) return;
-    const T = THEMES[Math.max(0, Math.min(4, level))]!, r = T.root + 24;
+    const T = THEMES[Math.max(0, Math.min(7, level))]!, r = T.root + 24;
     [0, 3, 7, 12, 15, 19].forEach((m, i) => tone(hz(r + m), hz(r + m), 0.2, "triangle", 0.07, i * 0.09, sfx, 0, 0.25));
     [0, 7, 12].forEach((m) => tone(hz(r + 12 + m), hz(r + 12 + m), 0.9, "sine", 0.05, 0.6, sfx, 0, 0.3));
   },
