@@ -71,3 +71,6 @@
 
 .ld-steps li{position:relative}.ld-steps li:not(:last-child)::after{content:"";position:absolute;left:18px;top:42px;bottom:-16px;width:2px;background:linear-gradient(var(--primary),transparent);background-size:100% 40%;background-repeat:no-repeat;animation:fxDown 3.2s linear infinite!important}
 @keyframes fxDown{from{background-position:0 -60%}to{background-position:0 160%}}
+
+/* hero globe a bit bigger on desktop */
+@media(min-width:1001px){.ld-hero{grid-template-columns:.9fr 1.1fr}.ld-hero-viz .gv{max-width:min(820px,92vh)!important;margin:0 auto}}
