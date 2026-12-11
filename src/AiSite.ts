@@ -24,21 +24,20 @@ const norm = (s: string) => s.toLowerCase().replace(/[^\w\s]/g, " ").replace(/\s
 
 const ITEMS: Item[] = [
   {
-    id: "firewall-siege", name: "Firewall Siege", page: "threat", pageLabel: "Threat Modeling",
-    alias: /\b(fire ?wall|firewell) (siege|seige|siedge|sedge|seize|siege game|game)\b|\bsiege( game)?\b/,
+    id: "threat-radar", name: "Threat Radar", page: "threat", pageLabel: "Threat Modeling",
+    alias: /\bthreat radar\b|\bradar game\b|\b(fire ?wall|firewell) (siege|seige|siedge|sedge|seize|siege game|game)\b|\bsiege( game)?\b/,
     text:
-      "Firewall Siege is a real-time game on the Threat Modeling page. It is the game, not the firewall itself.\n\n" +
-      "The six STRIDE threat families attack your firewall in waves, and you must hit the matching control before a probe gets through:\n" +
+      "Threat Radar is a real-time game on the Threat Modeling page. Threats close in on your server from every direction through three rings of defence (Perimeter, Network and Host). You stop each one with the control that matches it, before its red ring fills:\n" +
       "• Spoofing: MFA\n• Tampering: Signing\n• Repudiation: Audit log\n• Information disclosure: Encryption\n• Denial of service: Rate limit\n• Elevation of privilege: Least privilege\n\n" +
-      "Press keys 1 to 6 or tap a control. Wave 1 sends only three kinds of threat, wave 2 five, and wave 3 all six. Your firewall starts with 100 health, and chaining correct blocks builds a combo and a higher score. The threats are random every run.",
+      "Press keys 1 to 6, click the threat, or tap a control. A threat you miss damages that section of the ring and moves on to the next ring, and past the last ring it hits the server. Shielded threats need two controls in order, fast ones race in, and a Zero-day boss needs a whole chain. Every 10 stops charges a pulse (Space) that hits everything at once. (It replaced the older Firewall Siege game.)",
     chips: ["What is a firewall?", "What is STRIDE?", "What is the Threat Modeling game?"],
   },
   {
     id: "threat-game", name: "the Threat Modeling game", page: "threat", pageLabel: "Threat Modeling",
     alias: /\bthreat model(l)?(ing)? (game|quiz)\b|\bpick the right defen[cs]e\b|\ban attacker is coming for your app\b/,
     text:
-      "The Threat Modeling game is the second game on the Threat Modeling page. An attacker targets one part of the app (the Browser, the Admin panel, the API or the Database). You read the threat, pick the right defense from three choices, and it explains why that choice works. For example, a login with a leaked password is stopped by multi-factor login, not by a bigger server. It is slower and more thoughtful than Firewall Siege, which is the fast arcade version.",
-    chips: ["What is Firewall Siege?", "What is STRIDE?"],
+      "The Threat Modeling game is the second game on the Threat Modeling page, under Threat Radar. An attacker targets one part of the app (the Browser, the Admin panel, the API or the Database). You read the threat, pick the right defense from three choices, and it explains why that choice works. If your app is breached you get an \"APP BREACHED\" finale, and if you win the attacker is destroyed, with a Try again or Play again button. For example, a login with a leaked password is stopped by multi-factor login, not by a bigger server. It is slower and more thoughtful than Threat Radar, which is the fast arcade version above it.",
+    chips: ["What is Threat Radar?", "What is STRIDE?"],
   },
   {
     id: "bit-fighter", name: "Bit Fighter", page: "tech", pageLabel: "Technology Interests",
@@ -46,14 +45,15 @@ const ITEMS: Item[] = [
     text:
       "Bit Fighter is an arcade game on the Technology Interests page. It is a vertical shooter: you fly a patch-jet and clean the network of computer viruses across 5 levels, and each level ends with a different boss:\n" +
       "1. Worm Outbreak (Mega Worm)\n2. Trojan Horse (Trojan Horse)\n3. Ransom Zone (Ransomware)\n4. Botnet City (Botnet Queen)\n5. Rootkit Core (APT-Zero)\n\n" +
-      "You pick Easy, Normal or Hard, you have lives and bombs, and your best score is saved in your own browser. The waves are random every run, and it all runs in your browser.",
-    chips: ["What is Firewall Siege?", "What is ransomware?", "What is a botnet?"],
+      "Fly with the mouse or touch (drag), or the arrow keys or WASD. Space drops a bomb and P pauses. You pick Easy, Normal or Hard, and your best score is saved in your own browser. Each level has its own theme track, and there are two kinds of pickups: power-ups, and bits.\n\n" +
+      "The last 4 bits you collect (0s and 1s) set your weapon: 0000 is the standard NULL shot, 1111 is BROADCAST (a wide fan), 1010 or 0101 is PULSE (a rapid stream), 1100 or 0011 is MASK (a piercing beam), a single 1 is GATEWAY (homing darts), and three 1s, 0110 or 1001 is ROUTER (ricochet shots). Fill all 8 bits as a valid subnet mask (ones, then zeros) for a free bomb. Beat all five bosses to reach the NETWORK CLEAN ending; lose all your lives and you are SHOT DOWN.",
+    chips: ["What is Threat Radar?", "What is ransomware?", "What is a botnet?"],
   },
   {
     id: "defend-server", name: "Defend the server", page: "ddos", pageLabel: "DoS/DDoS Detection",
     alias: /\bdefend the server\b|\bdefen[cs]e game\b|\bban the bots\b/,
     text:
-      "Defend the server is a game on the DoS/DDoS Detection page. Waves of traffic hit your server, starting with a short Spike, then a Steady flood from three loud sources, then a Botnet swarm of many quiet sources. Click an attacker to ban it. Be careful: banning a real user locks them out, so you have to tell the bots from the real visitors. The rate limiter helps most against the quiet botnet swarm.",
+      "Defend the server is a game on the DoS/DDoS Detection page. Waves of traffic hit your server, starting with a short Spike, then a Steady flood from three loud sources, then a Botnet swarm of many quiet sources. Attackers are the red, pink, orange and purple bug shapes; the teal dots are real visitors. Click an attacker with the Ban hammer to ban its whole source, but banning a real user locks them out, so you have to tell the bots from the real visitors. You also have a Tarpit (slows attackers in an area), a Laser (a wide beam across a lane) and a Honeypot. The rate limiter helps most against the quiet botnet swarm. If the server goes down you see SERVER DOWN.",
     chips: ["What is the Attack lab?", "What is a DDoS attack?", "Take me to DoS/DDoS Detection"],
   },
   {
@@ -62,6 +62,21 @@ const ITEMS: Item[] = [
     text:
       "The Attack lab is on the DoS/DDoS Detection page. You send traffic at a server and watch the limiter react in real time. A real-users panel shows how the attack affects regular visitors, so you can see what a denial-of-service attack really costs normal people, not just the server.",
     chips: ["What is Defend the server?", "What is a DDoS attack?"],
+  },
+  {
+    id: "fortress", name: "the Fortress game", page: "architecture", pageLabel: "Secure Architecture",
+    alias: /\bfortress( game)?\b|\bbuild the fortress\b|\bbuild turrets\b|\bturret game\b/,
+    text:
+      "The Fortress is a build-and-defend game on the Secure Architecture page. Between waves you spend credits on turrets around your server, then attackers march in from every side. There are four turrets, each best against one attacker: WAF (rapid fire, shreds SQL injection), CSP (long range, shreds XSS), Rate limit (area damage and slows, shreds floods) and MFA (slow heavy hits, shreds brute force). Later waves bring ransomware that locks turrets and zero-day bosses.\n\n" +
+      "Keys 1 to 4 choose a turret, click the grid to build, U upgrades, R repairs, X sells and Space starts the wave. Damage stays: nothing heals by itself, and you only get a few repair patches per wave, so layer your defences and plan ahead. There are no walls, and every wave brings a few more attackers than the last.",
+    chips: ["What is a WAF?", "What is the Live gauntlet?", "Take me to Secure Architecture"],
+  },
+  {
+    id: "outbreak", name: "Outbreak", page: "home", pageLabel: "Home",
+    alias: /\boutbreak( game)?\b|\bstop the worm\b/,
+    text:
+      "Outbreak is the 60-second game on the Home page. A worm is spreading through a company network: click a red infected machine to clean it, and click a healthy one to patch it so the worm cannot jump in. Protect the customer database in the middle. Isolate a machine (Space to switch mode, or Shift+click) to cut it off for a few seconds, and use scans to reveal hidden trojans. Every few waves a phishing campaign lands several infections at once.",
+    chips: ["What is a computer worm?", "What is Bit Fighter?", "What is Threat Radar?"],
   },
   {
     id: "gauntlet", name: "the Live gauntlet", page: "architecture", pageLabel: "Secure Architecture",
@@ -130,16 +145,16 @@ const ITEMS: Item[] = [
 
 const OVERVIEW =
   "Here are the games and labs on this site, and where to find each:\n\n" +
-  "• Home: the attack playground\n" +
-  "• Threat Modeling: Firewall Siege and the Threat Modeling game\n" +
-  "• Secure Architecture: the Live gauntlet\n" +
+  "• Home: Outbreak, a 60-second worm-cleaning game, and the attack playground\n" +
+  "• Threat Modeling: Threat Radar and the Threat Modeling game\n" +
+  "• Secure Architecture: the Fortress (build turrets) and the Live gauntlet\n" +
   "• DoS/DDoS Detection: the Attack lab and Defend the server\n" +
   "• Botnet Detection: the botnet demo\n" +
   "• XSS Security Lab: type a payload and watch each defense\n" +
   "• Model Comparison: the Live machine learning lab\n" +
   "• Cybersecurity Awareness: the Simulation hub (Phish or legit, Spot the fake link, Password cracker, Fake account spotter, SOC analyst)\n" +
   "• Technology Interests: Bit Fighter, an arcade shooter\n\n" +
-  "Ask about any of them by name, for example What is Firewall Siege? A general question like What is a firewall? gets the concept instead.";
+  "Ask about any of them by name, for example What is Threat Radar? A general question like What is a firewall? gets the concept instead.";
 
 /** A question about a game or lab on this site, or null if it is a general question. */
 export function siteReply(raw: string): SiteOut | null {
@@ -147,7 +162,7 @@ export function siteReply(raw: string): SiteOut | null {
   if (!q || q.split(" ").length > 16) return null;
   if (/\b(what|which|list|show|tell)\b.{0,30}\b(games?|labs?|simulations?|arcade|things to (play|try)|activities)\b.{0,30}\b(site|website|here|nexus|have|are there|on)\b/.test(q)
     || /\b(games|labs|simulations) (on|in) (this|the) (site|website)\b/.test(q) || q === "games" || q === "what games are there" || q === "list the games" || q === "list all games") {
-    return { text: OVERVIEW, suggestions: ["What is Firewall Siege?", "What is Bit Fighter?", "What is the Simulation hub?", "What is Defend the server?"] };
+    return { text: OVERVIEW, suggestions: ["What is Threat Radar?", "What is Bit Fighter?", "What is the Simulation hub?", "What is Defend the server?"] };
   }
   let best: { it: Item; len: number } | null = null;
   for (const it of ITEMS) {
@@ -161,8 +176,8 @@ export function siteReply(raw: string): SiteOut | null {
 
 // A general concept answer gets one line pointing at the matching game, so the two are never confused.
 const CROSS: [RegExp, string, string][] = [
-  [/\bfire ?wall\b/, "Firewall Siege", "a game on the Threat Modeling page where you defend a firewall against waves of threats"],
-  [/\b(stride|threat model(l)?(ing)?)\b/, "Firewall Siege", "a game on the Threat Modeling page where the six STRIDE threats attack in waves"],
+  [/\bfire ?wall\b/, "Threat Radar", "a game on the Threat Modeling page where you defend your server against threats closing in through three rings"],
+  [/\b(stride|threat model(l)?(ing)?)\b/, "Threat Radar", "a game on the Threat Modeling page where the six STRIDE threats close in on your server"],
   [/\b(phishing|phish|smishing|social engineering)\b/, "Phish or legit", "a game on the Cybersecurity Awareness page where you sort real email from phishing"],
   [/\b(ddos|dos|denial of service|rate limit(ing)?)\b/, "Defend the server", "a game on the DoS/DDoS Detection page where you ban attackers without locking out real users"],
   [/\b(botnet|botnets|command and control)\b/, "the botnet demo", "a demo on the Botnet Detection page where you infect machines and watch the call-home rhythm"],

@@ -17,8 +17,8 @@ function ctx(): AudioContext | null {
       const lp = ac.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = 5200; lp.Q.value = 0.4;
       const comp = ac.createDynamicsCompressor(); comp.threshold.value = -18; comp.ratio.value = 5; comp.attack.value = 0.004; comp.release.value = 0.2;
       master.connect(lp); lp.connect(comp); comp.connect(ac.destination);
-      sfx = ac.createGain(); sfx.gain.value = 1; sfx.connect(master);
-      mus = ac.createGain(); mus.gain.value = 0.5; mus.connect(master);
+      sfx = ac.createGain(); sfx.gain.value = 1.5; sfx.connect(master);
+      mus = ac.createGain(); mus.gain.value = 0.6; mus.connect(master);
       const dl = ac.createDelay(1); dl.delayTime.value = 0.28; const fb = ac.createGain(); fb.gain.value = 0.32; const dlp = ac.createBiquadFilter(); dlp.type = "lowpass"; dlp.frequency.value = 2200;
       echo = ac.createGain(); echo.gain.value = 0.5; echo.connect(dl); dl.connect(dlp); dlp.connect(fb); fb.connect(dl); dlp.connect(mus);
     } catch { ac = null; return null; }
