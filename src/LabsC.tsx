@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Frame, useTick } from "./LabFrame";
+import { dg as snd, ag, bn, useSound } from "./dgsound";
 
 /* ───────── Live machine learning: six real models trained from scratch in the browser ───────── */
 type Pt = { x: number; y: number; l: 0 | 1 }; type Pred = (x: number, y: number) => 0 | 1;
@@ -41,7 +42,7 @@ export function MlLab() {
     return () => { dead = true; timers.forEach(clearTimeout); };
   }, [seed, noise, share, added]);
   useEffect(() => {
-    const draw = (c: HTMLCanvasElement | null, r: Res | null, large: boolean) => { if (!c) return; const w = c.clientWidth || 300, h = large ? w * 0.82 : w * 0.7; const dpr = Math.min(2, devicePixelRatio || 1); c.width = w * dpr; c.height = h * dpr; const ctx = c.getContext("2d")!; ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, w, h);
+    const draw = (c: HTMLCanvasElement | null, r: Res | null, large: boolean) => { if (!c) return; const w = c.clientWidth || 300, h = large ? w * 0.82 : w * 0.7; const dpr = Math.min(1.5, devicePixelRatio || 1); c.width = w * dpr; c.height = h * dpr; const ctx = c.getContext("2d")!; ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, w, h);
       if (r) { const cw = w / G, ch = h / G; for (let gy = 0; gy < G; gy++) for (let gx = 0; gx < G; gx++) { ctx.fillStyle = r.grid[gy * G + gx] ? "rgba(255,77,109,.24)" : "rgba(56,232,208,.14)"; ctx.fillRect(gx * cw, gy * ch, cw + 0.6, ch + 0.6); } }
       const { train, test } = data.current; const rad = large ? 3.4 : 1.7;
       for (const p of train) { const px = p.x * w, py = (1 - p.y) * h, c = p.l ? "255,77,109" : "56,232,208";
@@ -67,14 +68,14 @@ export function MlLab() {
 type H = { x: number; y: number; inf: boolean; next: number; beats: number[]; flag: boolean; cv: number };
 const mkH = (): H[] => Array.from({ length: 10 }, (_, i) => ({ x: 11 + (i % 5) * 15.5, y: 28 + Math.floor(i / 5) * 40, inf: false, next: 0, beats: [], flag: false, cv: 1 }));
 export function BotLab2() {
-  const hs = useRef<H[]>(mkH()); const [jit, setJit] = useState(0); const jr = useRef(0); jr.current = jit; const [det, setDet] = useState(true); const dr = useRef(true); dr.current = det; const pk = useRef<{ h: number; t: number }[]>([]);
+  const hs = useRef<H[]>(mkH()); const [jit, setJit] = useState(0); const jr = useRef(0); jr.current = jit; const [det, setDet] = useState(true); const dr = useRef(true); dr.current = det; const [sOn, setSOn] = useSound(); const pk = useRef<{ h: number; t: number }[]>([]);
   useTick(80); const now = performance.now();
-  hs.current.forEach((h, i) => { if (h.inf && now >= h.next) { h.beats.push(now); h.beats = h.beats.slice(-12); pk.current.push({ h: i, t: now }); h.next = now + 2000 * (1 + (Math.random() * 2 - 1) * jr.current);
-    if (h.beats.length >= 4) { const d = h.beats.slice(1).map((b, k) => b - h.beats[k]!), mn = d.reduce((a, b) => a + b, 0) / d.length, sd = Math.sqrt(d.reduce((a, b) => a + (b - mn) ** 2, 0) / d.length); h.cv = sd / mn; h.flag = dr.current && h.cv < 0.18; } } if (!dr.current) h.flag = false; });
+  hs.current.forEach((h, i) => { if (h.inf && now >= h.next) { const wasFlag = h.flag; bn.beacon(i); h.beats.push(now); h.beats = h.beats.slice(-12); pk.current.push({ h: i, t: now }); h.next = now + 2000 * (1 + (Math.random() * 2 - 1) * jr.current);
+    if (h.beats.length >= 4) { const d = h.beats.slice(1).map((b, k) => b - h.beats[k]!), mn = d.reduce((a, b) => a + b, 0) / d.length, sd = Math.sqrt(d.reduce((a, b) => a + (b - mn) ** 2, 0) / d.length); h.cv = sd / mn; h.flag = dr.current && h.cv < 0.18; if (h.flag && !wasFlag) bn.caught(); } } if (!dr.current) h.flag = false; });
   pk.current = pk.current.filter((p) => now - p.t < 900);
   const inf = hs.current.filter((h) => h.inf), flagged = inf.filter((h) => h.flag).length; const maxBeats = Math.max(0, ...inf.map((h) => h.beats.length));
   const coach = !inf.length ? "Step 1 · Click any computer to infect it." : maxBeats < 4 ? "Step 2 · Watch the orange dots. Each one is the infected machine calling home to its boss (C2). It does this on a timer." : flagged ? "Step 3 · Caught! Its calls arrive on a perfectly regular rhythm, and real people never behave like that. Now drag Randomness up and try to hide." : jit > 0 ? "Hiding works: random timing breaks the rhythm so the detector sees no pattern. This is why real botnets add jitter." : "Detector is OFF. Turn it on to catch the pattern.";
-  const reset = () => { hs.current = mkH(); pk.current = []; }; const infect = (h: H, d = 300) => { h.inf = true; h.next = performance.now() + d; h.beats = []; h.flag = false; h.cv = 1; };
+  const reset = () => { hs.current = mkH(); pk.current = []; bn.reset(); }; const infect = (h: H, d = 300) => { if (!h.inf) setTimeout(() => bn.infect(), d); h.inf = true; h.next = performance.now() + d; h.beats = []; h.flag = false; h.cv = 1; };
   return (
     <Frame eyebrow="Try it" title="Infect machines. Spot the rhythm. Then try to hide.">
       <p className="bt-coach" aria-live="polite">{coach}</p>
@@ -107,8 +108,8 @@ export function BotLab2() {
         <div className="bt-side">
           <div className="bt-rails"><small>Timeline of calls home (last 20 s)</small>{inf.length === 0 && <p className="lb-out">Nothing yet. Infect a computer.</p>}
             {hs.current.map((h, i) => h.inf && <div key={i} className="bt-rail"><b>PC {i + 1}</b><svg viewBox="0 0 100 10" preserveAspectRatio="none"><line x1="0" y1="5" x2="100" y2="5" stroke="rgba(255,255,255,.12)" />{h.beats.map((t) => <rect key={t} x={100 - ((now - t) / 20000) * 100} y="1" width="1.1" height="8" fill={h.flag ? "#ffd24a" : "#ff9a3d"} />)}</svg><em className={h.flag ? "f" : ""}>{h.beats.length < 4 ? "learning…" : h.flag ? "too regular · CAUGHT" : "irregular · hidden"}</em></div>)}</div>
-          <div className="ar-btns"><button className="lb-btn" onClick={() => hs.current.slice(0, 4).forEach((h, i) => infect(h, 200 + i * 500))}>Infect 4 computers</button><button className="lb-btn ghost" onClick={reset}>Reset</button><label className={"lb-sw" + (det ? " on" : "")} style={{ marginLeft: 0 }}><input type="checkbox" checked={det} onChange={(e) => setDet(e.target.checked)} /><i /><b>Detector {det ? "ON" : "OFF"}</b></label></div>
-          <label className="bt-jit">Randomness added by the attacker (evasion)<input type="range" min={0} max={0.7} step={0.05} value={jit} onChange={(e) => { setJit(Number(e.target.value)); hs.current.forEach((h) => { h.beats = []; h.flag = false; }); }} /><span>{Math.round(jit * 100)}%</span></label>
+          <div className="ar-btns"><button className="lb-btn" onClick={() => hs.current.slice(0, 4).forEach((h, i) => infect(h, 200 + i * 500))}>Infect 4 computers</button><button className="lb-btn ghost" onClick={reset}>Reset</button><label className={"lb-sw" + (det ? " on" : "")} style={{ marginLeft: 0 }}><input type="checkbox" checked={det} onChange={(e) => { setDet(e.target.checked); ag.gate(e.target.checked); }} /><i /><b>Detector {det ? "ON" : "OFF"}</b></label><button className="lb-btn ghost" aria-pressed={sOn} title="Turn the sound effects on or off" onClick={() => { const v = !sOn; snd.setEnabled(v); setSOn(v); }}>{sOn ? "Sound ON" : "Sound OFF"}</button></div>
+          <label className="bt-jit">Randomness added by the attacker (evasion)<input type="range" min={0} max={0.7} step={0.05} value={jit} onChange={(e) => { const nv = Number(e.target.value); if (nv >= 0.4 && jit < 0.4) bn.hidden(); else if (nv > jit) bn.evade(); else if (nv === 0) bn.reset(); setJit(nv); hs.current.forEach((h) => { h.beats = []; h.flag = false; }); }} /><span>{Math.round(jit * 100)}%</span></label>
           <p className="lb-out"><b>{inf.length}</b> infected · <b>{flagged}</b> caught</p>
         </div>
       </div>

@@ -330,3 +330,33 @@ export const da = {
     }
   },
 };
+
+/* Botnet lab: infecting a machine, the quiet call-home blips, the detector catching a rhythm, and the attacker adding randomness to hide. */
+export const bn = {
+  infect() { // a glitchy digital crackle that falls away, like code being injected
+    if (!gate("bninf", 120)) return;
+    noise(0.28, 0.4, "bandpass", 3200, 500, 0, 0.1, 3, 0.004);
+    for (let i = 0; i < 4; i++) shaped("square", 900 - i * 170, 300 - i * 40, 0.06, 0.18, { delay: i * 0.055, attack: 0.003, lp0: 2200, lp1: 600 });
+    shaped("sawtooth", 110, 55, 0.3, 0.3, { delay: 0.1, lp0: 600, lp1: 150, q: 2, wet: 0.15 });
+  },
+  beacon(i = 0) { // a soft two-note blip with a little echo: the infected machine phoning home
+    if (!gate("bnbeacon", 70)) return;
+    const f = 520 + (i % 5) * 55;
+    shaped("sine", f, f * 1.5, 0.07, 0.2, { attack: 0.004, wet: 0.35 });
+    shaped("triangle", f * 1.5, f * 1.5, 0.09, 0.12, { delay: 0.07, attack: 0.004, wet: 0.35 });
+  },
+  caught() { // the detector locks on: three rising pings, then a low confirmation thunk
+    if (!gate("bncaught", 300)) return;
+    for (let i = 0; i < 3; i++) shaped("sine", 700 + i * 220, 720 + i * 220, 0.09, 0.28, { delay: i * 0.1, attack: 0.003, wet: 0.2 });
+    shaped("sine", 150, 70, 0.3, 0.5, { delay: 0.34, attack: 0.004 }); tone(880, 880, 0.18, "triangle", 0.16, 0.34);
+  },
+  evade() { // the attacker adds randomness: a few jittery blips at random pitches
+    if (!gate("bnevade", 220)) return;
+    for (let i = 0; i < 5; i++) shaped("triangle", 300 + Math.random() * 900, 300 + Math.random() * 900, 0.05, 0.16, { delay: i * (0.04 + Math.random() * 0.05), attack: 0.003, wet: 0.2 });
+  },
+  hidden() { // the pattern is gone: a short falling whoosh as the signal vanishes into the noise
+    if (!gate("bnhide", 600)) return;
+    noise(0.45, 0.22, "bandpass", 2400, 300, 0, 0.3, 2, 0.1); shaped("sine", 600, 200, 0.4, 0.18, { wet: 0.3 });
+  },
+  reset() { if (!gate("bnreset", 200)) return; shaped("sine", 500, 200, 0.25, 0.25, { attack: 0.004, wet: 0.15 }); },
+};
