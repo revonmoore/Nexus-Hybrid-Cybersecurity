@@ -17,7 +17,7 @@ type Pu = { a: number; b: number; t: number; v: number };
 type Rp = { x: number; y: number; t: number; c: string };
 type Pop = { x: number; y: number; t: number; txt: string; c: string };
 type Pt = { x: number; y: number; vx: number; vy: number; l: number; c: string };
-type Hud = { score: number; best: number; wave: number; integrity: number; infected: number; patches: number; run: boolean; over: boolean; tip: string; good: boolean; time: number; cleaned: number; reason: string; isolates: number; mode: number; scanCd: number; stasis: number; byV: number[] };
+type Hud = { score: number; best: number; wave: number; integrity: number; infected: number; patches: number; run: boolean; over: boolean; tip: string; good: boolean; time: number; cleaned: number; reason: string; isolates: number; mode: number; won: boolean; scanCd: number; stasis: number; byV: number[] };
 const bestGet = () => { try { return Number(localStorage.getItem("nexus-outbreak-best") || 0); } catch { return 0; } };
 const VN = ["Worm", "Ransomware", "Stealth trojan"], VC = ["#ff4d6d", "#ff9a3c", "#c06bff"];
 const KN = ["Laptop", "Server", "Phone", "Customer database", "Camera", "Router"];
@@ -25,7 +25,7 @@ const KN = ["Laptop", "Server", "Phone", "Customer database", "Camera", "Router"
 export default function Outbreak() {
   const cv = useRef<HTMLCanvasElement>(null);
   const api = useRef({ start: () => {}, mode: () => {}, scan: () => {} });
-  const [h, setH] = useState<Hud>({ score: 0, best: bestGet(), wave: 1, integrity: 100, infected: 0, patches: 4, run: false, over: false, tip: "", good: true, time: 0, cleaned: 0, reason: "", isolates: 3, mode: 0, scanCd: 3, stasis: 2, byV: [0, 0, 0] });
+  const [h, setH] = useState<Hud>({ score: 0, best: bestGet(), wave: 1, integrity: 100, infected: 0, patches: 4, run: false, over: false, tip: "", good: true, time: 0, cleaned: 0, reason: "", isolates: 3, mode: 0, won: false, scanCd: 3, stasis: 2, byV: [0, 0, 0] });
   const [sOn, setSOn] = useSound(); const [ar, setAr] = useState("1000/520");
 
   useEffect(() => {
@@ -35,7 +35,7 @@ export default function Outbreak() {
     const fit = () => { const r = c.getBoundingClientRect(), port = r.width < 600, dpr = Math.min(1.5, devicePixelRatio || 1); if (!run) { const nw = port ? 560 : 1000; if (nw !== W) { W = nw; H = port ? 660 : 520; NN = port ? 17 : 30; UI = port ? 1.35 : 1; setAr(W + "/" + H); rebuild(); } } c.width = Math.max(2, r.width * dpr); c.height = Math.max(2, (r.width * H) / W * dpr); sc = c.width / W; }; addEventListener("resize", fit);
     let vis = true; const io = new IntersectionObserver(([e]) => { vis = !!e?.isIntersecting; }); io.observe(c);
     let pulses: Pu[] = [], ripples: Rp[] = [], pops: Pop[] = [], pts: Pt[] = [], flow: { e: number; t: number; s: number }[] = [], edges: [number, number][] = [];
-    let fields: { x: number; y: number; t: number }[] = [], stasisC = 2, hoverE: { x: number; y: number } | null = null; let hadInf = false, hintOn = true, over = false, demo = true, clock = 0, score = 0, integrity = 100, charges = 4, comboT = -9, combo = 0, cleaned = 0, seedT = 2, botT = 1.5, scanT = 5, scan = 0, best = bestGet(), last = performance.now(), hudT = 0, raf = 0, tip = "", good = true, reason = "", hover = -1, mx = W / 2, my = H / 2, shake = 0, tInf = 0, flashI = -9, snT = 0, isoC = 3, scanC = 3, scanCd = 0, mode = 0, lastWave = 1, byV = [0, 0, 0], banner = "", bannerT = -9;
+    let scanMax = 1.6, won = false; let fields: { x: number; y: number; t: number }[] = [], stasisC = 2, hoverE: { x: number; y: number } | null = null; let hadInf = false, hintOn = true, over = false, demo = true, clock = 0, score = 0, integrity = 100, charges = 4, comboT = -9, combo = 0, cleaned = 0, seedT = 2, botT = 1.5, scanT = 5, scan = 0, best = bestGet(), last = performance.now(), hudT = 0, raf = 0, tip = "", good = true, reason = "", hover = -1, mx = W / 2, my = H / 2, shake = 0, tInf = 0, flashI = -9, snT = 0, isoC = 3, scanC = 3, scanCd = 0, mode = 0, lastWave = 1, byV = [0, 0, 0], banner = "", bannerT = -9;
     const frozen = (x: number, y: number) => fields.some((f) => Math.hypot(f.x - x, f.y - y) < FR * UI);
     const wave = () => 1 + Math.floor(clock / 20), tipSet = (t: string, g: boolean) => { tip = t; good = g; };
     const build = () => {
@@ -52,12 +52,12 @@ export default function Outbreak() {
     };
     rebuild = () => { build(); }; fit(); build();
     const ease = () => 1;
-    const interval = (v: number) => Math.max(0.95, (3 - wave() * 0.17) / (v === 1 ? 1.7 : 1));
+    const interval = (v: number) => Math.max(1.5, (3.7 - wave() * 0.15) / (v === 1 ? 1.5 : 1));
     const burst = (x: number, y: number, col: string, n: number) => { for (let i = 0; i < n; i++) { const a = Math.random() * 6.283, s = 30 + Math.random() * 150; pts.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, l: 0.5 + Math.random() * 0.5, c: col }); } };
-    const infect = (i: number, v: number) => { const n = nodes[i]!; n.st = 1; n.v = v; n.hp = v === 1 ? 2 : 1; n.sp = interval(v) * 0.7 * ease() * (n.k === 5 ? 0.6 : 1); n.fl = clock; burst(n.x, n.y, VC[v]!, 14); ripples.push({ x: n.x, y: n.y, t: clock, c: VC[v]! }); if (clock - snT > 0.25) { snT = clock; pg.inject(); } if (!demo) tipSet(`${VN[v]} spotted on a ${KN[n.k]!.toLowerCase()}. Click it to clean it. Patch its neighbours to stop the spread.`, false); };
+    const infect = (i: number, v: number) => { const n = nodes[i]!; n.st = 1; n.v = v; n.hp = v === 1 ? 2 : 1; n.sp = interval(v) * 0.9 * ease() * (n.k === 5 ? 0.6 : 1); n.fl = clock; burst(n.x, n.y, VC[v]!, 14); ripples.push({ x: n.x, y: n.y, t: clock, c: VC[v]! }); if (clock - snT > 0.25) { snT = clock; pg.inject(); } if (!demo) tipSet(`${VN[v]} spotted on a ${KN[n.k]!.toLowerCase()}. Click it to clean it. Patch its neighbours to stop the spread.`, false); };
     const seed = () => { const w = wave(), v = w >= 5 && Math.random() < 0.22 ? 2 : w >= 3 && Math.random() < 0.28 ? 1 : 0; const pool = nodes.map((_, i) => i).filter((i) => nodes[i]!.st === 0 && nodes[i]!.imm <= 0 && nodes[i]!.k !== 3); if (!pool.length) return; const b = pick(pool); pulses.push({ a: -1, b, t: 0, v }); };
     const pick = <T,>(a: T[]): T => a[Math.floor(Math.random() * a.length)]!;
-    const reset = () => { quiet = false; snd.start(); build(); run = true; over = false; demo = false; clock = 0; flashI = -9; comboT = -9; bannerT = -9; snT = -9; score = 0; integrity = 100; charges = 4; isoC = 3; scanC = 3; mode = 0; lastWave = 1; byV = [0, 0, 0]; combo = 0; cleaned = 0; seedT = 1.2; scanT = 6; hadInf = false; hintOn = true; fields = []; stasisC = 2; tInf = 0; reason = ""; tipSet("Click a red machine to clean it. Click a healthy one to patch it (blue shield). Click a cable to freeze that area with a stasis field.", true); };
+    const reset = () => { quiet = false; snd.start(); build(); run = true; over = false; demo = false; clock = 0; flashI = -9; comboT = -9; bannerT = -9; snT = -9; score = 0; integrity = 100; charges = 4; isoC = 3; scanC = 3; mode = 0; lastWave = 1; byV = [0, 0, 0]; combo = 0; cleaned = 0; seedT = 1.2; scanT = 6; hadInf = false; hintOn = true; won = false; fields = []; stasisC = 2; tInf = 0; reason = ""; tipSet("Click a red machine to clean it. Click a healthy one to patch it (blue shield). Click a cable to freeze that area with a stasis field.", true); };
     api.current.start = reset;
     const clean = (i: number) => {
       const n = nodes[i]!; if (n.v === 2 && scan <= 0) return; n.hp--; n.fl = clock; burst(n.x, n.y, "#ffffff", 6);
@@ -67,7 +67,7 @@ export default function Outbreak() {
     };
     const patchNode = (i: number) => { const n = nodes[i]!; if (charges < 1) { tipSet("Out of patches. They recharge every few seconds.", false); sg.miss(); return; } charges -= 1; n.imm = 14; ripples.push({ x: n.x, y: n.y, t: clock, c: "#4aa8ff" }); burst(n.x, n.y, "#4aa8ff", 12); ft.lock(); tipSet(`PATCHED · the ${KN[n.k]!.toLowerCase()} is protected for 14 seconds. Patching healthy machines is how real teams stop worms.`, true); };
     const isolate = (i: number) => { const n = nodes[i]!; if (n.iso > 0) return; if (isoC < 1) { tipSet("No isolations ready. They recharge every 9 seconds.", false); sg.miss(); return; } isoC -= 1; n.iso = 8; ripples.push({ x: n.x, y: n.y, t: clock, c: "#8a96ad" }); burst(n.x, n.y, "#8a96ad", 12); ft.slam(); tipSet(`ISOLATED · the ${KN[n.k]!.toLowerCase()} is cut off from the network for 8 seconds. Nothing can spread through it, and it cannot spread. Use it on a router or a machine you cannot clean in time.`, true); };
-    const scanNow = () => { if (!run || over || scanC < 1) return; scan = 1.6; scanC -= 1; scanT = Math.max(scanT, 6); sg.probe(); tipSet("SCAN · hidden trojans are revealed for a moment. Click them now.", true); };
+    const scanNow = () => { if (!run || over || scanC < 1) return; scan = 2.5; scanMax = 2.5; scanC -= 1; scanT = Math.max(scanT, 6); sg.probe(); tipSet("SCAN · hidden trojans are revealed for a moment. Click them now.", true); };
     api.current.mode = () => { mode = mode === 1 ? 0 : 1; }; api.current.scan = scanNow;
     const keyH = (e: KeyboardEvent) => { const tg = e.target as HTMLElement | null; if (tg && /^(INPUT|TEXTAREA|SELECT|BUTTON)$/.test(tg.tagName)) return; if (!vis || !run) return; const k = e.key.toLowerCase(); if (k === " ") { e.preventDefault(); if (hover >= 0) isolate(hover); else mode = mode === 1 ? 0 : 1; } else if (k === "s") scanNow(); else if (k === "escape") mode = 0; };
     addEventListener("keydown", keyH);
@@ -79,6 +79,7 @@ export default function Outbreak() {
     const move = (e: PointerEvent) => { pos(e); hover = at(mx, my); hoverE = hover < 0 && run && !over ? pathAt(mx, my) : null; };
     const down = (e: PointerEvent) => { pos(e); if (!run || over) return; const i = at(mx, my); if (i < 0) { const pt = pathAt(mx, my); if (pt) { e.preventDefault(); stasis(pt); } return; } e.preventDefault(); if (e.shiftKey || mode === 1) { mode = 0; isolate(i); } else if (nodes[i]!.st === 1) clean(i); else patchNode(i); };
     c.addEventListener("pointermove", move); c.addEventListener("pointerdown", down); c.addEventListener("pointerleave", () => { hover = -1; hoverE = null; });
+    const win = () => { over = true; run = false; won = true; reason = "NETWORK SECURED"; sg.streak(); sg.bossDown(); const sc2 = Math.round(score + clock * 2 + integrity * 5 + 500); score = sc2; if (sc2 > best) { best = sc2; try { localStorage.setItem("nexus-outbreak-best", String(sc2)); } catch { /* ignore */ } } for (const n of nodes) burst(n.x, n.y, "#38e8d0", 14); };
     const end = (r: string) => { over = true; run = false; reason = r; shake = 1; sg.shatter(); const s = Math.round(score + clock * 2); score = s; if (s > best) { best = s; try { localStorage.setItem("nexus-outbreak-best", String(s)); } catch { /* ignore */ } } for (const n of nodes) if (n.k === 3) burst(n.x, n.y, "#ff4d6d", 50); };
 
     const frame = (now: number) => {
@@ -86,23 +87,23 @@ export default function Outbreak() {
       if (shake > 0) shake = Math.max(0, shake - dt * 2);
       if (run || demo) {
         const live = run && !over;
-        if (live) { charges = Math.min(4, charges + dt / 3.8); isoC = Math.min(3, isoC + dt / 9); scanC = Math.min(3, scanC + dt / 10); stasisC = Math.min(2, stasisC + dt / 13); const wv = wave(); if (wv !== lastWave) { lastWave = wv; banner = wv === 3 ? "WAVE 3 · RANSOMWARE" : wv === 5 ? "WAVE 5 · STEALTH TROJANS" : "WAVE " + wv; bannerT = clock; if (wv >= 4 && wv % 4 === 0) { banner = "PHISHING CAMPAIGN"; sg.surge(); tipSet("PHISHING CAMPAIGN: several infected emails are landing at once. Patch, isolate and clean fast.", false); for (let q = 0; q < 4; q++) setTimeout(() => run && seed(), q * 450); } else sg.wave(); } scanT -= dt; if (scanT <= 0) { scanT = 7; scan = 1.6; } scan = Math.max(0, scan - dt); }
+        if (live) { charges = Math.min(4, charges + dt / 3.8); isoC = Math.min(3, isoC + dt / 9); scanC = Math.min(3, scanC + dt / 10); stasisC = Math.min(2, stasisC + dt / 13); const wv = wave(); if (wv !== lastWave) { lastWave = wv; banner = wv === 3 ? "WAVE 3 · RANSOMWARE" : wv === 5 ? "WAVE 5 · STEALTH TROJANS" : "WAVE " + wv; bannerT = clock; if (wv >= 4 && wv % 4 === 0) { banner = "PHISHING CAMPAIGN"; sg.surge(); tipSet("PHISHING CAMPAIGN: several infected emails are landing at once. Patch, isolate and clean fast.", false); for (let q = 0; q < 3; q++) setTimeout(() => run && seed(), q * 600); } else sg.wave(); } scanT -= dt; if (scanT <= 0) { scanT = 7; if (scan < 1.6) { scan = 1.6; scanMax = 1.6; } } scan = Math.max(0, scan - dt); }
         for (const f of fields) f.t -= dt; fields = fields.filter((f) => f.t > 0);
-        seedT -= dt; if (seedT <= 0) { seed(); seedT = demo ? 3.2 : Math.max(2.2, 6.5 - wave() * 0.5) * (0.8 + Math.random() * 0.5); if (!demo && wave() >= 4 && Math.random() < 0.4) setTimeout(() => run && seed(), 500); }
+        seedT -= dt; if (seedT <= 0) { seed(); seedT = demo ? 3.2 : Math.max(2.8, 7 - wave() * 0.4) * (0.8 + Math.random() * 0.5); if (!demo && wave() >= 4 && Math.random() < 0.4) setTimeout(() => run && seed(), 500); }
         if (demo) { botT -= dt; if (botT <= 0) { botT = 1.7; const inf = nodes.map((_, i) => i).filter((i) => nodes[i]!.st === 1); if (inf.length) { const i = pick(inf), n = nodes[i]!; n.st = 0; n.imm = 3; ripples.push({ x: n.x, y: n.y, t: clock, c: "#38e8d0" }); burst(n.x, n.y, "#38e8d0", 14); } } }
         for (let i = 0; i < nodes.length; i++) { const n = nodes[i]!; n.imm = Math.max(0, n.imm - dt); n.iso = Math.max(0, n.iso - dt); if (n.st === 1 && n.iso <= 0 && !frozen(n.x, n.y)) { n.sp -= dt; if (n.sp <= 0) { n.sp = interval(n.v) * ease() * (0.8 + Math.random() * 0.5) * (n.k === 5 ? 0.6 : 1); const tg = n.nb.filter((j) => nodes[j]!.st === 0 && nodes[j]!.imm <= 0 && nodes[j]!.iso <= 0); if (tg.length) pulses.push({ a: i, b: pick(tg), t: 0, v: n.v }); } } }
-        for (const p of pulses) { { const pb = nodes[p.b]!, pa = p.a < 0 ? { x: pb.x, y: -30 } : nodes[p.a]!; if (frozen(pa.x + (pb.x - pa.x) * p.t, pa.y + (pb.y - pa.y) * p.t)) continue; } p.t += dt / (p.a < 0 ? 1.1 : 0.9); if (p.t >= 1) { const n = nodes[p.b]!; if (n.st === 0 && n.imm <= 0 && n.iso <= 0) infect(p.b, p.v); else if (n.imm > 0 || n.iso > 0) { pops.push({ x: n.x, y: n.y - 26, t: clock, txt: "BLOCKED", c: "#4aa8ff" }); burst(n.x, n.y, "#4aa8ff", 10); ag.block(); } } } pulses = pulses.filter((p) => p.t < 1);
+        for (const p of pulses) { { const pb = nodes[p.b]!, pa = p.a < 0 ? { x: pb.x, y: -30 } : nodes[p.a]!; if (frozen(pa.x + (pb.x - pa.x) * p.t, pa.y + (pb.y - pa.y) * p.t)) continue; } p.t += dt / (p.a < 0 ? 1.3 : 1.25); if (p.t >= 1) { const n = nodes[p.b]!; if (n.st === 0 && n.imm <= 0 && n.iso <= 0) infect(p.b, p.v); else if (n.imm > 0 || n.iso > 0) { pops.push({ x: n.x, y: n.y - 26, t: clock, txt: "BLOCKED", c: "#4aa8ff" }); burst(n.x, n.y, "#4aa8ff", 10); ag.block(); } } } pulses = pulses.filter((p) => p.t < 1);
         if (live) {
           let rate = 0, inf = 0; for (const n of nodes) if (n.st === 1) { inf++; rate += (n.k === 3 ? 9 : 1.1) * (n.iso > 0 ? 0.2 : 1); }
           if (nodes.some((n) => n.k === 3 && n.st === 1)) { flashI = clock; if (Math.floor(clock * 2) % 2 === 0) sg.probe(); }
           integrity = Math.max(0, Math.min(100, integrity - rate * dt + (inf === 0 ? 3 * dt : 0.4 * dt))); score += dt * 1; tInf = inf;
           if (inf > 0) hadInf = true; else if (hadInf && pulses.length === 0) { hadInf = false; const bonus = 50 * wave(); score += bonus; charges = Math.min(4, charges + 1); banner = "ALL CLEAR +" + bonus; bannerT = clock; sg.streak(); }
-          if (integrity <= 0) end(nodes.some((n) => n.k === 3 && n.st === 1) ? "DATABASE STOLEN" : "NETWORK OVERRUN");
+          if (wave() > 10) { win(); } else if (integrity <= 0) end(nodes.some((n) => n.k === 3 && n.st === 1) ? "DATABASE STOLEN" : "NETWORK OVERRUN");
         }
       }
       for (const q of pts) { q.x += q.vx * dt; q.y += q.vy * dt; q.vx *= 0.97; q.vy *= 0.97; q.l -= dt; } pts = pts.filter((q) => q.l > 0); if (pts.length > 300) pts = pts.slice(-300);
       ripples = ripples.filter((r) => clock - r.t < 0.9); pops = pops.filter((p) => clock - p.t < 1.1);
-      if (performance.now() - hudT > 160) { hudT = performance.now(); setH({ score: Math.round(score), best, wave: wave(), integrity: Math.round(integrity), infected: nodes.filter((n) => n.st === 1).length, patches: Math.floor(charges), run, over, tip, good, time: Math.round(clock), cleaned, reason, isolates: Math.floor(isoC), mode, scanCd: Math.floor(scanC), stasis: Math.floor(stasisC), byV: [...byV] }); }
+      if (performance.now() - hudT > 160) { hudT = performance.now(); setH({ score: Math.round(score), best, wave: wave(), integrity: Math.round(integrity), infected: nodes.filter((n) => n.st === 1).length, patches: Math.floor(charges), run, over, tip, good, time: Math.round(clock), cleaned, reason, isolates: Math.floor(isoC), mode, won, scanCd: Math.floor(scanC), stasis: Math.floor(stasisC), byV: [...byV] }); }
 
       /* ---- draw ---- */
       ctx.setTransform(sc, 0, 0, sc, 0, 0); ctx.clearRect(0, 0, W, H); ctx.save(); if (shake > 0) ctx.translate((Math.random() - 0.5) * 12 * shake, (Math.random() - 0.5) * 12 * shake);
@@ -158,7 +159,7 @@ export default function Outbreak() {
         if (big) { ctx.fillStyle = clock - flashI < 0.6 ? "#ff4d6d" : "#9fd8ff"; ctx.font = `700 ${Math.round(10 * UI)}px ${mono}`; ctx.textAlign = "center"; ctx.fillText("CUSTOMER DATABASE", n.x, n.y + R + 14); }
         if (i === hover && run && !over) { const lab = mode === 1 ? "ISOLATE" : inf ? (hidden ? "hidden: wait for scan" : n.v === 1 ? "CLEAN (2 clicks)" : "CLEAN") : "PATCH"; ctx.strokeStyle = "#fff"; ctx.globalAlpha = 0.7; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(n.x, n.y, R + 10, 0, 6.3); ctx.stroke(); ctx.globalAlpha = 1; ctx.fillStyle = "#fff"; ctx.font = `800 ${Math.round(11 * UI)}px ${mono}`; ctx.textAlign = "center"; ctx.fillText(lab, n.x, n.y - R - 16); }
       });
-      if (scan > 0) { ctx.strokeStyle = `rgba(192,107,255,${scan / 1.6})`; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(W / 2, H / 2, (1.6 - scan) * 520, 0, 6.3); ctx.stroke(); }
+      if (scan > 0) { ctx.strokeStyle = `rgba(192,107,255,${scan / scanMax})`; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(W / 2, H / 2, (scanMax - scan) * (scanMax === 2.5 ? 330 : 520), 0, 6.3); ctx.stroke(); }
       for (const q of pts) { ctx.globalAlpha = Math.max(0, q.l * 1.5); ctx.fillStyle = q.c; ctx.fillRect(q.x, q.y, 3, 3); } ctx.globalAlpha = 1;
       for (const p of pops) { const k = clock - p.t; ctx.globalAlpha = Math.max(0, 1 - k); ctx.fillStyle = p.c; ctx.font = `800 ${Math.round(13 * UI)}px ${mono}`; ctx.textAlign = "center"; ctx.fillText(p.txt, p.x, p.y - k * 22); } ctx.globalAlpha = 1;
       if (run || over) { /* patch charges; on a phone they sit on their own row above the integrity bar */ const row = UI > 1 ? 30 : 0; ctx.font = `700 ${Math.round(11 * UI)}px ${mono}`; ctx.textAlign = "left"; ctx.fillStyle = "#9fd8ff"; ctx.fillText("PATCHES", 14, H - 16 - row); for (let q = 0; q < 4; q++) { ctx.strokeStyle = "#4aa8ff"; ctx.lineWidth = 2; ctx.strokeRect(80 + q * 22, H - 27 - row, 16, 14); ctx.fillStyle = "#4aa8ff"; ctx.fillRect(80 + q * 22, H - 27 - row + 14 * (1 - Math.max(0, Math.min(1, charges - q))), 16, 14 * Math.max(0, Math.min(1, charges - q))); }
@@ -176,13 +177,13 @@ export default function Outbreak() {
   return (
     <section className="pg" aria-label="Outbreak network defence game">
       <div className="pg-top">
-        <div><span className="pg-eyebrow">Try it · 60 seconds</span><h2>Outbreak: stop the worm before it reaches the database</h2></div>
+        <div><span className="pg-eyebrow">Try it · about 3 minutes</span><h2>Outbreak: stop the worm before it reaches the database</h2></div>
       </div>
       <div className="bb">
         <div className="bb-bar">
           <span><small>SCORE</small><b>{h.score.toLocaleString()}</b></span>
           <span><small>BEST</small><b>{h.best.toLocaleString()}</b></span>
-          <span><small>WAVE</small><b>{h.wave}</b></span>
+          <span><small>WAVE</small><b>{Math.min(h.wave, 10)}/10</b></span>
           <span><small>INFECTED</small><b className={h.infected > 4 ? "hot" : ""}>{h.infected}</b></span>
           <span><small>PATCHES</small><b>{h.patches}</b></span>
           <span><small>INTEGRITY</small><b className={h.integrity < 40 ? "hot" : ""}>{h.integrity}%</b></span>
@@ -190,12 +191,12 @@ export default function Outbreak() {
         <div className="bb-stage">
           <canvas ref={cv} style={{ aspectRatio: ar, cursor: h.run ? "crosshair" : "default" }} aria-label="Outbreak: click infected machines to clean them" />
           {!h.run && (
-            <div className={`bb-ov ${h.over ? "bad" : ""}`} style={{ background: "radial-gradient(ellipse at center, rgba(3,6,15,.86), rgba(3,6,15,.35))" }}>
+            <div className={`bb-ov ${h.over && !h.won ? "bad" : ""}`} style={{ background: "radial-gradient(ellipse at center, rgba(3,6,15,.86), rgba(3,6,15,.35))" }}>
               <b>{h.over ? h.reason : "OUTBREAK"}</b>
               {h.over
-                ? <span>Score {h.score.toLocaleString()} · survived {mins} · {h.cleaned} machines cleaned ({h.byV[0]} worms, {h.byV[1]} ransomware, {h.byV[2]} trojans) · wave {h.wave}</span>
-                : <span>A worm is spreading through this network. Click a <b style={{ color: "#ff4d6d" }}>red</b> machine to clean it. Click a healthy one to <b style={{ color: "#4aa8ff" }}>patch</b> it so the worm cannot jump in. Protect the customer database in the middle. Click a cable between machines to drop a <b style={{ color: "#8fe9ff" }}>stasis field</b> that freezes the worm in that area for a few seconds. Press Space over a machine (or Shift+click) to isolate it and cut it off, especially the routers that link everything.</span>}
-              <button className="lb-btn" onClick={() => api.current.start()}>{h.over ? "Try again" : "Start defending"}</button>
+                ? <span>{h.won ? "You held the network through all 10 waves. " : ""}Score {h.score.toLocaleString()} · survived {mins} · {h.cleaned} machines cleaned ({h.byV[0]} worms, {h.byV[1]} ransomware, {h.byV[2]} trojans) · {h.won ? "wave 10 cleared" : `wave ${h.wave}`}</span>
+                : <span>A worm is spreading through this network. Click a <b style={{ color: "#ff4d6d" }}>red</b> machine to clean it. Click a healthy one to <b style={{ color: "#4aa8ff" }}>patch</b> it so the worm cannot jump in. Protect the customer database in the middle and survive 10 waves to secure the network. Click a cable between machines to drop a <b style={{ color: "#8fe9ff" }}>stasis field</b> that freezes the worm in that area for a few seconds. Press Space over a machine (or Shift+click) to isolate it and cut it off, especially the routers that link everything.</span>}
+              <button className="lb-btn" onClick={() => api.current.start()}>{h.over ? (h.won ? "Play again" : "Try again") : "Start defending"}</button>
             </div>
           )}
         </div>
