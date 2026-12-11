@@ -5,6 +5,7 @@ import { type Know, KNOW_CS, KNOW_NET } from "./AiKnowledge";
 import { KNOW_AI3 } from "./AiKnowledge3";
 import { KNOW_MORE4 } from "./AiKnowledge4";
 import { KNOW_MORE5 } from "./AiKnowledge5";
+import { KNOW_MORE6 } from "./AiKnowledge6";
 
 const k = (key: string, kw: string[], text: string, next?: string[]): Know => ({ key, kw, text, next });
 
@@ -150,7 +151,9 @@ const OLDER = [...KNOW_AI3, ...KNOW_MORE4].map((e) => ({ ...e, kw: e.kw.filter((
 // the newest topics also never take a phrase the older ones already answer
 const HAVE2 = new Set([...HAVE, ...OLDER.flatMap((e) => e.kw.map(normPhrase))]);
 const NEWEST: Know[] = KNOW_MORE5.map((e) => ({ ...e, kw: e.kw.filter((w) => !HAVE2.has(normPhrase(w))) })).filter((e) => e.kw.length > 0);
-const EXTRA_KNOW: Know[] = [...OLDER, ...NEWEST];
+const HAVE3 = new Set([...HAVE2, ...NEWEST.flatMap((e) => e.kw.map(normPhrase))]);
+const NEWEST6: Know[] = KNOW_MORE6.map((e) => ({ ...e, kw: e.kw.filter((w) => !HAVE3.has(normPhrase(w))) })).filter((e) => e.kw.length > 0);
+const EXTRA_KNOW: Know[] = [...OLDER, ...NEWEST, ...NEWEST6];
 export const ALL_KNOW: Know[] = [...BASE_KNOW, ...EXTRA_KNOW];
 
 // ---------- matching ----------
