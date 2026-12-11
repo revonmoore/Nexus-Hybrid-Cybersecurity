@@ -4,7 +4,12 @@ import { useEffect, useRef, useState } from "react";
 import "./labs.css";
 import "./playground.css";
 import { grit } from "./gritfx";
-import { dg as snd, pg, sg, ft, ag, useSound } from "./dgsound";
+import { dg as dg0, pg as pg0, sg as sg0, ft as ft0, ag as ag0, useSound } from "./dgsound";
+
+/* The board plays itself as a silent demo. Sound only switches on once the visitor presses Start. */
+let quiet = true;
+const hush = <T extends object>(o: T): T => new Proxy(o, { get: (t, k) => { const v = (t as Record<string | symbol, unknown>)[k]; return typeof v === "function" ? (...a: unknown[]) => (quiet ? undefined : (v as (...x: unknown[]) => unknown).apply(t, a)) : v; } });
+const snd = hush(dg0), pg = hush(pg0), sg = hush(sg0), ft = hush(ft0), ag = hush(ag0);
 
 const W = 1000, H = 520, NN = 30, mono = "'JetBrains Mono',ui-monospace,monospace";
 type N = { x: number; y: number; k: number; st: 0 | 1; v: number; hp: number; imm: number; sp: number; nb: number[]; fl: number; ph: number; iso: number };
@@ -48,7 +53,7 @@ export default function Outbreak() {
     const infect = (i: number, v: number) => { const n = nodes[i]!; n.st = 1; n.v = v; n.hp = v === 1 ? 2 : 1; n.sp = interval(v) * 0.7 * (n.k === 5 ? 0.6 : 1); n.fl = clock; burst(n.x, n.y, VC[v]!, 14); ripples.push({ x: n.x, y: n.y, t: clock, c: VC[v]! }); if (clock - snT > 0.25) { snT = clock; pg.inject(); } if (!demo) tipSet(`${VN[v]} spotted on a ${KN[n.k]!.toLowerCase()}. Click it to clean it. Patch its neighbours to stop the spread.`, false); };
     const seed = () => { const w = wave(), v = w >= 5 && Math.random() < 0.22 ? 2 : w >= 3 && Math.random() < 0.28 ? 1 : 0; const pool = nodes.map((_, i) => i).filter((i) => nodes[i]!.st === 0 && nodes[i]!.imm <= 0 && nodes[i]!.k !== 3); if (!pool.length) return; const b = pick(pool); pulses.push({ a: -1, b, t: 0, v }); };
     const pick = <T,>(a: T[]): T => a[Math.floor(Math.random() * a.length)]!;
-    const reset = () => { snd.start(); build(); run = true; over = false; demo = false; clock = 0; flashI = -9; comboT = -9; bannerT = -9; snT = -9; score = 0; integrity = 100; charges = 4; isoC = 3; scanC = 3; mode = 0; lastWave = 1; byV = [0, 0, 0]; combo = 0; cleaned = 0; seedT = 1.2; scanT = 6; tInf = 0; reason = ""; tipSet("Click a red machine to clean it. Click a healthy one to patch it (blue shield) so the worm cannot jump in.", true); };
+    const reset = () => { quiet = false; snd.start(); build(); run = true; over = false; demo = false; clock = 0; flashI = -9; comboT = -9; bannerT = -9; snT = -9; score = 0; integrity = 100; charges = 4; isoC = 3; scanC = 3; mode = 0; lastWave = 1; byV = [0, 0, 0]; combo = 0; cleaned = 0; seedT = 1.2; scanT = 6; tInf = 0; reason = ""; tipSet("Click a red machine to clean it. Click a healthy one to patch it (blue shield) so the worm cannot jump in.", true); };
     api.current.start = reset;
     const clean = (i: number) => {
       const n = nodes[i]!; if (n.v === 2 && scan <= 0) return; n.hp--; n.fl = clock; burst(n.x, n.y, "#ffffff", 6);
@@ -130,7 +135,7 @@ export default function Outbreak() {
       ctx.restore(); grit(ctx, W, H, { grain: 0.07, scan: 0.05, vig: 0.55 });
     };
     raf = requestAnimationFrame(frame);
-    return () => { cancelAnimationFrame(raf); removeEventListener("keydown", keyH); removeEventListener("resize", fit); c.removeEventListener("pointermove", move); c.removeEventListener("pointerdown", down); io.disconnect(); };
+    return () => { quiet = true; cancelAnimationFrame(raf); removeEventListener("keydown", keyH); removeEventListener("resize", fit); c.removeEventListener("pointermove", move); c.removeEventListener("pointerdown", down); io.disconnect(); };
   }, []);
 
   const mins = `${Math.floor(h.time / 60)}:${String(h.time % 60).padStart(2, "0")}`;
