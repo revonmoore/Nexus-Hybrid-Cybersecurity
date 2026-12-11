@@ -75,7 +75,7 @@ const ITEMS: Item[] = [
     id: "outbreak", name: "Outbreak", page: "home", pageLabel: "Home",
     alias: /\boutbreak( game)?\b|\bstop the worm\b/,
     text:
-      "Outbreak is the 60-second game on the Home page. A worm is spreading through a company network: click a red infected machine to clean it, and click a healthy one to patch it so the worm cannot jump in. Protect the customer database in the middle. Isolate a machine (Space to switch mode, or Shift+click) to cut it off for a few seconds, and use scans to reveal hidden trojans. Every few waves a phishing campaign lands several infections at once.",
+      "Outbreak is the worm-cleaning game on the Home page, about 3 minutes long. A worm is spreading through a company network: click a red infected machine to clean it, and click a healthy one to patch it so the worm cannot jump in. Protect the customer database in the middle and survive 10 waves to secure the network. Click a cable to drop a stasis field that freezes the worm in that area for a few seconds, press Space over a machine (or Shift+click) to isolate it, and use scans to reveal hidden trojans. Ransomware appears from wave 3, botnets (they send two copies at once) from wave 4, stealth trojans from wave 5, logic bombs (they detonate after 9 seconds unless cleaned or frozen) from wave 6 and data thieves (they drain integrity fast) from wave 8. A phishing campaign lands several infections at once every few waves.",
     chips: ["What is a computer worm?", "What is Bit Fighter?", "What is Threat Radar?"],
   },
   {
@@ -145,7 +145,7 @@ const ITEMS: Item[] = [
 
 const OVERVIEW =
   "Here are the games and labs on this site, and where to find each:\n\n" +
-  "• Home: Outbreak, a 60-second worm-cleaning game, and the attack playground\n" +
+  "• Home: Outbreak, a worm-cleaning game, and the attack playground\n" +
   "• Threat Modeling: Threat Radar and the Threat Modeling game\n" +
   "• Secure Architecture: the Fortress (build turrets) and the Live gauntlet\n" +
   "• DoS/DDoS Detection: the Attack lab and Defend the server\n" +
