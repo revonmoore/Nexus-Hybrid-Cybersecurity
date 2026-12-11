@@ -628,3 +628,6 @@ body:has(.mobile-nav.open) .nx-music-fab{display:none !important}
 
 /* Phishing sim: let the hover hint and link preview wrap on phones instead of being cut off */
 @media(max-width:700px){.mx-status{white-space:normal!important;overflow-wrap:anywhere;text-overflow:clip!important;line-height:1.35}}
+
+/* Fortress: four turret cards sit in a tidy 2x2 grid on phones */
+@media(max-width:700px){.ts-ctl{grid-template-columns:repeat(2,1fr)!important}.ts-ctl button{min-height:0}}
