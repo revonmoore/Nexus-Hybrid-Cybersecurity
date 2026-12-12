@@ -27,20 +27,20 @@ const DEFAULT_AVATAR =
 
 /* ---------- characters ---------- */
 type Glow = { x: number; y: number; r: number; c: string };
-type Char = { id: string; name: string; src: string; mx: number; my: number; hw: number; vy: number; glows: Glow[]; voice: RegExp; pitch: number; rate: number; blurb: string; custom?: boolean };
+type Char = { id: string; name: string; src: string; mx: number; my: number; hw: number; vy: number; glows: Glow[]; voice: RegExp; pitch: number; rate: number; blurb: string; custom?: boolean; gender?: "feminine" | "masculine" };
 const CHARS: Char[] = [
   {
     id: "zyra", name: "Zyra", src: "avatars/zyra.jpg",
     mx: 636, my: 542, hw: 49, vy: 410,                                    // mouth centre, mouth line, half width and visor height, in the 1254 px picture
     glows: [{ x: 632, y: 358, r: 90, c: "70,170,255" }, { x: 655, y: 905, r: 100, c: "70,170,255" }, { x: 425, y: 410, r: 75, c: "70,190,255" }, { x: 838, y: 410, r: 75, c: "70,190,255" }, { x: 95, y: 350, r: 170, c: "60,150,255" }, { x: 1165, y: 350, r: 170, c: "60,150,255" }],
     voice: /zira|aria|jenny|samantha|karen|natasha|libby|sonia|hazel|susan|female|woman/i, pitch: 1.05, rate: 1,
-    blurb: "Cyber guide with a glowing visor",
+    blurb: "Cyber guide with a glowing visor", gender: "feminine",
   },
 ];
 
 /** Draws a picture that moves: it breathes, leans and sways, glows and sparks drift, and while it speaks the head bobs and the mouth opens like a real one
     (the lower lip and chin are stretched downward, the gap shows the inside of the mouth, teeth and tongue). */
-function AnimatedAvatar({ src, ch, speaking, beatRef }: { src: string; ch: Char | null; speaking: boolean; beatRef: React.MutableRefObject<number> }) {
+function AnimatedAvatar({ src, ch, speaking, beatRef, levelRef }: { src: string; ch: Char | null; speaking: boolean; beatRef: React.MutableRefObject<number>; levelRef: React.MutableRefObject<number> }) {
   const cv = useRef<HTMLCanvasElement | null>(null);
   const speakRef = useRef(false); speakRef.current = speaking;
   useEffect(() => {
@@ -68,7 +68,8 @@ function AnimatedAvatar({ src, ch, speaking, beatRef }: { src: string; ch: Char 
       const talk = speakRef.current;
       sp += ((talk ? 1 : 0) - sp) * Math.min(1, dt * 6);
       let target = 0;
-      if (talk) {
+      if (talk && levelRef.current >= 0) target = Math.min(1, levelRef.current * 2.2);          // real voice loudness (Cartesia audio)
+      else if (talk) {
         const since = t - beatRef.current; const env = since < 0.9 ? 0.55 + 0.45 * Math.exp(-since * 2.2) : 0.6;
         const syl = Math.abs(Math.sin(t * 8.6 + 1.7 * Math.sin(t * 2.9))) ** 0.8;
         target = Math.min(1, (0.12 + 0.88 * syl) * env * 1.2);
@@ -132,7 +133,7 @@ function AnimatedAvatar({ src, ch, speaking, beatRef }: { src: string; ch: Char 
     };
     raf = requestAnimationFrame(frame);
     return () => { alive = false; cancelAnimationFrame(raf); io.disconnect(); };
-  }, [src, ch, beatRef]);
+  }, [src, ch, beatRef, levelRef]);
   return <canvas ref={cv} width={640} height={640} role="img" aria-label={ch ? `${ch.name}, your digital person` : "Your digital person"}
     style={{ width: "min(100%, 340px)", aspectRatio: "1 / 1", borderRadius: 16, border: "2px solid var(--primary, #27d3c3)", display: "block", margin: "0 auto", boxShadow: speaking ? "0 0 26px rgba(39,211,195,.45)" : "0 0 14px rgba(39,211,195,.18)", background: "#050a18" }} />;
 }
@@ -168,6 +169,10 @@ export default function DigitalPersonPage({ ask }: { ask: (q: string) => Promise
     if (srcImg.current && srcImg.current.src === source) draw(); else { const im = new Image(); im.onload = () => { srcImg.current = im; draw(); }; im.src = source; }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [source, mouth, mw]);
+  const levelRef = useRef(-1);                                       // loudness of the Cartesia voice, or -1 when the browser voice is used
+  const [cv, setCv] = useState<{ enabled: boolean; remaining: number }>({ enabled: false, remaining: 0 });
+  const [voiceNote, setVoiceNote] = useState("");
+  const audioRef = useRef<{ a: HTMLAudioElement; url: string; ctx: AudioContext | null; timer: number } | null>(null);
   const beatRef = useRef(-10);                                       // when the voice last started a word, so the mouth can follow it
   const [voices, setVoices] = useState<SpeechSynthesisVoice[]>([]);
   const [voiceUri, setVoiceUri] = useState("");
@@ -186,6 +191,11 @@ export default function DigitalPersonPage({ ask }: { ask: (q: string) => Promise
     load(); window.speechSynthesis.addEventListener?.("voiceschanged", load);
     return () => window.speechSynthesis.removeEventListener?.("voiceschanged", load);
   }, [ttsOk]);
+  useEffect(() => {
+    let off = false;
+    fetch("/api/tts/status", { credentials: "same-origin" }).then((r) => (r.ok ? r.json() : null)).then((j) => { if (!off && j && j.enabled) setCv({ enabled: true, remaining: Number(j.remaining) || 0 }); }).catch(() => { /* browser voices only */ });
+    return () => { off = true; };
+  }, []);
   useEffect(() => { try { setVoiceUri(localStorage.getItem(voiceKey) || ""); } catch { setVoiceUri(""); } }, [voiceKey]);
   const pickVoice = (uri: string) => { setVoiceUri(uri); try { if (uri) localStorage.setItem(voiceKey, uri); else localStorage.removeItem(voiceKey); } catch { /* ignore */ } };
   const chosenVoice = useCallback((): SpeechSynthesisVoice | null => {
@@ -195,20 +205,60 @@ export default function DigitalPersonPage({ ask }: { ask: (q: string) => Promise
     return all.find((v) => /en[-_]us/i.test(v.lang)) || all[0] || null;
   }, [voiceUri, ch]);
 
-  const say = useCallback((text: string) => {
-    if (!ttsOk || !voiceOn) return;
+  const stopAudio = useCallback(() => {
+    const cur = audioRef.current; audioRef.current = null; levelRef.current = -1;
+    if (!cur) return; window.clearInterval(cur.timer); cur.a.pause(); try { cur.ctx?.close(); } catch { /* ignore */ } URL.revokeObjectURL(cur.url);
+  }, []);
+  const useCartesia = cv.enabled && !voiceUri;                        // the site's chosen Cartesia voice, unless a browser voice was picked on purpose
+
+  const browserSay = useCallback((text: string) => {
     window.speechSynthesis.cancel();
     const u = new SpeechSynthesisUtterance(text.slice(0, 600));
-    const v = chosenVoice(); if (v) { u.voice = v; u.lang = v.lang; } else u.lang = "en-US";
+    const bv = chosenVoice(); if (bv) { u.voice = bv; u.lang = bv.lang; } else u.lang = "en-US";
     u.rate = ch?.rate ?? 1; u.pitch = Math.max(0.5, Math.min(2, (ch?.pitch ?? 1) * pitchMul));
     u.onstart = () => { beatRef.current = performance.now() / 1000; setSpeaking(true); };
     u.onboundary = () => { beatRef.current = performance.now() / 1000; };
     u.onend = () => setSpeaking(false);
     u.onerror = () => setSpeaking(false);
     window.speechSynthesis.speak(u);
-  }, [ttsOk, voiceOn, chosenVoice, ch, pitchMul]);
+  }, [chosenVoice, ch, pitchMul]);
 
-  useEffect(() => () => { if (ttsOk) window.speechSynthesis.cancel(); recRef.current?.stop(); }, [ttsOk]);
+  const say = useCallback((text: string) => {
+    if (!voiceOn) return;
+    if (ttsOk) window.speechSynthesis.cancel();
+    stopAudio();
+    if (!useCartesia) { if (ttsOk) browserSay(text); return; }
+    const spoken = text.length > 400 ? (text.slice(0, 400).replace(/[^.!?]*$/, "").trim() || text.slice(0, 400)) : text;   // the server speaks at most 400 characters
+    setSpeaking(true); setVoiceNote("");
+    fetch("/api/tts/speak", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text: spoken, who: ch?.id === "zyra" ? "zyra" : "default" }) })
+      .then(async (r) => {
+        const left = Number(r.headers.get("X-Voice-Remaining")); if (Number.isFinite(left) && r.headers.has("X-Voice-Remaining")) setCv((c) => ({ ...c, remaining: left }));
+        if (!r.ok) { const j = await r.json().catch(() => ({})); throw new Error(j.error || "error"); }
+        return r.blob();
+      })
+      .then((blob) => {
+        const url = URL.createObjectURL(blob), a = new Audio(url); const entry = { a, url, ctx: null as AudioContext | null, timer: 0 };
+        audioRef.current = entry;
+        try {                                                          // measure the loudness so the mouth follows the real voice
+          const AC = window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+          if (AC) {
+            const ctx = new AC(), src = ctx.createMediaElementSource(a), an = ctx.createAnalyser(); an.fftSize = 512; src.connect(an); an.connect(ctx.destination); entry.ctx = ctx;
+            const buf = new Uint8Array(an.fftSize);
+            entry.timer = window.setInterval(() => { an.getByteTimeDomainData(buf); let sum = 0; for (let i = 0; i < buf.length; i++) { const v = (buf[i]! - 128) / 128; sum += v * v; } levelRef.current = Math.sqrt(sum / buf.length); }, 33);
+          }
+        } catch { levelRef.current = -1; }
+        a.onended = () => { setSpeaking(false); stopAudio(); };
+        a.onerror = () => { setSpeaking(false); stopAudio(); };
+        return a.play();
+      })
+      .catch((e: Error) => {
+        stopAudio(); setSpeaking(false);
+        setVoiceNote(e.message === "budget" ? "The monthly Cartesia voice allowance is used up, so the browser voice is speaking instead." : "The Cartesia voice could not be reached, so the browser voice is speaking instead.");
+        if (ttsOk) browserSay(text);
+      });
+  }, [voiceOn, ttsOk, stopAudio, useCartesia, browserSay, ch]);
+
+  useEffect(() => () => { if (ttsOk) window.speechSynthesis.cancel(); stopAudio(); recRef.current?.stop(); }, [ttsOk, stopAudio]);
   useEffect(() => { endRef.current?.scrollIntoView({ behavior: "smooth", block: "end" }); }, [turns]);
 
   const onFile = (f: File | undefined) => {
@@ -345,33 +395,35 @@ export default function DigitalPersonPage({ ask }: { ask: (q: string) => Promise
       ) : (
         <div style={{ display: "grid", gap: 16, gridTemplateColumns: "repeat(auto-fit,minmax(min(100%,300px),1fr))", alignItems: "start" }}>
           <div style={{ ...panel, textAlign: "center" }}>
-            <AnimatedAvatar src={avatar} ch={ch} speaking={speaking} beatRef={beatRef} />
+            <AnimatedAvatar src={avatar} ch={ch} speaking={speaking} beatRef={beatRef} levelRef={levelRef} />
             <div aria-hidden="true" style={{ height: 26, display: "flex", gap: 4, alignItems: "flex-end", justifyContent: "center", marginTop: 10 }}>
               {[0, 1, 2, 3, 4].map(i => <span key={i} style={{ width: 5, height: 5, background: "var(--primary, #27d3c3)", borderRadius: 3, animation: speaking ? `nxBar .${6 + i}s infinite` : "none" }} />)}
             </div>
             <p style={{ margin: "8px 0", fontSize: 17.1, opacity: 0.8 }}>{speaking ? "Speaking…" : listening ? "Listening…" : "Ready"}</p>
             <div style={{ display: "flex", gap: 8, justifyContent: "center", flexWrap: "wrap" }}>
-              <button style={btn2} onClick={() => { setVoiceOn(v => !v); if (ttsOk) window.speechSynthesis.cancel(); }} aria-pressed={voiceOn}>{voiceOn ? "Voice on" : "Voice off"}</button>
-              <button style={btn2} onClick={() => { setAvatar(null); setCh(null); setSource(null); setMouth(null); setTurns([]); setSpeaking(false); if (ttsOk) window.speechSynthesis.cancel(); }}>{ch ? "Change character" : "Change photo"}</button>
+              <button style={btn2} onClick={() => { setVoiceOn(v => !v); if (ttsOk) window.speechSynthesis.cancel(); stopAudio(); setSpeaking(false); }} aria-pressed={voiceOn}>{voiceOn ? "Voice on" : "Voice off"}</button>
+              <button style={btn2} onClick={() => { setAvatar(null); setCh(null); setSource(null); setMouth(null); setTurns([]); setSpeaking(false); stopAudio(); if (ttsOk) window.speechSynthesis.cancel(); }}>{ch ? "Change character" : "Change photo"}</button>
             </div>
             {ttsOk && voices.length > 0 && (
               <label style={{ display: "block", marginTop: 12, fontSize: 15.5, textAlign: "left" }}>
                 <span style={{ opacity: 0.8 }}>Voice</span>
                 <select value={voiceUri} onChange={(e) => { pickVoice(e.target.value); }} aria-label="Choose the voice"
                   style={{ width: "100%", marginTop: 4, background: "rgba(0,0,0,.35)", color: "#eaf2ff", border: "1px solid rgba(255,255,255,.3)", borderRadius: 8, padding: "8px 10px" }}>
-                  <option value="">Automatic{ch ? ` for ${ch.name}` : ""}</option>
-                  {voices.map((v) => <option key={v.voiceURI} value={v.voiceURI}>{v.name}</option>)}
+                  <option value="">{cv.enabled ? "Cartesia AI voice (natural)" : `Automatic${ch ? ` for ${ch.name}` : ""}`}</option>
+                  {ttsOk && voices.length > 0 && <optgroup label="Browser voices">{voices.map((v) => <option key={v.voiceURI} value={v.voiceURI}>{v.name}</option>)}</optgroup>}
                 </select>
                 <button type="button" style={{ ...btn2, marginTop: 8, padding: "6px 12px", fontSize: 15.5 }} onClick={() => say(`Hello, I am ${ch?.name ?? "your digital person"}. This is how I sound.`)}>Test this voice</button>
               </label>
             )}
-            {ttsOk && (
+            {cv.enabled && <p style={{ fontSize: 14.9, opacity: 0.7, margin: "8px 0 0", textAlign: "left" }}>The natural voice uses a small monthly allowance (about {cv.remaining.toLocaleString()} characters left this month). Choosing a browser voice in the list is unlimited.</p>}
+            {voiceNote && <p role="status" style={{ fontSize: 14.9, color: "#ffd27a", margin: "6px 0 0", textAlign: "left" }}>{voiceNote}</p>}
+            {ttsOk && !useCartesia && (
               <label style={{ display: "block", marginTop: 10, fontSize: 15.5, textAlign: "left" }}>
                 <span style={{ opacity: 0.8 }}>Voice pitch (deeper to higher)</span>
                 <input type="range" min={0.6} max={1.6} step={0.05} value={pitchMul} onChange={e => setPitchMul(Number(e.target.value))} aria-label="Voice pitch" style={{ width: "100%" }} />
               </label>
             )}
-            {!ttsOk && <p style={{ fontSize: 16, opacity: 0.7 }}>This browser cannot speak aloud, so answers appear as text.</p>}
+            {!ttsOk && !cv.enabled && <p style={{ fontSize: 16, opacity: 0.7 }}>This browser cannot speak aloud, so answers appear as text.</p>}
           </div>
 
           <div style={panel}>

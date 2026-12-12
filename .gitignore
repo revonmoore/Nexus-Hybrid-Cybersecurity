@@ -33,3 +33,6 @@ botnet-research/outputs/predictions_friday.csv
 apply_*.py
 *.zip
 docs/
+
+# Cartesia monthly character counter
+server/.tts-usage.json

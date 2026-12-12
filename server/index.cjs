@@ -77,5 +77,6 @@ app.post('/api/ingest/metrics',ingestAuth,asyncRoute(async(req,res)=>{const id=N
 app.post('/api/ingest/syslog',ingestAuth,asyncRoute(async(req,res)=>{const rule=safe(req.body?.signature_rule,120),ip=safe(req.body?.source_ip,45),sev=req.body?.severity_level;if(!rule||!['Info','Warning','Critical'].includes(sev)||(ip&&!isIp(ip)))return error(res,'Invalid syslog event');const message=safe(req.body?.message,500).replace(/[\r\n\x00-\x1f\x7f]/g,' ');await pool.execute('INSERT INTO security_incidents(severity_level,signature_rule,source_ip,event_code,payload_snippet,source) VALUES(?,?,?,?,?,"syslog")',[sev,rule,ip||null,safe(req.body?.event_code,80),message]);res.status(201).json({ok:true});}));
 app.use('/api/noc', require('./noc-routes.cjs')({ pool, requireAuth, writeRoles, audit }));
 app.use('/api/music', require('./music-routes.cjs')({ rateLimit }));
+app.use('/api/tts', require('./tts-routes.cjs')({ rateLimit }));
 app.use((err,req,res,next)=>{console.error('Nexus API error:',err.code||err.message);if(err.code==='ER_DUP_ENTRY')return error(res,'Record already exists',409);res.status(500).json({error:'Server operation failed'});});
 const PORT=Number(process.env.PORT||3001);app.listen(PORT,'127.0.0.1',()=>console.log('Nexus API on http://127.0.0.1:'+PORT));
