@@ -48,22 +48,22 @@ export function Fortress() {
     let sc = 1; const fit = () => { const dpr = Math.min(1.5, devicePixelRatio || 1), r = c.getBoundingClientRect(); c.width = Math.max(2, r.width * dpr); c.height = Math.max(2, (r.width * H) / W * dpr); sc = c.width / W; }; fit(); addEventListener("resize", fit);
     let vis = true; const io = new IntersectionObserver(([e]) => { vis = !!e?.isIntersecting; }); io.observe(c);
     let grid: (S | null)[][] = Array.from({ length: ROWS }, () => Array<S | null>(COLS).fill(null)), en: E[] = [], plan: Pl[] = [], queue: Pl[] = [], bms: Bm[] = [], pts: Pt[] = [], pops: { x: number; y: number; t: number; txt: string; c: string }[] = [];
-    let phase = "idle", wave = 1, credits = 0, patches = 0, hp = 100, score = 0, kills = 0, tool = 1, sel: S | "srv" | null = null, speed = 1, clock = 0, spT = 0, id = 0, tip = "", good = true, reason = "", best = bestGet(), last = performance.now(), hudT = 0, raf = 0, hover = { r: -1, c: -1 }, shake = 0, flashS = -9, sndT = 0, hitT = 0, banner = "", bannerT = -9;
+    let phase = "idle", wave = 1, credits = 0, patches = 0, hp = 100, score = 0, kills = 0, tool = 1, sel: S | "srv" | null = null, speed = 2, clock = 0, spT = 0, id = 0, tip = "", good = true, reason = "", best = bestGet(), last = performance.now(), hudT = 0, raf = 0, hover = { r: -1, c: -1 }, shake = 0, flashS = -9, sndT = 0, hitT = 0, banner = "", bannerT = -9;
     const tipSet = (t: string, g = true) => { tip = t; good = g; };
     const maxHp = (s: S) => TOOLS[s.t]!.hp[s.lvl - 1]!;
     const burst = (x: number, y: number, col: string, n: number) => { for (let i = 0; i < n; i++) { const a = Math.random() * 6.283, v = 30 + Math.random() * 150; pts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, l: 0.4 + Math.random() * 0.5, c: col }); } };
     const cellXY = (r: number, cc: number) => ({ x: GX + cc * CS + CS / 2, y: GY + r * CS + CS / 2 });
     const isSrv = (r: number, cc: number) => r >= SR0 && r < SR0 + 2 && cc >= SC0 && cc < SC0 + 2;
     const makePlan = (w: number): Pl[] => {
-      let pts2 = 9 + w * 6; const p: Pl[] = []; const allowed = [0, 2]; if (w >= 2) allowed.push(1); if (w >= 3) allowed.push(3); if (w >= 6) allowed.push(5);
+      let pts2 = 14 + w * 7; const p: Pl[] = []; const allowed = [0, 2]; if (w >= 2) allowed.push(1); if (w >= 3) allowed.push(3); if (w >= 6) allowed.push(5);
       if (w % 4 === 1 && w >= 5) { for (let b = 0; b < (w >= 9 ? 2 : 1); b++) p.push({ kind: 4, side: Math.floor(Math.random() * 4), pos: Math.random(), t: 0 }); pts2 -= 5; }
       let g = 0; while (pts2 > 0 && g++ < 200) { const k = pick(allowed), n = k === 2 ? 5 : 1, cost = EN[k]!.cost; if (cost > pts2 && k !== 0) continue; pts2 -= cost; const side = Math.floor(Math.random() * 4), pos = 0.1 + Math.random() * 0.8; for (let i = 0; i < n; i++) p.push({ kind: k, side, pos: Math.min(0.98, pos + i * 0.015), t: 0 }); }
       /* every wave has a few more attackers than the one before */
-      while (p.length < Math.round(15 + 1.7 * w)) p.push({ kind: 0, side: Math.floor(Math.random() * 4), pos: 0.1 + Math.random() * 0.8, t: 0 });
-      p.sort(() => Math.random() - 0.5); const gapT = Math.max(0.3, 0.95 - w * 0.04); p.forEach((q, i) => { q.t = i * gapT * (0.6 + Math.random() * 0.8); }); return p;
+      while (p.length < Math.round(22 + 2.4 * w)) p.push({ kind: 0, side: Math.floor(Math.random() * 4), pos: 0.1 + Math.random() * 0.8, t: 0 });
+      p.sort(() => Math.random() - 0.5); const gapT = Math.max(0.16, 0.6 - w * 0.035); p.forEach((q, i) => { q.t = i * gapT * (0.6 + Math.random() * 0.8); }); return p;
     };
     const planText = (p: Pl[]) => { const n = [0, 0, 0, 0, 0, 0]; for (const q of p) n[q.kind]!++; return n.map((v, i) => (v ? `${v}× ${EN[i]!.k}` : "")).filter(Boolean).join(" · "); };
-    const reset = () => { snd.start(); grid = Array.from({ length: ROWS }, () => Array<S | null>(COLS).fill(null)); en = []; bms = []; pts = []; pops = []; queue = []; wave = 1; credits = 400; patches = 2; hp = 100; score = 0; kills = 0; tool = 1; sel = null; speed = 1; clock = 0; flashS = -9; sndT = -9; hitT = -9; bannerT = -9; reason = ""; phase = "build"; plan = makePlan(1); tipSet("BUILD PHASE: spend credits on turrets around the server, then press Start wave. Damage stays, so build in layers."); };
+    const reset = () => { snd.start(); grid = Array.from({ length: ROWS }, () => Array<S | null>(COLS).fill(null)); en = []; bms = []; pts = []; pops = []; queue = []; wave = 1; credits = 400; patches = 2; hp = 100; score = 0; kills = 0; tool = 1; sel = null; speed = 2; clock = 0; flashS = -9; sndT = -9; hitT = -9; bannerT = -9; reason = ""; phase = "build"; plan = makePlan(1); tipSet("BUILD PHASE: spend credits on turrets around the server, then press Start wave. Damage stays, so build in layers."); };
     api.current.start = reset;
     const place = (r: number, cc: number) => {
       const T = TOOLS[tool]!; if (credits < T.cost) { tipSet(`Not enough credits for a ${T.k} (${T.cost}).`, false); sg.miss(); return; }
@@ -86,7 +86,7 @@ export function Fortress() {
     };
     const mv = (e: PointerEvent) => { const r0 = c.getBoundingClientRect(), mx = ((e.clientX - r0.left) / r0.width) * W, my = ((e.clientY - r0.top) / r0.height) * H; hover = { r: Math.floor((my - GY) / CS), c: Math.floor((mx - GX) / CS) }; };
     c.addEventListener("pointerdown", down); c.addEventListener("pointermove", mv); c.addEventListener("pointerleave", () => { hover = { r: -1, c: -1 }; });
-    api.current.wave = startWave; api.current.upgrade = upgrade; api.current.repair = repair; api.current.sell = sell; api.current.tool = (t) => { tool = t; sel = null; }; api.current.speed = () => { speed = speed === 1 ? 2 : 1; };
+    api.current.wave = startWave; api.current.upgrade = upgrade; api.current.repair = repair; api.current.sell = sell; api.current.tool = (t) => { tool = t; sel = null; }; api.current.speed = () => { speed = 2; };
     const keyH = (e: KeyboardEvent) => { const tg = e.target as HTMLElement | null; if (tg && /^(INPUT|TEXTAREA|SELECT|BUTTON)$/.test(tg.tagName)) return; if (!vis || phase === "idle" || phase === "over") return; const k = e.key.toLowerCase(); if (k >= "1" && k <= "4") { tool = Number(k); sel = null; } else if (k === "escape" || k === "0") { tool = -1; sel = null; } else if (k === "u") upgrade(); else if (k === "r") repair(); else if (k === "x") sell(); else if (k === " " || k === "enter") { e.preventDefault(); startWave(); } };
     addEventListener("keydown", keyH);
 
@@ -225,7 +225,6 @@ export function Fortress() {
                   {!h.sel.srv && <button className="lb-btn" disabled={!build} onClick={() => api.current.sell()}>Sell (X) +{h.sel.sell}</button>}</>
                 : <span style={{ alignSelf: "center", opacity: 0.8 }}>Click a turret or the server to upgrade, repair or sell it.</span>}
               <button className="lb-btn red" disabled={!build} onClick={() => api.current.wave()}>{build ? "Start wave (Space)" : "Wave in progress"}</button>
-              <button className="lb-btn" onClick={() => api.current.speed()} aria-pressed={h.speed === 2}>Speed x{h.speed}</button>
               <button className="lb-btn" aria-pressed={sOn} title="Turn the sound effects on or off" onClick={() => { const v = !sOn; snd.setEnabled(v); setSOn(v); }}>{sOn ? "Sound ON" : "Sound OFF"}</button>
             </div>
           </>

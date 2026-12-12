@@ -7,6 +7,7 @@ import { KNOW_MORE4 } from "./AiKnowledge4";
 import { KNOW_MORE5 } from "./AiKnowledge5";
 import { KNOW_MORE6 } from "./AiKnowledge6";
 import { KNOW_MORE7 } from "./AiKnowledge7";
+import { KNOW_MORE8 } from "./AiKnowledge8";
 
 const k = (key: string, kw: string[], text: string, next?: string[]): Know => ({ key, kw, text, next });
 
@@ -155,7 +156,7 @@ const NEWEST: Know[] = KNOW_MORE5.map((e) => ({ ...e, kw: e.kw.filter((w) => !HA
 const HAVE3 = new Set([...HAVE2, ...NEWEST.flatMap((e) => e.kw.map(normPhrase))]);
 const NEWEST6: Know[] = KNOW_MORE6.map((e) => ({ ...e, kw: e.kw.filter((w) => !HAVE3.has(normPhrase(w))) })).filter((e) => e.kw.length > 0);
 // topics in this newest file are specific on purpose, so they keep their phrases and win ties
-const NEWEST7: Know[] = KNOW_MORE7;
+const NEWEST7: Know[] = [...KNOW_MORE8, ...KNOW_MORE7];
 const EXTRA_KNOW: Know[] = [...OLDER, ...NEWEST, ...NEWEST6];
 export const ALL_KNOW: Know[] = [...NEWEST7, ...BASE_KNOW, ...EXTRA_KNOW];
 
