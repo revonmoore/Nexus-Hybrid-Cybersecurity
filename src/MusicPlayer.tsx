@@ -55,6 +55,15 @@ export default function MusicPlayer() {
   const [autoNext, setAutoNext] = useState(false);                // off by default: the person chooses the next song
   const queueRef = useRef<Track[]>([]); const idxRef = useRef(0); const autoNextRef = useRef(false); const stepRef = useRef<(d: 1 | -1) => void>(() => {});
   queueRef.current = queue; idxRef.current = idx; autoNextRef.current = autoNext;
+  const blockedRef = useRef<string[]>([]); blockedRef.current = blocked;
+  const fbRef = useRef<{ ids: string[]; alts: Track[]; n: number; title: string } | null>(null);   // the song YouTube refused, and the other uploads we may try instead
+  const skipRunRef = useRef(0); const fbBusyRef = useRef(false);
+  const blockedHandlerRef = useRef<() => void>(() => {});
+  const [local, setLocal] = useState<{ name: string; url: string }[]>([]);                      // the person's own audio files, played in their browser only
+  const [lidx, setLidx] = useState(0);
+  const audioRef = useRef<HTMLAudioElement | null>(null);
+  const localRef = useRef<{ name: string; url: string }[]>([]); localRef.current = local;
+  useEffect(() => () => { localRef.current.forEach((t) => URL.revokeObjectURL(t.url)); }, []);
   const recRef = useRef<any>(null);
   const wantRef = useRef(false);
   const restartsRef = useRef<number[]>([]);
@@ -74,6 +83,7 @@ export default function MusicPlayer() {
   useEffect(() => { try { sessionStorage.setItem(STORE, JSON.stringify({ queue, query })); } catch { /* ignore */ } }, [queue, query]);
 
   const play = useCallback((list: Track[], at: number) => {
+    audioRef.current?.pause(); fbRef.current = null; skipRunRef.current = 0;
     setQueue(list); setIdx(at); setSource({ kind: "queue" }); setStarted(true); setPlaying(true); setNonce((n) => n + 1);
   }, []);
 
@@ -148,16 +158,16 @@ export default function MusicPlayer() {
       if (e.origin !== EMBED || e.source !== frameRef.current?.contentWindow || typeof e.data !== "string") return;
       let d: any; try { d = JSON.parse(e.data); } catch { return; }
       if (d?.event === "onError") {
-        // YouTube refused this song here (removed, private, or the owner blocked playback on other sites). Mark it and let the person pick another.
-        const id = queueRef.current[idxRef.current]?.id;
-        if (id) setBlocked((b) => (b.includes(id) ? b : [...b, id]));
+        // YouTube refused this song here (removed, private, or the owner blocked playback on other sites): mark it, try another upload of the same song, then move on.
+        if (queueRef.current[idxRef.current]) { void blockedHandlerRef.current(); return; }
         setPlaying(false);
-        setMsg({ text: "YouTube will not play that song on other websites (its owner has blocked it). It is marked in the list. Pick another one." });
+        setMsg({ text: "YouTube will not play that video on other websites (its owner has blocked it). Pick another one." });
         return;
       }
       const info = d?.info; if (!info) return;
       if (typeof info.playerState === "number") {
         setPlaying(info.playerState === 1 || info.playerState === 3);
+        if (info.playerState === 1) { skipRunRef.current = 0; }
         if (info.playerState === 0) {
           if (autoNextRef.current) stepRef.current(1);
           else setMsg({ text: "The song finished. Pick the next one from the list.", ok: true });
@@ -184,6 +194,54 @@ export default function MusicPlayer() {
     setIdx(to); setStarted(true); setPlaying(true); setNonce((n) => n + 1);
   };
   stepRef.current = step;
+
+  /* A song YouTube will not play here: 1) look for up to three other uploads of the same song that allow embedding, 2) if none work, move on to the next playable song (at most three in a row), 3) otherwise say so. */
+  const handleBlocked = async () => {
+    const q = queueRef.current, i = idxRef.current, t = q[i];
+    if (!t || fbBusyRef.current) return;
+    setBlocked((b) => (b.includes(t.id) ? b : [...b, t.id])); blockedRef.current = [...blockedRef.current, t.id]; setPlaying(false);
+    let fb = fbRef.current;
+    if (!fb || !fb.ids.includes(t.id)) {
+      fb = { ids: [t.id], alts: [], n: 0, title: t.title }; fbRef.current = fb;
+      if (t.title !== "YouTube video" && skipRunRef.current === 0) {        // only the song the person chose gets an alternate search, not every song we skip to
+        fbBusyRef.current = true; setMsg({ text: `"${t.title.slice(0, 60)}" is blocked by its owner. Looking for another upload...`, ok: true });
+        try {
+          const base = cleanQuery(t.title.replace(/\(.*?\)|\[.*?\]/g, " "));
+          const r = await fetch("/api/music/search?q=" + encodeURIComponent(cleanQuery(base + " lyrics")), { credentials: "include" });
+          const d = await r.json().catch(() => ({}));
+          if (r.ok && Array.isArray(d.results)) fb.alts = (d.results as Track[]).filter((x) => x && /^[\w-]{11}$/.test(x.id) && !blockedRef.current.includes(x.id) && !q.some((z) => z.id === x.id)).slice(0, 3);
+        } catch { /* no alternates: fall through to skipping */ }
+        fbBusyRef.current = false;
+      }
+    }
+    if (queueRef.current[idxRef.current]?.id !== t.id) return;          // the person picked something else meanwhile
+    if (fb.n < fb.alts.length) {
+      const alt: Track = { ...fb.alts[fb.n]!, channel: "Another upload of " + fb.title.slice(0, 50) }; fb.n++; fb.ids.push(alt.id);
+      setQueue((cur) => [...cur.slice(0, i + 1), alt, ...cur.slice(i + 1)]); setIdx(i + 1); setStarted(true); setPlaying(true); setNonce((n) => n + 1);
+      setMsg({ text: `"${fb.title.slice(0, 60)}" is blocked, so I am trying another upload (${fb.n} of ${fb.alts.length}).`, ok: true });
+      return;
+    }
+    if (source.kind === "queue" && skipRunRef.current < 3) {
+      let j = i + 1; while (j < queueRef.current.length && blockedRef.current.includes(queueRef.current[j]!.id)) j++;
+      if (j < queueRef.current.length) {
+        skipRunRef.current++; setIdx(j); setStarted(true); setPlaying(true); setNonce((n) => n + 1);
+        setMsg({ text: `"${t.title.slice(0, 60)}" cannot be played here and no other upload worked, so I skipped to the next song.`, ok: true });
+        return;
+      }
+    }
+    setMsg({ text: `"${t.title.slice(0, 60)}" cannot be played here, and I could not find another version that plays. Try searching the song name, pick a different song, or play your own audio file below.` });
+  };
+  blockedHandlerRef.current = handleBlocked;
+
+  const pickFiles = (files: FileList | null) => {
+    if (!files) return;
+    const ok = Array.from(files).filter((f) => f.type.startsWith("audio/") && f.size <= 150 * 1024 * 1024).slice(0, 30);
+    if (!ok.length) { setMsg({ text: "Choose audio files (mp3, m4a, wav or ogg, up to 150 MB each)." }); return; }
+    local.forEach((t) => URL.revokeObjectURL(t.url));
+    setLocal(ok.map((f) => ({ name: f.name.replace(/\.[^.]+$/, "").slice(0, 80), url: URL.createObjectURL(f) }))); setLidx(0);
+    setStarted(false); setPlaying(false);
+    setMsg({ text: `${ok.length} file${ok.length > 1 ? "s" : ""} loaded. They play only in your browser and are never uploaded.`, ok: true });
+  };
 
   // Controls shared by the buttons' voice commands, the chat and spoken requests
   const volRef = useRef(100);
@@ -332,6 +390,13 @@ export default function MusicPlayer() {
                 )}
               </div>
             )}
+            {local.length > 0 && (
+              <div className="nx-music-local">
+                <strong>{local[lidx]?.name}</strong>
+                <audio ref={audioRef} src={local[lidx]?.url} controls autoPlay onEnded={() => setLidx((n) => (n + 1 < local.length ? n + 1 : n))} />
+                {local.length > 1 && <ul>{local.map((t, i) => <li key={t.url}><button className={i === lidx ? "cur" : ""} onClick={() => setLidx(i)}>{t.name}</button></li>)}</ul>}
+              </div>
+            )}
             <div className="nx-music-ctl">
               <button onClick={() => step(-1)} disabled={!started || (source.kind === "queue" && idx <= 0)} aria-label="Previous">⏮</button>
               <button onClick={toggle} disabled={!started} aria-label={playing ? "Pause" : "Play"}>{playing ? "⏸" : "▶"}</button>
@@ -345,6 +410,7 @@ export default function MusicPlayer() {
                   <button type="submit" disabled={busy}>{busy ? "..." : "Search"}</button>
                 </form>
                 {msg && <p className={`nx-music-msg${msg.ok ? " ok" : ""}`} role="status">{msg.text}{msg.href && <> <a className="nx-music-link" href={msg.href} target="_blank" rel="noopener noreferrer">{msg.hrefText}</a></>}</p>}
+                <label className="nx-music-file">Play my own audio file<input type="file" accept="audio/*" multiple onChange={(e) => { pickFiles(e.target.files); e.target.value = ""; }} /></label>
                 {queue.length > 0 && (
                   <ul className="nx-music-list" ref={listRef}>
                     {queue.map((t, i) => (
@@ -360,7 +426,7 @@ export default function MusicPlayer() {
                 {queue.length > 1 && (
                   <label className="nx-music-auto"><input type="checkbox" checked={autoNext} onChange={(e) => setAutoNext(e.target.checked)} /> Play the next song automatically</label>
                 )}
-                <p className="nx-music-note">Plays through YouTube's privacy-enhanced player. Results are songs YouTube allows to be embedded.</p>
+                <p className="nx-music-note">Plays through YouTube's privacy-enhanced player. Results are songs YouTube allows to be embedded. If one is blocked, I try another upload, then skip to the next song.</p>
               </>
             )}
           </div>
