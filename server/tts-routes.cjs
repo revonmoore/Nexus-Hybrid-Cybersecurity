@@ -15,6 +15,8 @@ const BUDGET = Math.max(0, Number(process.env.CARTESIA_MONTHLY_CHARS || 15000));
 const MAX_TEXT = 400;
 const EL_BASE = String(process.env.ELEVENLABS_API_URL || 'https://api.elevenlabs.io').replace(/\/+$/, '');
 const EL_MODEL = String(process.env.ELEVENLABS_MODEL || 'eleven_multilingual_v2');
+// Revon's cloned voice speaks a little slower than the default so long answers sound like a person talking (0.7 to 1.2, 1 is normal).
+const EL_SPEED = Math.min(1.2, Math.max(0.7, Number(process.env.ELEVENLABS_SPEED) || 0.88));
 const EL_BUDGET = Math.max(0, Number(process.env.ELEVENLABS_MONTHLY_CHARS || 20000));
 const USAGE_FILE = path.resolve(__dirname, '.tts-usage.json');
 
@@ -62,7 +64,7 @@ module.exports = function ttsRoutes({ rateLimit }) {
       try {
         const r = await fetch(EL_BASE + '/v1/text-to-speech/' + encodeURIComponent(elVoice()) + '?output_format=mp3_44100_128', {
           method: 'POST', headers: { 'xi-api-key': elKey(), 'Content-Type': 'application/json', Accept: 'audio/mpeg' }, signal: AbortSignal.timeout(25000),
-          body: JSON.stringify({ text, model_id: EL_MODEL }),
+          body: JSON.stringify({ text, model_id: EL_MODEL, voice_settings: { stability: 0.6, similarity_boost: 0.8, style: 0, use_speaker_boost: true, speed: EL_SPEED } }),
         });
         if (!r.ok) return res.status(502).json({ error: 'provider', status: r.status });
         const buf = Buffer.from(await r.arrayBuffer());
