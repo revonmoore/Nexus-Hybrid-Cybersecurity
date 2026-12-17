@@ -16,7 +16,7 @@ const MAX_TEXT = 400;
 const EL_BASE = String(process.env.ELEVENLABS_API_URL || 'https://api.elevenlabs.io').replace(/\/+$/, '');
 const EL_MODEL = String(process.env.ELEVENLABS_MODEL || 'eleven_multilingual_v2');
 // Revon's cloned voice speaks a little slower than the default so long answers sound like a person talking (0.7 to 1.2, 1 is normal).
-const EL_SPEED = Math.min(1.2, Math.max(0.7, Number(process.env.ELEVENLABS_SPEED) || 0.95));
+const EL_SPEED = Math.min(1.2, Math.max(0.7, Number(process.env.ELEVENLABS_SPEED) || 0.9));
 const EL_BUDGET = Math.max(0, Number(process.env.ELEVENLABS_MONTHLY_CHARS || 20000));
 const USAGE_FILE = path.resolve(__dirname, '.tts-usage.json');
 
