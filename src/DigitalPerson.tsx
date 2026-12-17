@@ -232,7 +232,7 @@ export default function DigitalPersonPage({ ask }: { ask: (q: string) => Promise
     const cur = audioRef.current; audioRef.current = null; levelRef.current = -1;
     if (!cur) return; window.clearInterval(cur.timer); cur.a.pause(); try { cur.ctx?.close(); } catch { /* ignore */ } URL.revokeObjectURL(cur.url);
   }, []);
-  const have = (v: string) => (v === "mine" ? cv.mine : v === "david" ? cv.david : v === "zyra" ? cv.zyra : false);
+  const have = (v: string) => (v === "mine" ? cv.mine : v === "david" ? cv.david && ch?.id !== "zyra" : v === "zyra" ? cv.zyra && ch?.id !== "david" : false);   // Zyra offers her own voice and Revon's; David offers his own and Revon's
   const wanted = voiceUri === "zyra" || voiceUri === "mine" || voiceUri === "david" ? voiceUri : ch?.id === "zyra" ? "zyra" : ch?.id === "david" ? "david" : "mine";   // the voices: Zyra's, David's and Revon's
   const pick = have(wanted) ? wanted : ["david", "zyra", "mine"].find(have) || wanted;                                                   // if one is not set up, use one that is
   const serverWho = pick === "mine" && cv.mine ? "me" : pick === "zyra" && cv.zyra ? "zyra" : pick === "david" && cv.david ? "david" : "";   // "" means no site voice is set up, so the browser voice is the fallback
@@ -434,13 +434,13 @@ export default function DigitalPersonPage({ ask }: { ask: (q: string) => Promise
               <button style={btn2} onClick={() => { setVoiceOn(v => !v); if (ttsOk) window.speechSynthesis.cancel(); stopAudio(); setSpeaking(false); }} aria-pressed={voiceOn}>{voiceOn ? "Voice on" : "Voice off"}</button>
               <button style={btn2} onClick={() => { setAvatar(null); setCh(null); setSource(null); setMouth(null); setTurns([]); setSpeaking(false); stopAudio(); if (ttsOk) window.speechSynthesis.cancel(); }}>{ch ? "Change character" : "Change photo"}</button>
             </div>
-            {(cv.zyra || cv.david || cv.mine) && (
+            {(have("zyra") || have("david") || cv.mine) && (
               <label style={{ display: "block", marginTop: 12, fontSize: 15.5, textAlign: "left" }}>
                 <span style={{ opacity: 0.8 }}>Voice</span>
                 <select value={pick} onChange={(e) => { pickVoice(e.target.value); }} aria-label="Choose the voice"
                   style={{ width: "100%", marginTop: 4, background: "rgba(0,0,0,.35)", color: "#eaf2ff", border: "1px solid rgba(255,255,255,.3)", borderRadius: 8, padding: "8px 10px" }}>
-                  {cv.zyra && <option value="zyra">Zyra&apos;s voice</option>}
-                  {cv.david && <option value="david">David&apos;s voice</option>}
+                  {have("zyra") && <option value="zyra">Zyra&apos;s voice</option>}
+                  {have("david") && <option value="david">David&apos;s voice</option>}
                   {cv.mine && <option value="mine">Revon&apos;s voice</option>}
                 </select>
                 <button type="button" style={{ ...btn2, marginTop: 8, padding: "6px 12px", fontSize: 15.5 }} onClick={() => say(`Hello, I am ${ch?.name ?? "your digital person"}. This is how I sound.`)}>Test this voice</button>
