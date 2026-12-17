@@ -5,6 +5,8 @@ import { asset } from "./base";
    then talk to it by typing or speaking. The image never leaves this browser: it is read into memory,
    drawn on a canvas, and discarded when the page is closed. */
 
+type Gesture = { name: "nod" | "shake" | "tilt" | "shrug"; t0: number; dur: number; dir: number };
+const GEST_DUR = { nod: 1.15, shake: 1.3, tilt: 1.7, shrug: 1.2 } as const;
 type Turn = { who: "you" | "avatar"; text: string };
 type SR = { start: () => void; stop: () => void; onresult: ((e: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void) | null; onend: (() => void) | null; onerror: (() => void) | null; lang: string; interimResults: boolean };
 
@@ -40,12 +42,12 @@ const CHARS: Char[] = [
 
 /** Draws a picture that moves: it breathes, leans and sways, glows and sparks drift, and while it speaks the head bobs and the mouth opens like a real one
     (the lower lip and chin are stretched downward, the gap shows the inside of the mouth, teeth and tongue). */
-function AnimatedAvatar({ src, ch, speaking, beatRef, levelRef }: { src: string; ch: Char | null; speaking: boolean; beatRef: React.MutableRefObject<number>; levelRef: React.MutableRefObject<number> }) {
+function AnimatedAvatar({ src, ch, speaking, beatRef, levelRef, gestureRef }: { src: string; ch: Char | null; speaking: boolean; beatRef: React.MutableRefObject<number>; levelRef: React.MutableRefObject<number>; gestureRef: React.MutableRefObject<Gesture | null> }) {
   const cv = useRef<HTMLCanvasElement | null>(null);
   const speakRef = useRef(false); speakRef.current = speaking;
   useEffect(() => {
     const c = cv.current; if (!c) return; const ctx = c.getContext("2d"); if (!ctx) return;
-    let raf = 0, alive = true, vis = true, sp = 0, open = 0, last = performance.now() / 1000;
+    let raf = 0, alive = true, vis = true, sp = 0, open = 0, last = performance.now() / 1000, nextAuto = last + 4;
     let img: HTMLImageElement | null = null, N = 1, fig: HTMLCanvasElement | null = null, back: HTMLCanvasElement | null = null;
     const sparks = Array.from({ length: 22 }, (_, i) => ({ x: (i * 0.618 % 1), y: (i * 0.37 % 1), s: 0.6 + (i % 5) * 0.35, v: 0.012 + (i % 7) * 0.004, ph: i * 1.7 }));
     const io = new IntersectionObserver(([e]) => { vis = !!e?.isIntersecting; }, { threshold: 0.05 }); io.observe(c);
@@ -81,10 +83,29 @@ function AnimatedAvatar({ src, ch, speaking, beatRef, levelRef }: { src: string;
       const ox = 7 * Math.sin(t * 0.45) + sp * 4 * Math.sin(t * 1.7), oy = 5 * Math.sin(t * 0.8) + sp * 5 * Math.abs(Math.sin(t * 3.3));
       ctx.setTransform(k, 0, 0, k, 0, 0); ctx.translate(N / 2 + ox, N / 2 + oy); ctx.rotate(ang); ctx.scale(zoom, zoom); ctx.translate(-N / 2, -N / 2);
       // body: the head leans on the neck, the shoulders rise and fall with each breath
-      const breathe = Math.sin(t * 1.25), lean = 0.012 * Math.sin(t * 0.6 + 0.4) + sp * 0.014 * Math.sin(t * 2.3 + 0.8);
+      if (!gestureRef.current && t > nextAuto) {                                     // small natural gestures while she talks, and now and then when she is idle
+        const r = Math.random(), name = talk ? (r < 0.42 ? "tilt" : r < 0.82 ? "nod" : "shrug") : "tilt";
+        gestureRef.current = { name, t0: t, dur: GEST_DUR[name], dir: Math.random() < 0.5 ? -1 : 1 };
+        nextAuto = t + (talk ? 2.6 + Math.random() * 3.2 : 7 + Math.random() * 6);
+      }
+      let nod = 0, shake = 0, tiltG = 0, shrug = 0; const g = gestureRef.current;
+      if (g) {
+        const P = (t - g.t0) / g.dur;
+        if (P >= 1) gestureRef.current = null;
+        else {
+          const env = Math.sin(Math.PI * P), hold = sm(P * 4) * sm((1 - P) * 4);
+          if (g.name === "nod") nod = Math.sin(P * Math.PI * 4) * env;
+          else if (g.name === "shake") shake = Math.sin(P * Math.PI * 5) * env;
+          else if (g.name === "tilt") tiltG = hold * g.dir;
+          else shrug = hold;
+        }
+      }
+      const breathe = Math.sin(t * 1.25), lean = 0.012 * Math.sin(t * 0.6 + 0.4) + sp * 0.014 * Math.sin(t * 2.3 + 0.8) + tiltG * 0.055;
       const pivot = N * 0.62, S = 8;
-      const dxAt = (y: number) => (y < pivot ? lean * (pivot - y) : 0);
-      const dyAt = (y: number) => -breathe * N * 0.004 * sm((y - N * 0.5) / (N * 0.3));
+      const headW = (y: number) => (y < pivot ? sm((pivot - y) / (pivot * 0.8)) : 0);
+      const shrugW = (y: number) => (y < N * 0.65 ? 0.7 : 0.7 * (1 - sm((y - N * 0.65) / (N * 0.3))));
+      const dxAt = (y: number) => (y < pivot ? lean * (pivot - y) : 0) + shake * N * 0.02 * headW(y);
+      const dyAt = (y: number) => -breathe * N * 0.004 * sm((y - N * 0.5) / (N * 0.3)) + nod * N * 0.017 * headW(y) - shrug * N * 0.04 * shrugW(y);
       for (let y = 0; y < N; y += S) { const m = y + S / 2; ctx.drawImage(fig, 0, y, N, S + 1, dxAt(m), y + dyAt(m), N, S + 1.5); }
       if (ch && ch.glows.length) {
         ctx.globalCompositeOperation = "lighter";
@@ -169,8 +190,10 @@ export default function DigitalPersonPage({ ask }: { ask: (q: string) => Promise
     if (srcImg.current && srcImg.current.src === source) draw(); else { const im = new Image(); im.onload = () => { srcImg.current = im; draw(); }; im.src = source; }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [source, mouth, mw]);
+  const gestureRef = useRef<Gesture | null>(null);
+  const move = (name: Gesture["name"]) => { gestureRef.current = { name, t0: performance.now() / 1000, dur: GEST_DUR[name], dir: Math.random() < 0.5 ? -1 : 1 }; };
   const levelRef = useRef(-1);                                       // loudness of the Cartesia voice, or -1 when the browser voice is used
-  const [cv, setCv] = useState<{ enabled: boolean; remaining: number }>({ enabled: false, remaining: 0 });
+  const [cv, setCv] = useState<{ enabled: boolean; remaining: number; mine: boolean; mineLeft: number }>({ enabled: false, remaining: 0, mine: false, mineLeft: 0 });
   const [voiceNote, setVoiceNote] = useState("");
   const audioRef = useRef<{ a: HTMLAudioElement; url: string; ctx: AudioContext | null; timer: number } | null>(null);
   const beatRef = useRef(-10);                                       // when the voice last started a word, so the mouth can follow it
@@ -193,7 +216,7 @@ export default function DigitalPersonPage({ ask }: { ask: (q: string) => Promise
   }, [ttsOk]);
   useEffect(() => {
     let off = false;
-    fetch("/api/tts/status", { credentials: "same-origin" }).then((r) => (r.ok ? r.json() : null)).then((j) => { if (!off && j && j.enabled) setCv({ enabled: true, remaining: Number(j.remaining) || 0 }); }).catch(() => { /* browser voices only */ });
+    fetch("/api/tts/status", { credentials: "same-origin" }).then((r) => (r.ok ? r.json() : null)).then((j) => { if (!off && j && (j.enabled || j.mine)) setCv({ enabled: !!j.enabled, remaining: Number(j.remaining) || 0, mine: !!j.mine, mineLeft: Number(j.mineRemaining) || 0 }); }).catch(() => { /* browser voices only */ });
     return () => { off = true; };
   }, []);
   useEffect(() => { try { setVoiceUri(localStorage.getItem(voiceKey) || ""); } catch { setVoiceUri(""); } }, [voiceKey]);
@@ -209,7 +232,8 @@ export default function DigitalPersonPage({ ask }: { ask: (q: string) => Promise
     const cur = audioRef.current; audioRef.current = null; levelRef.current = -1;
     if (!cur) return; window.clearInterval(cur.timer); cur.a.pause(); try { cur.ctx?.close(); } catch { /* ignore */ } URL.revokeObjectURL(cur.url);
   }, []);
-  const useCartesia = cv.enabled && !voiceUri;                        // the site's chosen Cartesia voice, unless a browser voice was picked on purpose
+  const serverWho = voiceUri === "mine" && cv.mine ? "me" : cv.enabled && !voiceUri ? (ch?.id === "zyra" ? "zyra" : "default") : "";   // which site voice speaks, or "" for a browser voice
+  const useCartesia = serverWho !== "";
 
   const browserSay = useCallback((text: string) => {
     window.speechSynthesis.cancel();
@@ -230,9 +254,9 @@ export default function DigitalPersonPage({ ask }: { ask: (q: string) => Promise
     if (!useCartesia) { if (ttsOk) browserSay(text); return; }
     const spoken = text.length > 400 ? (text.slice(0, 400).replace(/[^.!?]*$/, "").trim() || text.slice(0, 400)) : text;   // the server speaks at most 400 characters
     setSpeaking(true); setVoiceNote("");
-    fetch("/api/tts/speak", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text: spoken, who: ch?.id === "zyra" ? "zyra" : "default" }) })
+    fetch("/api/tts/speak", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text: spoken, who: serverWho }) })
       .then(async (r) => {
-        const left = Number(r.headers.get("X-Voice-Remaining")); if (Number.isFinite(left) && r.headers.has("X-Voice-Remaining")) setCv((c) => ({ ...c, remaining: left }));
+        const left = Number(r.headers.get("X-Voice-Remaining")); if (Number.isFinite(left) && r.headers.has("X-Voice-Remaining")) setCv((c) => (serverWho === "me" ? { ...c, mineLeft: left } : { ...c, remaining: left }));
         if (!r.ok) { const j = await r.json().catch(() => ({})); throw new Error(j.error || "error"); }
         return r.blob();
       })
@@ -256,7 +280,7 @@ export default function DigitalPersonPage({ ask }: { ask: (q: string) => Promise
         setVoiceNote(e.message === "budget" ? "The monthly Cartesia voice allowance is used up, so the browser voice is speaking instead." : "The Cartesia voice could not be reached, so the browser voice is speaking instead.");
         if (ttsOk) browserSay(text);
       });
-  }, [voiceOn, ttsOk, stopAudio, useCartesia, browserSay, ch]);
+  }, [voiceOn, ttsOk, stopAudio, useCartesia, serverWho, browserSay, ch]);
 
   useEffect(() => () => { if (ttsOk) window.speechSynthesis.cancel(); stopAudio(); recRef.current?.stop(); }, [ttsOk, stopAudio]);
   useEffect(() => { endRef.current?.scrollIntoView({ behavior: "smooth", block: "end" }); }, [turns]);
@@ -315,6 +339,9 @@ export default function DigitalPersonPage({ ask }: { ask: (q: string) => Promise
     try { a = await ask(q); } catch { a = "I could not answer that just now."; }
     setBusy(false);
     setTurns(t => [...t, { who: "avatar", text: a }]);
+    if (/^\s*(yes|yeah|yep|correct|sure|absolutely|of course)\b/i.test(a)) move("nod");
+    else if (/^\s*(no|nope|never|not really)\b/i.test(a)) move("shake");
+    else if (/^\s*(i am not sure|i could not|i don'?t know)/i.test(a)) move("shrug");
     say(a);
   };
 
@@ -395,7 +422,7 @@ export default function DigitalPersonPage({ ask }: { ask: (q: string) => Promise
       ) : (
         <div style={{ display: "grid", gap: 16, gridTemplateColumns: "repeat(auto-fit,minmax(min(100%,300px),1fr))", alignItems: "start" }}>
           <div style={{ ...panel, textAlign: "center" }}>
-            <AnimatedAvatar src={avatar} ch={ch} speaking={speaking} beatRef={beatRef} levelRef={levelRef} />
+            <AnimatedAvatar src={avatar} ch={ch} speaking={speaking} beatRef={beatRef} levelRef={levelRef} gestureRef={gestureRef} />
             <div aria-hidden="true" style={{ height: 26, display: "flex", gap: 4, alignItems: "flex-end", justifyContent: "center", marginTop: 10 }}>
               {[0, 1, 2, 3, 4].map(i => <span key={i} style={{ width: 5, height: 5, background: "var(--primary, #27d3c3)", borderRadius: 3, animation: speaking ? `nxBar .${6 + i}s infinite` : "none" }} />)}
             </div>
@@ -404,18 +431,25 @@ export default function DigitalPersonPage({ ask }: { ask: (q: string) => Promise
               <button style={btn2} onClick={() => { setVoiceOn(v => !v); if (ttsOk) window.speechSynthesis.cancel(); stopAudio(); setSpeaking(false); }} aria-pressed={voiceOn}>{voiceOn ? "Voice on" : "Voice off"}</button>
               <button style={btn2} onClick={() => { setAvatar(null); setCh(null); setSource(null); setMouth(null); setTurns([]); setSpeaking(false); stopAudio(); if (ttsOk) window.speechSynthesis.cancel(); }}>{ch ? "Change character" : "Change photo"}</button>
             </div>
-            {ttsOk && voices.length > 0 && (
+            {((ttsOk && voices.length > 0) || cv.mine) && (
               <label style={{ display: "block", marginTop: 12, fontSize: 15.5, textAlign: "left" }}>
                 <span style={{ opacity: 0.8 }}>Voice</span>
                 <select value={voiceUri} onChange={(e) => { pickVoice(e.target.value); }} aria-label="Choose the voice"
                   style={{ width: "100%", marginTop: 4, background: "rgba(0,0,0,.35)", color: "#eaf2ff", border: "1px solid rgba(255,255,255,.3)", borderRadius: 8, padding: "8px 10px" }}>
                   <option value="">{cv.enabled ? "Cartesia AI voice (natural)" : `Automatic${ch ? ` for ${ch.name}` : ""}`}</option>
+                  {cv.mine && <option value="mine">My cloned voice</option>}
                   {ttsOk && voices.length > 0 && <optgroup label="Browser voices">{voices.map((v) => <option key={v.voiceURI} value={v.voiceURI}>{v.name}</option>)}</optgroup>}
                 </select>
                 <button type="button" style={{ ...btn2, marginTop: 8, padding: "6px 12px", fontSize: 15.5 }} onClick={() => say(`Hello, I am ${ch?.name ?? "your digital person"}. This is how I sound.`)}>Test this voice</button>
               </label>
             )}
-            {cv.enabled && <p style={{ fontSize: 14.9, opacity: 0.7, margin: "8px 0 0", textAlign: "left" }}>The natural voice uses a small monthly allowance (about {cv.remaining.toLocaleString()} characters left this month). Choosing a browser voice in the list is unlimited.</p>}
+            <div style={{ marginTop: 12, textAlign: "left" }}>
+              <span style={{ fontSize: 15.5, opacity: 0.8 }}>Try a move</span>
+              <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginTop: 4 }}>
+                {([["nod", "Nod yes"], ["shake", "Shake no"], ["tilt", "Tilt head"], ["shrug", "Shrug"]] as const).map(([n, label]) => <button key={n} type="button" style={{ ...btn2, padding: "6px 12px", fontSize: 15.5 }} onClick={() => move(n)}>{label}</button>)}
+              </div>
+            </div>
+            {(cv.enabled || serverWho === "me") && <p style={{ fontSize: 14.9, opacity: 0.7, margin: "8px 0 0", textAlign: "left" }}>The natural voice uses a small monthly allowance (about {(serverWho === "me" ? cv.mineLeft : cv.remaining).toLocaleString()} characters left this month). Choosing a browser voice in the list is unlimited.</p>}
             {voiceNote && <p role="status" style={{ fontSize: 14.9, color: "#ffd27a", margin: "6px 0 0", textAlign: "left" }}>{voiceNote}</p>}
             {ttsOk && !useCartesia && (
               <label style={{ display: "block", marginTop: 10, fontSize: 15.5, textAlign: "left" }}>
