@@ -73,9 +73,10 @@ export function ThreatRadar() {
     /* the demo player: answers the threat that is about to break through, now and then lets a small one slip, uses the pulse when charged */
     const botAct = () => {
       if (charge >= 10 && th.length >= 4) { pulse(); return; }
-      const near = th.filter((q) => q.state === "probe").sort((a, b) => b.pt - a.pt)[0] ?? [...th].sort((a, b) => a.r - b.r)[0];
-      if (!near || Math.random() < 0.08) return;
-      fire(near.chain[near.step]!, near, true);
+      /* a busy but beatable player: probing threats first, then the closest; it falls behind when the waves stack up */
+      const list = [...th].sort((a, b) => (a.state === "probe" ? 0 : 1) - (b.state === "probe" ? 0 : 1) || (a.state === "probe" ? b.pt - a.pt : a.r - b.r));
+      const used = new Set<number>();
+      for (const q of list) { const c = q.chain[q.step]!; if (used.has(c) || cd[c]! > 0) continue; if (Math.random() < 0.14) continue; used.add(c); fire(c, q, true); if (used.size >= (th.length > 7 ? 2 : 1)) break; }
     };
     reset(true);
     const mkShards = () => { const out: typeof shards = [], V = Array.from({ length: 6 }, (_, i) => [Math.cos(Math.PI / 3 * i + Math.PI / 6) * SRV, Math.sin(Math.PI / 3 * i + Math.PI / 6) * SRV]); for (let i = 0; i < 6; i++) { const a = V[i]!, b = V[(i + 1) % 6]!, m = [(a[0]! + b[0]!) / 2 * 1.02, (a[1]! + b[1]!) / 2 * 1.02]; for (const tri of [[[0, 0], a, m], [[0, 0], m, b]]) { const cx = (tri[0]![0]! + tri[1]![0]! + tri[2]![0]!) / 3, cy = (tri[0]![1]! + tri[1]![1]! + tri[2]![1]!) / 3, d = Math.hypot(cx, cy) || 1, sp = 90 + Math.random() * 190; out.push({ x: CX + cx, y: CY + cy, vx: cx / d * sp + (Math.random() - 0.5) * 60, vy: cy / d * sp + (Math.random() - 0.5) * 60 - 40, r: 0, vr: (Math.random() - 0.5) * 9, l: 2.4, p: tri.map((q) => [q![0]! - cx, q![1]! - cy]) }); } } for (let i = 0; i < 16; i++) { const a = Math.random() * TAU, rr = Math.random() * SRV * 0.8, sz = 5 + Math.random() * 7, sp = 160 + Math.random() * 280; out.push({ x: CX + Math.cos(a) * rr, y: CY + Math.sin(a) * rr, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 60, r: 0, vr: (Math.random() - 0.5) * 14, l: 1.8, p: [[-sz, sz * 0.6], [sz, sz * 0.4], [0, -sz]] }); } return out; };
@@ -87,10 +88,10 @@ export function ThreatRadar() {
       raf = requestAnimationFrame(frame); if (now - last < 12) return; const dt = Math.min(0.05, (now - last) / 1000); last = now; if (!vis || document.hidden) return;
       clock += dt; for (let i = 0; i < 6; i++) cd[i] = Math.max(0, cd[i]! - dt); if (shake > 0) shake = Math.max(0, shake - dt * 2);
       if (run && !over) {
-        if (demo) { health = Math.max(health, 55); if (clock > 80) reset(true); else { botT -= dt; if (botT <= 0) { botT = 0.4 + Math.random() * 0.35; botAct(); } } }
-        waveT += dt; if (waveT > 19) { waveT = 0; wave++; surged = false; sg.wave(); say(`WAVE ${wave}`); if (wave % 3 === 0) { spawn(true); sg.boss(); } }
-        if (!surged && waveT > 9 && wave >= 2) { surged = true; const cat = pick(wave === 2 ? [0, 3, 4] : [0, 1, 2, 3, 4, 5]), a0 = Math.random() * TAU; sg.surge(); say(`${CATS[cat]!.name.toUpperCase()} SURGE`); for (let n = 0; n < Math.min(8, 4 + Math.floor(wave / 3)); n++) setTimeout(() => run && spawn(false, cat, a0 + (n - 1.5) * 0.18), n * 280); }
-        spawnT -= dt; if (spawnT <= 0) { spawn(); if (wave >= 3 && Math.random() < Math.min(0.7, 0.2 + wave * 0.05)) setTimeout(() => run && spawn(), 220); if (wave >= 7 && Math.random() < 0.35) setTimeout(() => run && spawn(), 450); spawnT = Math.max(0.32, 1.45 - wave * 0.13) * (0.7 + Math.random() * 0.6); }
+        if (demo) { health = Math.max(health, 28); if (clock > 75) reset(true); else { botT -= dt; if (botT <= 0) { botT = 0.5 + Math.random() * 0.45; botAct(); } } }
+        waveT += dt; if (waveT > (demo ? 10 : 19)) { waveT = 0; wave++; surged = false; sg.wave(); say(`WAVE ${wave}`); if (wave % 3 === 0) { spawn(true); sg.boss(); } }
+        if (!surged && waveT > (demo ? 5 : 9) && wave >= 2) { surged = true; const cat = pick(wave === 2 ? [0, 3, 4] : [0, 1, 2, 3, 4, 5]), a0 = Math.random() * TAU; sg.surge(); say(`${CATS[cat]!.name.toUpperCase()} SURGE`); for (let n = 0; n < Math.min(8, 4 + Math.floor(wave / 3)); n++) setTimeout(() => run && spawn(false, cat, a0 + (n - 1.5) * 0.18), n * 280); }
+        spawnT -= dt; if (spawnT <= 0) { spawn(); if (wave >= 3 && Math.random() < Math.min(0.7, 0.2 + wave * 0.05)) setTimeout(() => run && spawn(), 220); if (wave >= 7 && Math.random() < 0.35) setTimeout(() => run && spawn(), 450); spawnT = Math.max(0.32, 1.45 - wave * 0.13) * (demo ? 0.65 : 1) * (0.7 + Math.random() * 0.6); }
         const probeTime = Math.max(0.85, 2.1 - wave * 0.11), v0 = Math.min(230, 70 + wave * 11);
         for (const q of th) {
           if (q.state === "in") {
@@ -129,8 +130,8 @@ export function ThreatRadar() {
       ctx.strokeStyle = hc; ctx.globalAlpha = 0.6; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(CX, CY, SRV + 8, -Math.PI / 2, -Math.PI / 2 + TAU * health / 100); ctx.stroke(); ctx.globalAlpha = 1; ctx.fillStyle = hc; ctx.font = "700 12px 'JetBrains Mono',monospace"; ctx.textAlign = "center"; ctx.fillText(over ? "OFFLINE" : Math.round(health) + "%", CX, CY + SRV + 24);
       for (const b of beams) { const a = 1 - (clock - b.t) / 0.2; ctx.strokeStyle = b.col; ctx.globalAlpha = a; ctx.lineWidth = 5 * a; ctx.shadowColor = b.col; ctx.shadowBlur = 18; ctx.beginPath(); ctx.moveTo(CX, CY); ctx.lineTo(b.x, b.y); ctx.stroke(); ctx.shadowBlur = 0; ctx.globalAlpha = 1; }
       for (const q of th) {
-        const col = CATS[q.chain[q.step]!]!.col, R = q.boss ? 36 : q.fast ? 17 : 22; let X = CX + Math.cos(q.a) * q.r, Y = CY + Math.sin(q.a) * q.r; if (q.state === "probe") { X += Math.sin(q.jit) * 3; Y += Math.cos(q.jit * 1.3) * 3; }
-        const g = ctx.createLinearGradient(X, Y, X + Math.cos(q.a) * 70, Y + Math.sin(q.a) * 70); g.addColorStop(0, col + "99"); g.addColorStop(1, col + "00"); ctx.strokeStyle = g; ctx.lineWidth = q.boss ? 8 : 4; ctx.lineCap = "round"; ctx.beginPath(); ctx.moveTo(X, Y); ctx.lineTo(X + Math.cos(q.a) * 70, Y + Math.sin(q.a) * 70); ctx.stroke();
+        const col = CATS[q.chain[q.step]!]!.col, R = (q.boss ? 36 : q.fast ? 17 : 22) * (demo ? 1.35 : 1), TL = demo ? 130 : 70; let X = CX + Math.cos(q.a) * q.r, Y = CY + Math.sin(q.a) * q.r; if (q.state === "probe") { X += Math.sin(q.jit) * 3; Y += Math.cos(q.jit * 1.3) * 3; }
+        const g = ctx.createLinearGradient(X, Y, X + Math.cos(q.a) * TL, Y + Math.sin(q.a) * TL); g.addColorStop(0, col + "99"); g.addColorStop(1, col + "00"); ctx.strokeStyle = g; ctx.lineWidth = q.boss ? 8 : 4; ctx.lineCap = "round"; ctx.beginPath(); ctx.moveTo(X, Y); ctx.lineTo(X + Math.cos(q.a) * TL, Y + Math.sin(q.a) * TL); ctx.stroke(); if (demo) { ctx.save(); ctx.strokeStyle = col; ctx.globalAlpha = 0.4 + 0.3 * Math.sin(clock * 8 + q.jit); ctx.lineWidth = 3; ctx.shadowColor = col; ctx.shadowBlur = 24; ctx.beginPath(); ctx.arc(X, Y, R + 9 + 4 * Math.sin(clock * 8), 0, TAU); ctx.stroke(); ctx.restore(); }
         if (q.boss) { ctx.save(); ctx.translate(X, Y); ctx.strokeStyle = col; ctx.globalAlpha = 0.5; ctx.lineWidth = 2; ctx.setLineDash([6, 8]); ctx.lineDashOffset = -clock * 30; ctx.beginPath(); ctx.arc(0, 0, R + 16, 0, TAU); ctx.stroke(); ctx.restore(); }
         enemy(ctx, q.chain[q.step]!, X, Y, R * (q.boss ? 0.62 : 0.5), col, clock);
         ctx.save(); ctx.translate(X, Y); ctx.fillStyle = "rgba(6,8,22,.92)"; ctx.strokeStyle = col; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(R * 0.78, -R * 0.78, q.boss ? 13 : 10, 0, TAU); ctx.fill(); ctx.stroke(); ctx.fillStyle = col; ctx.font = `800 ${q.boss ? 15 : 12}px 'JetBrains Mono',monospace`; ctx.textAlign = "center"; ctx.fillText(CATS[q.chain[q.step]!]!.k, R * 0.78, -R * 0.78 + (q.boss ? 5 : 4));
