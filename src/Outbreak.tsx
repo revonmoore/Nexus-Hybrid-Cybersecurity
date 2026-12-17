@@ -5,10 +5,11 @@ import "./labs.css";
 import "./playground.css";
 import { grit } from "./gritfx";
 import { dg as dg0, pg as pg0, sg as sg0, ft as ft0, ag as ag0, useSound } from "./dgsound";
+import { makeGate } from "./demoGate";
+import { DemoBar } from "./DemoBar";
 
-/* The board plays itself as a silent demo. Sound only switches on once the visitor presses Start. */
-let quiet = true;
-const hush = <T extends object>(o: T): T => new Proxy(o, { get: (t, k) => { const v = (t as Record<string | symbol, unknown>)[k]; return typeof v === "function" ? (...a: unknown[]) => (quiet ? undefined : (v as (...x: unknown[]) => unknown).apply(t, a)) : v; } });
+/* The board plays itself as a silent demo. Sound switches on when the visitor turns it on or presses Start. */
+const { g: gate, hush } = makeGate();
 const snd = hush(dg0), pg = hush(pg0), sg = hush(sg0), ft = hush(ft0), ag = hush(ag0);
 
 const FR = 105; let W = 1000, H = 520, NN = 30, UI = 1; const mono = "'JetBrains Mono',ui-monospace,monospace";
@@ -27,6 +28,8 @@ export default function Outbreak() {
   const api = useRef({ start: () => {}, mode: () => {}, scan: () => {} });
   const [h, setH] = useState<Hud>({ score: 0, best: bestGet(), wave: 1, integrity: 100, infected: 0, patches: 4, run: false, over: false, tip: "", good: true, time: 0, cleaned: 0, reason: "", isolates: 3, mode: 0, won: false, scanCd: 2, stasis: 3, byV: [0, 0, 0, 0, 0, 0] });
   const [sOn, setSOn] = useSound(); const [ar, setAr] = useState("1000/520");
+  const [dq, setDq] = useState(true);   // the demo is silent until the visitor switches sound on
+  const demoSound = () => { if (gate.quiet) { gate.quiet = false; dg0.setEnabled(true); setSOn(true); setDq(false); } else { gate.quiet = true; setDq(true); } };
 
   useEffect(() => {
     const c = cv.current!, ctx = c.getContext("2d")!;
@@ -57,7 +60,7 @@ export default function Outbreak() {
     const infect = (i: number, v: number) => { const n = nodes[i]!; n.st = 1; n.v = v; n.hp = v === 1 ? 2 : 1; n.fz = v === 4 ? 9 : undefined; n.sp = interval(v) * 0.9 * ease() * (n.k === 5 ? 0.6 : 1); n.fl = clock; burst(n.x, n.y, VC[v]!, 14); ripples.push({ x: n.x, y: n.y, t: clock, c: VC[v]! }); if (clock - snT > 0.25) { snT = clock; pg.inject(); } if (!demo) tipSet(`${VN[v]} spotted on a ${KN[n.k]!.toLowerCase()}. Click it to clean it. ${["", "It needs two clicks.", "It hides until a scan.", "It sends two copies at a time.", "It detonates in 9 seconds. Clean it or freeze it with a stasis field!", "It drains integrity fast. Clean it quickly."][v]} Patch its neighbours to stop the spread.`, false); };
     const seed = () => { const w = wave(), wts = [5, w >= 3 ? 2 : 0, w >= 5 ? 1.4 : 0, w >= 4 ? 2 : 0, w >= 6 ? 1.3 : 0, w >= 8 ? 1.1 : 0]; let rr = Math.random() * wts.reduce((a, b) => a + b, 0), v = 0; for (let q = 0; q < wts.length; q++) { rr -= wts[q]!; if (rr <= 0) { v = q; break; } } const pool = nodes.map((_, i) => i).filter((i) => nodes[i]!.st === 0 && nodes[i]!.imm <= 0 && nodes[i]!.k !== 3); if (!pool.length) return; const b = pick(pool); pulses.push({ a: -1, b, t: 0, v }); };
     const pick = <T,>(a: T[]): T => a[Math.floor(Math.random() * a.length)]!;
-    const reset = () => { quiet = false; snd.start(); build(); run = true; over = false; demo = false; clock = 0; flashI = -9; comboT = -9; bannerT = -9; snT = -9; score = 0; integrity = 100; charges = 4; isoC = 3; scanC = 2; mode = 0; lastWave = 1; byV = [0, 0, 0, 0, 0, 0]; combo = 0; cleaned = 0; seedT = 1.2; scanT = 6; hadInf = false; hintOn = true; won = false; fields = []; stasisC = 3; tInf = 0; reason = ""; tipSet("Click a red machine to clean it. Click a healthy one to patch it (blue shield). Click a cable to freeze that area with a stasis field.", true); };
+    const reset = () => { gate.quiet = false; snd.start(); build(); run = true; over = false; demo = false; clock = 0; flashI = -9; comboT = -9; bannerT = -9; snT = -9; score = 0; integrity = 100; charges = 4; isoC = 3; scanC = 2; mode = 0; lastWave = 1; byV = [0, 0, 0, 0, 0, 0]; combo = 0; cleaned = 0; seedT = 1.2; scanT = 6; hadInf = false; hintOn = true; won = false; fields = []; stasisC = 3; tInf = 0; reason = ""; tipSet("Click a red machine to clean it. Click a healthy one to patch it (blue shield). Click a cable to freeze that area with a stasis field.", true); };
     api.current.start = reset;
     const clean = (i: number) => {
       const n = nodes[i]!; if (n.v === 2 && scan <= 0) return; n.hp--; n.fl = clock; burst(n.x, n.y, "#ffffff", 6);
@@ -177,7 +180,7 @@ export default function Outbreak() {
       ctx.restore(); grit(ctx, W, H, { grain: 0.07, scan: 0.05, vig: 0.55 });
     };
     raf = requestAnimationFrame(frame);
-    return () => { quiet = true; cancelAnimationFrame(raf); removeEventListener("keydown", keyH); removeEventListener("resize", fit); c.removeEventListener("pointermove", move); c.removeEventListener("pointerdown", down); io.disconnect(); };
+    return () => { gate.quiet = true; cancelAnimationFrame(raf); removeEventListener("keydown", keyH); removeEventListener("resize", fit); c.removeEventListener("pointermove", move); c.removeEventListener("pointerdown", down); io.disconnect(); };
   }, []);
 
   const mins = `${Math.floor(h.time / 60)}:${String(h.time % 60).padStart(2, "0")}`;
@@ -197,7 +200,8 @@ export default function Outbreak() {
         </div>
         <div className="bb-stage">
           <canvas ref={cv} style={{ aspectRatio: ar, cursor: h.run ? "crosshair" : "default" }} aria-label="Outbreak: click infected machines to clean them" />
-          {!h.run && (
+          {!h.run && !h.over && <DemoBar muted={dq} onSound={demoSound} onPlay={() => api.current.start()} play="Play it yourself" />}
+          {!h.run && h.over && (
             <div className={`bb-ov ${h.over && !h.won ? "bad" : ""}`} style={{ background: "radial-gradient(ellipse at center, rgba(3,6,15,.86), rgba(3,6,15,.35))" }}>
               <b>{h.over ? h.reason : "OUTBREAK"}</b>
               {h.over
@@ -208,7 +212,7 @@ export default function Outbreak() {
           )}
         </div>
         <div className={`ts-tip ${h.run && !h.good ? "bad" : h.run && h.tip.startsWith("CLEANED") ? "good" : ""}`} aria-live="polite">{h.tip || "Click red machines to clean them. Click healthy ones to patch them. Real teams do both: respond to infections and patch to prevent the next one."}</div>
-        <div className="ar-btns">{h.run && <><button className="lb-btn" aria-pressed={h.mode === 1} style={h.mode === 1 ? { borderColor: "#c5cde0", boxShadow: "0 0 16px #c5cde055" } : undefined} onClick={() => api.current.mode()}>{h.mode === 1 ? "ISOLATE: tap a machine" : "Isolate (Space over a machine)"} · {h.isolates} ready</button><button className="lb-btn" disabled={h.scanCd < 1} onClick={() => api.current.scan()}>{`Scan now (S) · ${h.scanCd} ready`}</button><span className="lb-out" style={{ margin: 0, alignSelf: "center" }}>Stasis field: click a cable · {h.stasis} ready</span></>}<button className="lb-btn" aria-pressed={sOn} title="Turn the sound effects on or off" onClick={() => { const v = !sOn; snd.setEnabled(v); setSOn(v); }}>{sOn ? "Sound ON" : "Sound OFF"}</button></div>
+        <div className="ar-btns">{h.run && <><button className="lb-btn" aria-pressed={h.mode === 1} style={h.mode === 1 ? { borderColor: "#c5cde0", boxShadow: "0 0 16px #c5cde055" } : undefined} onClick={() => api.current.mode()}>{h.mode === 1 ? "ISOLATE: tap a machine" : "Isolate (Space over a machine)"} · {h.isolates} ready</button><button className="lb-btn" disabled={h.scanCd < 1} onClick={() => api.current.scan()}>{`Scan now (S) · ${h.scanCd} ready`}</button><span className="lb-out" style={{ margin: 0, alignSelf: "center" }}>Stasis field: click a cable · {h.stasis} ready</span></>}{(h.run || h.over) && <button className="lb-btn" aria-pressed={sOn} title="Turn the sound effects on or off" onClick={() => { const v = !sOn; snd.setEnabled(v); setSOn(v); }}>{sOn ? "Sound ON" : "Sound OFF"}</button>}</div>
       </div>
     </section>
   );

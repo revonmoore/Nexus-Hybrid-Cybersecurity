@@ -4,7 +4,13 @@ import { useEffect, useRef, useState } from "react";
 import { Frame } from "./LabFrame";
 import { grit } from "./gritfx";
 import { enemy } from "./gamestyle";
-import { dg as snd, sg, ft, useSound } from "./dgsound";
+import { dg as dg0, sg as sg0, ft as ft0, useSound } from "./dgsound";
+import { makeGate } from "./demoGate";
+import { DemoBar } from "./DemoBar";
+
+/* The fortress builds and defends itself as a silent demo; sound switches on when the visitor turns it on or presses Play. */
+const { g: gate, hush } = makeGate();
+const snd = hush(dg0), sg = hush(sg0), ft = hush(ft0);
 
 const COLS = 22, ROWS = 10, CS = 40, GX = 40, GY = 60, GW = COLS * CS, GH = ROWS * CS, W = 960, H = 520, SC0 = 10, SR0 = 4;
 const SX = GX + (SC0 + 1) * CS, SY = GY + (SR0 + 1) * CS;
@@ -32,7 +38,7 @@ type Pl = { kind: number; side: number; pos: number; t: number };
 type Bm = { x0: number; y0: number; x1: number; y1: number; col: string; t: number; ring: number };
 type Pt = { x: number; y: number; vx: number; vy: number; l: number; c: string };
 type Sel = { name: string; lvl: number; hp: number; max: number; up: number; sell: number; repair: boolean; srv: boolean };
-type Hud = { score: number; best: number; wave: number; credits: number; patches: number; hp: number; phase: string; tool: number; sel: Sel | null; tip: string; good: boolean; plan: string; speed: number; over: boolean; reason: string; kills: number };
+type Hud = { score: number; best: number; wave: number; credits: number; patches: number; hp: number; phase: string; tool: number; sel: Sel | null; tip: string; good: boolean; plan: string; speed: number; over: boolean; reason: string; kills: number; demo: boolean };
 const bestGet = () => { try { return Number(localStorage.getItem("nexus-fortress2-best") || 0); } catch { return 0; } };
 const pick = <T,>(a: T[]): T => a[Math.floor(Math.random() * a.length)]!;
 const upCost = (s: S) => Math.round(TOOLS[s.t]!.cost * s.lvl * 0.9);
@@ -40,8 +46,10 @@ const upCost = (s: S) => Math.round(TOOLS[s.t]!.cost * s.lvl * 0.9);
 export function Fortress() {
   const cv = useRef<HTMLCanvasElement>(null);
   const api = useRef({ start: () => {}, wave: () => {}, tool: (_t: number) => {}, upgrade: () => {}, repair: () => {}, sell: () => {}, speed: () => {} });
-  const [h, setH] = useState<Hud>({ score: 0, best: bestGet(), wave: 1, credits: 0, patches: 0, hp: 100, phase: "idle", tool: 1, sel: null, tip: "", good: true, plan: "", speed: 1, over: false, reason: "", kills: 0 });
+  const [h, setH] = useState<Hud>({ score: 0, best: bestGet(), wave: 1, credits: 0, patches: 0, hp: 100, phase: "idle", tool: 1, sel: null, tip: "", good: true, plan: "", speed: 1, over: false, reason: "", kills: 0, demo: true });
   const [sOn, setSOn] = useSound();
+  const [dq, setDq] = useState(true);   // the demo is silent until the visitor switches sound on
+  const demoSound = () => { if (gate.quiet) { gate.quiet = false; dg0.setEnabled(true); setSOn(true); setDq(false); } else { gate.quiet = true; setDq(true); } };
 
   useEffect(() => {
     const c = cv.current!, ctx = c.getContext("2d")!;
@@ -49,6 +57,7 @@ export function Fortress() {
     let vis = true; const io = new IntersectionObserver(([e]) => { vis = !!e?.isIntersecting; }); io.observe(c);
     let grid: (S | null)[][] = Array.from({ length: ROWS }, () => Array<S | null>(COLS).fill(null)), en: E[] = [], plan: Pl[] = [], queue: Pl[] = [], bms: Bm[] = [], pts: Pt[] = [], pops: { x: number; y: number; t: number; txt: string; c: string }[] = [];
     let phase = "idle", wave = 1, credits = 0, patches = 0, hp = 100, score = 0, kills = 0, tool = 1, sel: S | "srv" | null = null, speed = 2, clock = 0, spT = 0, id = 0, tip = "", good = true, reason = "", best = bestGet(), last = performance.now(), hudT = 0, raf = 0, hover = { r: -1, c: -1 }, shake = 0, flashS = -9, sndT = 0, hitT = 0, banner = "", bannerT = -9;
+    let demo = true, botT = 0.6, botB = 0, overT = 0;   // demo: the computer builds and plays
     const tipSet = (t: string, g = true) => { tip = t; good = g; };
     const maxHp = (s: S) => TOOLS[s.t]!.hp[s.lvl - 1]!;
     const burst = (x: number, y: number, col: string, n: number) => { for (let i = 0; i < n; i++) { const a = Math.random() * 6.283, v = 30 + Math.random() * 150; pts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, l: 0.4 + Math.random() * 0.5, c: col }); } };
@@ -63,8 +72,8 @@ export function Fortress() {
       p.sort(() => Math.random() - 0.5); const gapT = Math.max(0.16, 0.6 - w * 0.035); p.forEach((q, i) => { q.t = i * gapT * (0.6 + Math.random() * 0.8); }); return p;
     };
     const planText = (p: Pl[]) => { const n = [0, 0, 0, 0, 0, 0]; for (const q of p) n[q.kind]!++; return n.map((v, i) => (v ? `${v}× ${EN[i]!.k}` : "")).filter(Boolean).join(" · "); };
-    const reset = () => { snd.start(); grid = Array.from({ length: ROWS }, () => Array<S | null>(COLS).fill(null)); en = []; bms = []; pts = []; pops = []; queue = []; wave = 1; credits = 400; patches = 2; hp = 100; score = 0; kills = 0; tool = 1; sel = null; speed = 2; clock = 0; flashS = -9; sndT = -9; hitT = -9; bannerT = -9; reason = ""; phase = "build"; plan = makePlan(1); tipSet("BUILD PHASE: spend credits on turrets around the server, then press Start wave. Damage stays, so build in layers."); };
-    api.current.start = reset;
+    const reset = (asDemo = false) => { demo = asDemo; botT = 0.6; botB = 0; overT = 0; if (!asDemo) gate.quiet = false; snd.start(); grid = Array.from({ length: ROWS }, () => Array<S | null>(COLS).fill(null)); en = []; bms = []; pts = []; pops = []; queue = []; wave = 1; credits = 400; patches = 2; hp = 100; score = 0; kills = 0; tool = 1; sel = null; speed = 2; clock = 0; flashS = -9; sndT = -9; hitT = -9; bannerT = -9; reason = ""; phase = "build"; plan = makePlan(1); tipSet(asDemo ? "The computer is building turrets around the server and defending it. Press Play it yourself to take over." : "BUILD PHASE: spend credits on turrets around the server, then press Start wave. Damage stays, so build in layers."); };
+    api.current.start = () => reset(false);
     const place = (r: number, cc: number) => {
       const T = TOOLS[tool]!; if (credits < T.cost) { tipSet(`Not enough credits for a ${T.k} (${T.cost}).`, false); sg.miss(); return; }
       credits -= T.cost; const s: S = { t: tool, lvl: 1, hp: T.hp[0]!, r, c: cc, cd: 0.5, ang: 0, fl: clock, paid: T.cost, lock: 0 }; grid[r]![cc] = s; ft.lock(); const p = cellXY(r, cc); burst(p.x, p.y, T.col, 8); tipSet(`${T.k} built. ${T.what}.`);
@@ -76,10 +85,10 @@ export function Fortress() {
     const startWave = () => { if (phase !== "build") return; phase = "fight"; sel = null; queue = plan.map((q) => ({ ...q })); spT = 0; sg.wave(); if (plan.some((q) => q.kind === 4)) { sg.boss(); } banner = "WAVE " + wave; bannerT = clock; tipSet(`WAVE ${wave} incoming. ${wave >= 6 ? "Ransomware locks any turret it touches for 5 seconds. " : ""}Turrets fire automatically. Walls and turrets keep any damage they take.`); };
     const spawnAt = (q: Pl) => { const E = EN[q.kind]!, hm = 1 + 0.26 * (wave - 1) + 0.02 * (wave - 1) ** 2; let x = 0, y = 0; if (q.side === 0) { x = GX + q.pos * GW; y = GY - 22; } else if (q.side === 1) { x = GX + GW + 22; y = GY + q.pos * GH; } else if (q.side === 2) { x = GX + q.pos * GW; y = GY + GH + 22; } else { x = GX - 22; y = GY + q.pos * GH; } en.push({ id: ++id, kind: q.kind, x, y, hp: E.hp * hm, max: E.hp * hm, slow: 0, fl: -9, atk: 0 }); };
     const dmgStruct = (s: S, d: number) => { s.hp -= d; s.fl = clock; if (clock - hitT > 0.12) { hitT = clock; ft.hit(); } if (s.hp <= 0) { grid[s.r]![s.c] = null; const p = cellXY(s.r, s.c); burst(p.x, p.y, TOOLS[s.t]!.col, 14); pops.push({ x: p.x, y: p.y - 12, t: clock, txt: "DESTROYED", c: "#ff6b86" }); ft.crumble(); shake = Math.max(shake, 0.2); if (sel === s) sel = null; } };
-    const dmgSrv = (d: number) => { hp -= d * 0.4; flashS = clock; if (clock - hitT > 0.15) { hitT = clock; sg.crack(1 - Math.max(0, hp) / 100); } shake = Math.max(shake, 0.15); if (hp <= 0) { hp = 0; phase = "over"; reason = "SERVER BREACHED"; shake = 1; burst(SX, SY, "#ff4d6d", 70); sg.shatter(); if (score > best) { best = Math.round(score); try { localStorage.setItem("nexus-fortress2-best", String(best)); } catch { /* ignore */ } } } };
+    const dmgSrv = (d: number) => { hp -= d * 0.4; flashS = clock; if (clock - hitT > 0.15) { hitT = clock; sg.crack(1 - Math.max(0, hp) / 100); } shake = Math.max(shake, 0.15); if (hp <= 0) { hp = 0; phase = "over"; reason = "SERVER BREACHED"; shake = 1; burst(SX, SY, "#ff4d6d", 70); sg.shatter(); if (score > best && !demo) { best = Math.round(score); try { localStorage.setItem("nexus-fortress2-best", String(best)); } catch { /* ignore */ } } } };
     const kill = (e: E) => { en = en.filter((q) => q !== e); const E = EN[e.kind]!; kills++; credits += E.rew; score += E.rew * 3; burst(e.x, e.y, E.col, e.kind === 4 ? 50 : 10); pops.push({ x: e.x, y: e.y - 14, t: clock, txt: "+" + E.rew, c: "#ffe066" }); if (e.kind === 4) { sg.bossDown(); shake = 0.6; } else if (clock - sndT > 0.1) { sndT = clock; ft.stop(); } };
     const down = (e: PointerEvent) => {
-      const r0 = c.getBoundingClientRect(), mx = ((e.clientX - r0.left) / r0.width) * W, my = ((e.clientY - r0.top) / r0.height) * H, cc = Math.floor((mx - GX) / CS), r = Math.floor((my - GY) / CS); if (phase === "idle" || phase === "over" || r < 0 || r >= ROWS || cc < 0 || cc >= COLS) return; e.preventDefault();
+      const r0 = c.getBoundingClientRect(), mx = ((e.clientX - r0.left) / r0.width) * W, my = ((e.clientY - r0.top) / r0.height) * H, cc = Math.floor((mx - GX) / CS), r = Math.floor((my - GY) / CS); if (demo || phase === "idle" || phase === "over" || r < 0 || r >= ROWS || cc < 0 || cc >= COLS) return; e.preventDefault();
       if (isSrv(r, cc)) { sel = "srv"; tool = -1; return; } const s = grid[r]![cc];
       if (s) { sel = s; tool = -1; return; }
       if (phase === "build" && tool >= 0) { place(r, cc); sel = null; } else { sel = null; }
@@ -87,7 +96,7 @@ export function Fortress() {
     const mv = (e: PointerEvent) => { const r0 = c.getBoundingClientRect(), mx = ((e.clientX - r0.left) / r0.width) * W, my = ((e.clientY - r0.top) / r0.height) * H; hover = { r: Math.floor((my - GY) / CS), c: Math.floor((mx - GX) / CS) }; };
     c.addEventListener("pointerdown", down); c.addEventListener("pointermove", mv); c.addEventListener("pointerleave", () => { hover = { r: -1, c: -1 }; });
     api.current.wave = startWave; api.current.upgrade = upgrade; api.current.repair = repair; api.current.sell = sell; api.current.tool = (t) => { tool = t; sel = null; }; api.current.speed = () => { speed = 2; };
-    const keyH = (e: KeyboardEvent) => { const tg = e.target as HTMLElement | null; if (tg && /^(INPUT|TEXTAREA|SELECT|BUTTON)$/.test(tg.tagName)) return; if (!vis || phase === "idle" || phase === "over") return; const k = e.key.toLowerCase(); if (k >= "1" && k <= "4") { tool = Number(k); sel = null; } else if (k === "escape" || k === "0") { tool = -1; sel = null; } else if (k === "u") upgrade(); else if (k === "r") repair(); else if (k === "x") sell(); else if (k === " " || k === "enter") { e.preventDefault(); startWave(); } };
+    const keyH = (e: KeyboardEvent) => { const tg = e.target as HTMLElement | null; if (tg && /^(INPUT|TEXTAREA|SELECT|BUTTON)$/.test(tg.tagName)) return; if (!vis || demo || phase === "idle" || phase === "over") return; const k = e.key.toLowerCase(); if (k >= "1" && k <= "4") { tool = Number(k); sel = null; } else if (k === "escape" || k === "0") { tool = -1; sel = null; } else if (k === "u") upgrade(); else if (k === "r") repair(); else if (k === "x") sell(); else if (k === " " || k === "enter") { e.preventDefault(); startWave(); } };
     addEventListener("keydown", keyH);
 
     const icon = (k: number, x: number, y: number, s: number, col: string) => {
@@ -134,8 +143,33 @@ export function Fortress() {
       ctx.restore();
     };
 
+    /* the demo player: builds where the next wave will push, upgrades and repairs, then starts the wave */
+    const botAct = () => {
+      const mine: S[] = []; for (const row of grid) for (const q of row) if (q) mine.push(q);
+      const hurt = mine.find((q) => q.hp < maxHp(q) * 0.5);
+      if (patches > 0 && hurt) { sel = hurt; repair(); sel = null; return; }
+      if (patches > 0 && hp < 70) { sel = "srv"; repair(); sel = null; return; }
+      if (mine.length < 7 + wave * 2) {
+        const n = [0, 0, 0, 0, 0, 0]; for (const q of plan) n[q.kind]!++;
+        const own = [0, 0, 0, 0, 0]; for (const q of mine) own[q.t]!++;
+        let bt = 0, bs = -1; for (let t = 1; t <= 4; t++) { if (credits < TOOLS[t]!.cost) continue; const v = (n[TOOLS[t]!.weak]! + (t === 4 ? n[4]! * 2 : 0) + 1) / (1 + own[t]! * 0.6); if (v > bs) { bs = v; bt = t; } }
+        if (bt) {
+          const cands: { r: number; c: number; d: number }[] = [];
+          for (let r = 0; r < ROWS; r++) for (let cc = 0; cc < COLS; cc++) { if (grid[r]![cc] || isSrv(r, cc)) continue; const dr = r < SR0 ? SR0 - r : r > SR0 + 1 ? r - (SR0 + 1) : 0, dc = cc < SC0 ? SC0 - cc : cc > SC0 + 1 ? cc - (SC0 + 1) : 0, d = Math.max(dr, dc); if (d >= 2 && d <= 4) cands.push({ r, c: cc, d }); }
+          cands.sort((a, b) => a.d - b.d || Math.random() - 0.5);
+          const q = cands[Math.floor(Math.random() * Math.min(cands.length, 10))];
+          if (q) { tool = bt; place(q.r, q.c); sel = null; return; }
+        }
+      }
+      const up = mine.filter((q) => q.lvl < 3 && q.t > 0 && credits >= upCost(q)).sort((a, b) => a.lvl - b.lvl)[0];
+      if (up) { sel = up; upgrade(); sel = null; return; }
+      if (botB > 2.4) { if (wave > 7) reset(true); else { botB = 0; startWave(); } }
+    };
+    reset(true);
+
     const frame = (now: number) => {
       raf = requestAnimationFrame(frame); if (now - last < 12) return; const rdt = Math.min(0.05, (now - last) / 1000); last = now; if (!vis || document.hidden) return; clock += rdt; const dt = rdt * speed;
+      if (demo) { if (phase === "over") { overT += rdt; if (overT > 2.5) reset(true); } else { hp = Math.max(hp, 25); if (phase === "build") { botT -= rdt; botB += rdt; if (botT <= 0) { botT = 0.45; botAct(); } } } }
       if (shake > 0) shake = Math.max(0, shake - rdt * 2);
       if (phase === "fight") {
         spT += dt; const dm = 1 + 0.04 * (wave - 1); while (queue.length && queue[0]!.t <= spT) spawnAt(queue.shift()!);
@@ -158,7 +192,7 @@ export function Fortress() {
         if (phase === "fight" && !queue.length && !en.length) { phase = "build"; credits += 50 + wave * 7; patches = Math.min(4, patches + 2); score += 100 * wave; sg.streak(); banner = `WAVE ${wave} CLEARED`; bannerT = clock; wave++; plan = makePlan(wave); tipSet(`WAVE CLEARED: +${55 + (wave - 1) * 10} credits, +2 repair patches (max 4). Rebuild, upgrade and repair, then start the next wave.`); }
       }
       bms = bms.filter((b) => clock - b.t < 0.14); for (const q of pts) { q.x += q.vx * rdt; q.y += q.vy * rdt; q.vx *= 0.96; q.vy *= 0.96; q.l -= rdt; } pts = pts.filter((q) => q.l > 0); if (pts.length > 300) pts = pts.slice(-300); pops = pops.filter((p) => clock - p.t < 1);
-      if (performance.now() - hudT > 150) { hudT = performance.now(); setH({ score: Math.round(score), best, wave, credits, patches, hp: Math.round(hp), phase, tool, sel: selInfo(), tip, good, plan: planText(plan), speed, over: phase === "over", reason, kills }); }
+      if (performance.now() - hudT > 150) { hudT = performance.now(); setH({ score: Math.round(score), best, wave, credits, patches, hp: Math.round(hp), phase: demo ? "idle" : phase, tool, sel: selInfo(), tip, good, plan: planText(plan), speed, over: phase === "over" && !demo, reason, kills, demo }); }
 
       /* ---- draw ---- */
       ctx.setTransform(sc, 0, 0, sc, 0, 0); ctx.clearRect(0, 0, W, H); ctx.save(); if (shake > 0) ctx.translate((Math.random() - 0.5) * 12 * shake, (Math.random() - 0.5) * 12 * shake);
@@ -182,7 +216,7 @@ export function Fortress() {
       ctx.restore(); if (hp < 35 && phase === "fight") { ctx.fillStyle = `rgba(255,30,60,${0.04 + 0.05 * Math.sin(clock * 7)})`; ctx.fillRect(0, 0, W, H); } grit(ctx, W, H, { grain: 0.07, scan: 0.05, vig: 0.5 });
     };
     raf = requestAnimationFrame(frame);
-    return () => { cancelAnimationFrame(raf); removeEventListener("resize", fit); removeEventListener("keydown", keyH); c.removeEventListener("pointerdown", down); c.removeEventListener("pointermove", mv); io.disconnect(); };
+    return () => { gate.quiet = true; cancelAnimationFrame(raf); removeEventListener("resize", fit); removeEventListener("keydown", keyH); c.removeEventListener("pointerdown", down); c.removeEventListener("pointermove", mv); io.disconnect(); };
   }, []);
 
   const build = h.phase === "build", fight = h.phase === "fight";
@@ -199,7 +233,8 @@ export function Fortress() {
         </div>
         <div className="bb-stage">
           <canvas ref={cv} style={{ aspectRatio: "960/520", cursor: build ? "crosshair" : "default" }} aria-label="Fortress build-and-defend game" />
-          {(h.phase === "idle" || h.over) && (
+          {h.demo && <DemoBar muted={dq} onSound={demoSound} onPlay={() => api.current.start()} />}
+          {!h.demo && (h.phase === "idle" || h.over) && (
             <div className={`bb-ov ${h.over ? "bad" : ""}`}>
               <b>{h.over ? h.reason : "FORTRESS"}</b>
               <span>{h.over ? `Score ${h.score.toLocaleString()} · survived to wave ${h.wave} · ${h.kills} attackers destroyed` : "Between waves, spend credits to build weapon turrets around the server. Then the attackers march in from every side. Damage stays: nothing heals by itself, and you only get a few repair patches per wave. Layer your defences, upgrade your weapons, and match each weapon to the attacker it is best against."}</span>
