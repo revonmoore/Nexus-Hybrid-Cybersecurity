@@ -107,7 +107,7 @@ type Fx = { x: number; y: number; vx: number; vy: number; l: number; c: string }
 type Hud = { health: number; score: number; wave: number; combo: number; run: boolean; over: boolean; blocked: number; missed: number[]; tip: string; cd: number[]; best: number; seen: number };
 const bestGet = () => { try { return Number(localStorage.getItem("nexus-siege-best") || 0); } catch { return 0; } };
 const bestSet = (n: number) => { try { localStorage.setItem("nexus-siege-best", String(n)); } catch { /* ignore */ } };
-const fit = (c: HTMLCanvasElement) => { const dpr = Math.min(2, devicePixelRatio || 1); const r = c.getBoundingClientRect(); c.width = Math.max(2, r.width * dpr); c.height = Math.max(2, (r.width * H) / W * dpr); return c.width / W; };
+const fit = (c: HTMLCanvasElement) => { const dpr = Math.min(1.5, devicePixelRatio || 1); const r = c.getBoundingClientRect(); c.width = Math.max(2, r.width * dpr); c.height = Math.max(2, (r.width * H) / W * dpr); return c.width / W; };
 const rnd = (a: number, b: number) => a + Math.floor(Math.random() * (b - a + 1));
 const pick = <T,>(a: T[]): T => a[Math.floor(Math.random() * a.length)]!;
 
@@ -118,7 +118,7 @@ export function ThreatLive() {
   const [h, setH] = useState<Hud>({ health: 100, score: 0, wave: 1, combo: 0, run: false, over: false, blocked: 0, missed: [0, 0, 0, 0, 0, 0], tip: "", cd: [0, 0, 0, 0, 0, 0], best: bestGet(), seen: 0 });
 
   useEffect(() => {
-    const c = cv.current!; const ctx = c.getContext("2d")!; let sc = fit(c); const dprv = Math.min(2, devicePixelRatio || 1); const fz = (f: string) => f.replace(/(\d+(?:\.\d+)?)px/, (_m, n) => Math.min(Number(n) * 2, Math.max(Number(n), 7.5 / (sc / dprv))).toFixed(1) + "px");
+    const c = cv.current!; const ctx = c.getContext("2d")!; let sc = fit(c); const dprv = Math.min(1.5, devicePixelRatio || 1); const fz = (f: string) => f.replace(/(\d+(?:\.\d+)?)px/, (_m, n) => Math.min(Number(n) * 2, Math.max(Number(n), 7.5 / (sc / dprv))).toFixed(1) + "px");
     const rs = () => { sc = fit(c); }; addEventListener("resize", rs);
     let vis = true; const io = new IntersectionObserver(([e]) => { vis = !!e?.isIntersecting; }, { threshold: 0.1 }); io.observe(c);
     let th: Th[] = [], fx: Fx[] = [], beams: { x: number; y: number; col: string; t: number }[] = [];

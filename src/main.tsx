@@ -17,3 +17,10 @@ import './polish.css'
 import './motion2.css'
 import './consolespace.css'
 import './layoutspace.css'
+
+/* Phone keyboards: publish the visible height and keyboard size so floating panels stay above the keyboard */
+(() => {
+  const vv = window.visualViewport; if (!vv) return;
+  const set = () => { const r = document.documentElement.style; r.setProperty("--nx-vvh", vv.height + "px"); r.setProperty("--nx-kb", Math.max(0, window.innerHeight - vv.height - vv.offsetTop) + "px"); };
+  set(); vv.addEventListener("resize", set); vv.addEventListener("scroll", set);
+})();

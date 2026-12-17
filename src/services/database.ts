@@ -1,5 +1,5 @@
 import type { Profile,SecurityEventRow,NetworkEventRow,SystemActivityRow,VisitorSession,NexusSessionRow,AuditLogRow,EmployeeProfile,UserRole } from '../types/database';
-const request=async(path:string,opts:RequestInit={})=>{const r=await fetch('/api'+path,{credentials:'include',headers:{'Content-Type':'application/json'},...opts});const d=await r.json().catch(()=>({}));if(!r.ok)throw Error(d.error||'Request failed');return d;};
+const request=async(path:string,opts:RequestInit={})=>{const r=await fetch('/api'+path,{credentials:'include',headers:{'Content-Type':'application/json'},...opts}).catch(()=>{throw Error('Cannot reach the Nexus server. Check your connection and that the backend is running.');});const d=await r.json().catch(()=>({}));if(!r.ok)throw Error(d.error||(r.status>=500||r.status===404?'The sign-in server is not responding (HTTP '+r.status+'). The backend may be offline or not available on this address.':'Request failed (HTTP '+r.status+')'));return d;};
 export const api=request;
 export async function signUp(email:string,displayName:string,password:string){return request('/auth/register',{method:'POST',body:JSON.stringify({email,name:displayName,password})});}
 export async function signIn(email:string,password:string){return request('/auth/login',{method:'POST',body:JSON.stringify({email,password})});}
