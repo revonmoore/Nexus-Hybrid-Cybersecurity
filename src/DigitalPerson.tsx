@@ -437,7 +437,7 @@ export default function DigitalPersonPage({ ask }: { ask: (q: string) => Promise
                 <select value={voiceUri} onChange={(e) => { pickVoice(e.target.value); }} aria-label="Choose the voice"
                   style={{ width: "100%", marginTop: 4, background: "rgba(0,0,0,.35)", color: "#eaf2ff", border: "1px solid rgba(255,255,255,.3)", borderRadius: 8, padding: "8px 10px" }}>
                   <option value="">{cv.enabled ? "Cartesia AI voice (natural)" : `Automatic${ch ? ` for ${ch.name}` : ""}`}</option>
-                  {cv.mine && <option value="mine">My cloned voice</option>}
+                  {cv.mine && <option value="mine">Revon's voice</option>}
                   {ttsOk && voices.length > 0 && <optgroup label="Browser voices">{voices.map((v) => <option key={v.voiceURI} value={v.voiceURI}>{v.name}</option>)}</optgroup>}
                 </select>
                 <button type="button" style={{ ...btn2, marginTop: 8, padding: "6px 12px", fontSize: 15.5 }} onClick={() => say(`Hello, I am ${ch?.name ?? "your digital person"}. This is how I sound.`)}>Test this voice</button>
