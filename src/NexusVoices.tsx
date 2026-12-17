@@ -72,7 +72,10 @@ const ink = "rgba(220,235,255,0.92)";
 const dim = "rgba(150,170,220,0.7)";
 const teal = "rgba(0,210,200,";
 
-export function VoicePicker({ voices, value, onChange }: { voices: SpeechSynthesisVoice[]; value: string; onChange: (sel: string) => void }) {
+export type VoiceOption = { id: string; label: string; sub: string };
+
+/** The chat box offers the site voices: Zyra (the default), David and Revon. */
+export function VoicePicker({ options, value, onChange }: { options: VoiceOption[]; value: string; onChange: (sel: string) => void }) {
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -83,16 +86,13 @@ export function VoicePicker({ voices, value, onChange }: { voices: SpeechSynthes
     return () => { document.removeEventListener("mousedown", away); document.removeEventListener("keydown", esc); };
   }, [open]);
 
-  const f = bestVoice("F", voices), m = bestVoice("M", voices);
-  const note = (v: SpeechSynthesisVoice | null) => (v ? `${shortName(v)}${isUK(v) ? ", UK" : ""}${/natural/i.test(v.name) ? " (neural)" : ""}` : "none installed");
-
-  const row = (id: string, label: string, sub: string | null) => {
-    const on = value === id;
+  const row = (o: VoiceOption) => {
+    const on = value === o.id;
     return (
-      <button key={id} type="button" onClick={() => onChange(id)} aria-pressed={on}
+      <button key={o.id} type="button" onClick={() => { onChange(o.id); setOpen(false); }} aria-pressed={on}
         style={{ display: "flex", flexDirection: "column", alignItems: "flex-start", gap: 1, width: "100%", textAlign: "left", cursor: "pointer", padding: "9px 12px", borderRadius: 6, border: "1px solid " + (on ? teal + "0.55)" : "transparent"), background: on ? teal + "0.12)" : "transparent", color: on ? "#7ff5ee" : ink, fontSize: 15, lineHeight: 1.25 }}>
-        <span>{on ? "● " : ""}{label}</span>
-        {sub && <small style={{ color: dim, fontSize: 12.5 }}>{sub}</small>}
+        <span>{on ? "● " : ""}{o.label}</span>
+        <small style={{ color: dim, fontSize: 12.5 }}>{o.sub}</small>
       </button>
     );
   };
@@ -101,18 +101,13 @@ export function VoicePicker({ voices, value, onChange }: { voices: SpeechSynthes
   return (
     <div ref={root} style={{ position: "relative", flexShrink: 0 }}>
       <button type="button" onClick={() => setOpen((o) => !o)} aria-label="Choose Nexus voice" aria-expanded={open} title="Choose the voice Nexus speaks with"
-        style={{ width: 34, height: 34, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", borderRadius: 5, background: "rgba(255,255,255,0.03)", border: value !== "auto" || open ? "1px solid " + teal + "0.4)" : "1px solid rgba(100,120,180,0.22)" }}>
+        style={{ width: 34, height: 34, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", borderRadius: 5, background: "rgba(255,255,255,0.03)", border: open ? "1px solid " + teal + "0.4)" : "1px solid rgba(100,120,180,0.22)" }}>
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="rgba(150,170,220,0.85)" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="3.5" /><path d="M5 20c0-3.9 3.1-7 7-7s7 3.1 7 7" /></svg>
       </button>
       {open && (
         <div role="dialog" aria-label="Voices" style={{ position: "absolute", right: 0, bottom: 42, zIndex: 20, width: "min(300px, 80vw)", maxHeight: "min(380px, 52vh)", overflowY: "auto", padding: "4px 8px 10px", background: "rgba(6,11,26,0.99)", border: "1px solid " + teal + "0.35)", borderRadius: 10, boxShadow: "0 14px 40px rgba(0,0,0,.65)", color: ink, scrollbarWidth: "thin", scrollbarColor: teal + "0.4) transparent" }}>
           {head("Voices")}
-          {row("auto", "Nexus (original)", null)}
-          {f && row("uk:F", "Female, UK", note(f))}
-          {m && row("uk:M", "Male, UK", note(m))}
-          {head("Character styles")}
-          {PRESETS.map((p) => row("preset:" + p.id, p.label, p.hint))}
-          <div style={{ color: dim, fontSize: 12.5, padding: "8px 12px 2px", lineHeight: 1.4 }}>Character styles change pitch and speed on a base voice. They are inspired by the characters; they are not the real voices.</div>
+          {options.map(row)}
         </div>
       )}
     </div>

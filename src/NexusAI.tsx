@@ -6,7 +6,8 @@ import { parseSiteCommands, describeAction } from "./siteCommands";
 import { sendSiteAction } from "./SiteControlHost";
 import { toolReply, closestReply, compareReply, quizGrade, quizQuestion } from "./AiBrain";
 import { Streamed, FRESH } from "./AiRich";
-import { VoicePicker, resolveVoice, type VoiceChoice } from "./NexusVoices";
+import { VoicePicker, resolveVoice, type VoiceChoice, type VoiceOption } from "./NexusVoices";
+import { siteVoice, chunkSite, loadVoiceStatus, hasVoice, forSpeech, VOICE_NAMES, type VoiceId, type VoiceStatus } from "./siteVoice";
 import { parseNocCommand, sendNocCommand } from "./NocVoice";
 import { pronounce, splitForSpeech, chunkForSpeech, wantsMore } from "./NexusSpeech";
 import { voiceControl, voiceIntent, voiceIntentBest, learnPhrase, pageByLabel, looksLikeGoTo, MAIN_CHOICES } from "./AiVoice";
@@ -1449,8 +1450,13 @@ export default function NexusAI({ page, setPage, onThemeChange }: NexusAIProps) 
   // ── Voice state ──────────────────────────────────────────────────────────────
   const [listening, setListening] = useState(false);
   const [voiceOut, setVoiceOut] = useState(false);
-  // Voice choice: "auto" keeps the original Nexus voice; otherwise a saved voiceURI of an installed voice.
-  const [voiceSel, setVoiceSel] = useState<string>(() => { try { return localStorage.getItem("nexus.voice") || "auto"; } catch { return "auto"; } });
+  // Voice choice: the site voices Zyra (default), David and Revon.
+  const [voiceSel, setVoiceSel] = useState<VoiceId>(() => { try { const v = localStorage.getItem("nexus.voice2"); return v === "david" || v === "mine" ? v : "zyra"; } catch { return "zyra"; } });
+  const [vStatus, setVStatus] = useState<VoiceStatus | null>(null);
+  useEffect(() => { let off = false; void loadVoiceStatus().then((s) => { if (!off) setVStatus(s); }); return () => { off = true; }; }, []);
+  const siteWho: VoiceId | "" = hasVoice(vStatus, voiceSel) ? voiceSel : "";   // "" = the site voice is not set up, so the browser voice is the fallback
+  const siteWhoRef = useRef<VoiceId | "">(""); siteWhoRef.current = siteWho;
+  const voiceOptions: VoiceOption[] = (["zyra", "david", "mine"] as VoiceId[]).filter((v) => hasVoice(vStatus, v)).map((v) => ({ id: v, label: v === "mine" ? "Revon's voice" : `${VOICE_NAMES[v]}'s voice`, sub: v === "zyra" ? "Default" : v === "david" ? "Male" : "Cloned voice" }));
   const [voiceList, setVoiceList] = useState<SpeechSynthesisVoice[]>([]);
   useEffect(() => {
     if (typeof window === "undefined" || !("speechSynthesis" in window)) return;
@@ -1523,6 +1529,7 @@ export default function NexusAI({ page, setPage, onThemeChange }: NexusAIProps) 
   useEffect(() => {
     return () => {
       try { recognitionRef.current?.abort(); } catch { /* ignore */ }
+      siteVoice.stop();
       if (typeof window !== "undefined" && "speechSynthesis" in window) {
         window.speechSynthesis.cancel();
       }
@@ -1844,7 +1851,7 @@ export default function NexusAI({ page, setPage, onThemeChange }: NexusAIProps) 
       if (quality) return quality;
       return voices.find(vx => vx.lang.startsWith("en")) ?? voices[0] ?? null;
     };
-    return resolveVoice(voiceSel, voices, auto);
+    return resolveVoice(voiceSel === "zyra" ? "uk:F" : "uk:M", voices, auto);   // fallback when the site voice is unavailable
   }, [voiceSel]);
 
   const selectVoiceAuto = (): SpeechSynthesisVoice | null => {
@@ -1855,25 +1862,37 @@ export default function NexusAI({ page, setPage, onThemeChange }: NexusAIProps) 
 
   const stopSpeaking = useCallback(() => {
     moreRef.current = "";
+    siteVoice.stop();
     window.speechSynthesis.cancel();
     setSpeaking(false);
   }, []);
 
-  const pickVoice = (uri: string) => {
-    setVoiceSel(uri);
-    try { localStorage.setItem("nexus.voice", uri); } catch { /* ignore */ }
-    // Short preview in the chosen voice
-    const syn = window.speechSynthesis; syn.cancel();
-    const u = new SpeechSynthesisUtterance("Hello, I am Nexus. This is how I sound.");
-    const ch = resolveVoice(uri, syn.getVoices(), selectVoiceAuto);
+  const browserSpeak = (text: string, sel: VoiceId) => {
+    const syn = window.speechSynthesis; if (!syn) { setSpeaking(false); return; }
+    syn.cancel();
+    const u = new SpeechSynthesisUtterance(forSpeech(text).slice(0, 600));
+    const ch = resolveVoice(sel === "zyra" ? "uk:F" : "uk:M", syn.getVoices(), selectVoiceAuto);
     if (ch.voice) u.voice = ch.voice;
     u.pitch = ch.pitch; u.rate = ch.rate;
+    u.onstart = () => setSpeaking(true); u.onend = () => setSpeaking(false); u.onerror = () => setSpeaking(false);
     syn.speak(u);
+  };
+
+  const pickVoice = (id: string) => {
+    const v: VoiceId = id === "david" || id === "mine" ? id : "zyra";
+    setVoiceSel(v);
+    try { localStorage.setItem("nexus.voice2", v); } catch { /* ignore */ }
+    // Short preview in the chosen voice
+    const line = `Hello, I am ${VOICE_NAMES[v]}. This is how I sound.`;
+    siteVoice.stop();
+    if (hasVoice(vStatus, v)) void siteVoice.speak(forSpeech(line), v, { onStart: () => setSpeaking(true), onEnd: () => setSpeaking(false), onFail: () => browserSpeak(line, v) });
+    else browserSpeak(line, v);
   };
 
   const speakText = useCallback((rawText: string, full = false) => {
     if (!ttsSupported || (!voiceOutRef.current && !voiceTurnRef.current)) return;
     // Cancel any in-progress speech to prevent overlap
+    siteVoice.stop();
     window.speechSynthesis.cancel();
     // Strip bullet characters, collapse newlines into natural pauses
     const clean = rawText
@@ -1885,9 +1904,11 @@ export default function NexusAI({ page, setPage, onThemeChange }: NexusAIProps) 
       .trim();
     if (!clean) return;
     // Long answers: read the first part, then offer the rest (the chat window still shows everything)
-    const { first, rest } = full ? { first: clean, rest: "" } : splitForSpeech(clean);
+    const who = siteWhoRef.current;
+    const { first, rest } = who ? chunkSite(clean, 370) : full ? { first: clean, rest: "" } : splitForSpeech(clean);   // the site voices speak up to 400 characters at a time
     moreRef.current = rest;
-    const say = pronounce(rest ? first + " Want me to keep going?" : first).slice(0, 1400); // very long strings can stall browser TTS
+    const say = pronounce(forSpeech(rest ? first + " Want me to keep going?" : first)).slice(0, 1400); // very long strings can stall browser TTS
+    if (who) { setSpeaking(true); void siteVoice.speak(say, who, { onStart: () => setSpeaking(true), onEnd: () => setSpeaking(false), onFail: () => browserSpeak(say, who) }); return; }
     const utter = new SpeechSynthesisUtterance(say);
     utter.volume = 1.0;
     const ch = selectVoice();
@@ -1904,10 +1925,14 @@ export default function NexusAI({ page, setPage, onThemeChange }: NexusAIProps) 
   const speakMore = useCallback(() => {
     const left = moreRef.current;
     if (!left || !ttsSupported) return false;
-    const { first, rest } = chunkForSpeech(left, 450);
+    const who = siteWhoRef.current;
+    const { first, rest } = who ? chunkSite(left, 370) : chunkForSpeech(left, 450);
     moreRef.current = rest;
+    siteVoice.stop();
     window.speechSynthesis.cancel();
-    const utter = new SpeechSynthesisUtterance(pronounce(rest ? first + " Want me to keep going?" : first).slice(0, 900));
+    const more = pronounce(forSpeech(rest ? first + " Want me to keep going?" : first)).slice(0, 900);
+    if (who) { setSpeaking(true); void siteVoice.speak(more, who, { onStart: () => setSpeaking(true), onEnd: () => setSpeaking(false), onFail: () => browserSpeak(more, who) }); return true; }
+    const utter = new SpeechSynthesisUtterance(more);
     const ch = selectVoice();
     utter.rate = ch.rate; utter.pitch = ch.pitch;
     if (ch.voice) utter.voice = ch.voice;
@@ -1959,10 +1984,10 @@ export default function NexusAI({ page, setPage, onThemeChange }: NexusAIProps) 
     // "yes" / "more" after a long answer was read in short: carry on with the rest
     if (moreRef.current && wantsMore(lt)) { addMsg({ id: uid(), role: "user", text: said, time: ts() }); speakMore(); return; }
     // pause / resume my own spoken reply
-    if (window.speechSynthesis?.speaking && /^(pause|hold on|wait)$/.test(lt)) { window.speechSynthesis.pause(); addMsg({ id: uid(), role: "user", text: said, time: ts() }); addMsg({ id: uid(), role: "ai", text: "Paused. Say resume to continue, or stop to end it.", time: ts() }); return; }
-    if (window.speechSynthesis?.paused && /^(resume|continue|go on|keep going|unpause)$/.test(lt)) { window.speechSynthesis.resume(); return; }
+    if ((window.speechSynthesis?.speaking || siteVoice.active()) && /^(pause|hold on|wait)$/.test(lt)) { siteVoice.pause(); window.speechSynthesis.pause(); addMsg({ id: uid(), role: "user", text: said, time: ts() }); addMsg({ id: uid(), role: "ai", text: "Paused. Say resume to continue, or stop to end it.", time: ts() }); return; }
+    if ((window.speechSynthesis?.paused || siteVoice.paused()) && /^(resume|continue|go on|keep going|unpause)$/.test(lt)) { siteVoice.resume(); window.speechSynthesis.resume(); return; }
     // short music commands while a song is playing and I am not talking
-    if (!window.speechSynthesis?.speaking && (window as any).__nexusMusicPlaying) {
+    if (!window.speechSynthesis?.speaking && !siteVoice.active() && (window as any).__nexusMusicPlaying) {
       const bare: Record<string, string> = { pause: "pause", stop: "stop", "stop music": "stop", "turn off": "close", "turn it off": "close", "switch off": "close", "shut off": "close", "shut down": "close", "shut it down": "close", exit: "close", quit: "close", close: "close", "close it": "close", "close the player": "close", "exit the player": "close", off: "close", next: "next", "next song": "next", skip: "next", previous: "previous", "previous song": "previous", resume: "resume", louder: "volume-up", "volume up": "volume-up", quieter: "volume-down", "volume down": "volume-down" };
       const op = bare[lt];
       if (op) {
@@ -2000,8 +2025,8 @@ export default function NexusAI({ page, setPage, onThemeChange }: NexusAIProps) 
     }
     addMsg({ id: uid(), role: "user", text: said, time: ts() });
     if (v.kind === "cmd") {
-      if (v.cmd === "stop") { window.speechSynthesis?.cancel(); setSpeaking(false); voiceTurnRef.current = false; addMsg({ id: uid(), role: "ai", text: v.say, time: ts() }); return; }
-      if (v.cmd === "mute") { setVoiceOut(false); voiceTurnRef.current = false; window.speechSynthesis?.cancel(); setSpeaking(false); addMsg({ id: uid(), role: "ai", text: v.say, time: ts() }); return; }
+      if (v.cmd === "stop") { siteVoice.stop(); window.speechSynthesis?.cancel(); setSpeaking(false); voiceTurnRef.current = false; addMsg({ id: uid(), role: "ai", text: v.say, time: ts() }); return; }
+      if (v.cmd === "mute") { setVoiceOut(false); voiceTurnRef.current = false; siteVoice.stop(); window.speechSynthesis?.cancel(); setSpeaking(false); addMsg({ id: uid(), role: "ai", text: v.say, time: ts() }); return; }
       if (v.cmd === "unmute") setVoiceOut(true);
       if (v.cmd === "scroll-down") window.scrollBy({ top: Math.round(window.innerHeight * 0.8), behavior: "smooth" });
       if (v.cmd === "scroll-up") window.scrollBy({ top: -Math.round(window.innerHeight * 0.8), behavior: "smooth" });
@@ -2025,11 +2050,11 @@ export default function NexusAI({ page, setPage, onThemeChange }: NexusAIProps) 
   const bargeIn = (t: string): boolean => {
     const syn = window.speechSynthesis; if (!syn) return false;
     const vc = voiceControl(t);
-    if (vc === "stop-speech" || t === "cancel") { syn.cancel(); setSpeaking(false); voiceTurnRef.current = false; return true; }
-    if (vc === "pause-speech") { syn.pause(); return true; }
-    if (vc === "resume-speech" && syn.paused) { syn.resume(); return true; }
+    if (vc === "stop-speech" || t === "cancel") { siteVoice.stop(); syn.cancel(); setSpeaking(false); voiceTurnRef.current = false; return true; }
+    if (vc === "pause-speech") { siteVoice.pause(); syn.pause(); return true; }
+    if (vc === "resume-speech" && (syn.paused || siteVoice.paused())) { siteVoice.resume(); syn.resume(); return true; }
     if (vc === "mic-off") {
-      syn.cancel(); setSpeaking(false); voiceTurnRef.current = false; stopListening();
+      siteVoice.stop(); syn.cancel(); setSpeaking(false); voiceTurnRef.current = false; stopListening();
       addMsg({ id: uid(), role: "ai", text: "Microphone off. Tap the mic button to turn it back on.", time: ts() });
       return true;
     }
@@ -2062,7 +2087,7 @@ export default function NexusAI({ page, setPage, onThemeChange }: NexusAIProps) 
     const finish = () => {
       if (handled) return;
       if (silenceTimer) { clearTimeout(silenceTimer); silenceTimer = null; }
-      if ((window as any).speechSynthesis?.speaking) { handled = true; setInput(""); setHeard(""); return; }   // never treat my own voice as a question
+      if ((window as any).speechSynthesis?.speaking || siteVoice.active()) { handled = true; setInput(""); setHeard(""); return; }   // never treat my own voice as a question
       const primary = [...finals.map((f) => f[0] ?? ""), interim].join(" ").replace(/\s+/g, " ").trim();
       if (!primary) return;
       handled = true;
@@ -2081,7 +2106,7 @@ export default function NexusAI({ page, setPage, onThemeChange }: NexusAIProps) 
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     recognition.onresult = (e: any) => {
       const syn = (window as any).speechSynthesis;
-      if (syn?.speaking || syn?.paused) {
+      if (syn?.speaking || syn?.paused || siteVoice.active()) {
         // The microphone stays on while I talk so you can interrupt: only short stop / pause / mic-off commands are acted on
         skipCount = e.results.length;
         const last = e.results[e.results.length - 1];
@@ -2417,7 +2442,7 @@ export default function NexusAI({ page, setPage, onThemeChange }: NexusAIProps) 
                 <button onClick={() => setInput("")} aria-label="Clear input" style={{ background: "none", border: "none", cursor: "pointer", color: "rgba(140,160,220,0.4)", fontSize: 17.6, paddingBottom: 4, flexShrink: 0 }}>×</button>
               )}
 
-              {ttsSupported && voiceList.length > 0 && <VoicePicker voices={voiceList} value={voiceSel} onChange={pickVoice} />}
+              {ttsSupported && voiceOptions.length > 0 && <VoicePicker options={voiceOptions} value={siteWho || voiceSel} onChange={pickVoice} />}
 
               {/* Voice response toggle — speaker icon */}
               {ttsSupported && (
