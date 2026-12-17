@@ -3476,7 +3476,7 @@ export default function App() {
         }}
       />
       <div className="page-content" key={page} style={{ flex: 1 }}>
-        {page === "home"     && <Landing go={go} avatar={<HoodedFigure />} ops={authProfile?.role === "admin"} />}
+        {page === "home"     && <Landing go={go} avatar={<img src={`${import.meta.env.BASE_URL}avatars/founder.jpg`} alt="" style={{ width: "100%", height: "100%", objectFit: "cover", objectPosition: "50% 20%", display: "block" }} />} ops={authProfile?.role === "admin"} />}
         {page === "home"     && <CompanySections go={go} />}
         {page === "platform" && <ConsolePage go={go} />}
         {page === "monitor"  && <MonitorHome go={go} ops={authProfile?.role === "admin"} />}
