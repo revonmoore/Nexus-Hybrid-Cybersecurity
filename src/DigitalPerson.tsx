@@ -46,6 +46,14 @@ const CHARS: Char[] = [
     voice: /david|guy|mark|ryan|christopher|eric|james|male|man/i, pitch: 0.95, rate: 1,
     blurb: "Security analyst in cyber armor", gender: "masculine",
   },
+  {
+    id: "revon", name: "Revon", src: "avatars/revon.jpg",
+    mx: 603, my: 428, hw: 50, vy: 282,
+    glows: [{ x: 516, y: 868, r: 100, c: "70,170,255" }, { x: 858, y: 625, r: 80, c: "70,190,255" }, { x: 382, y: 638, r: 80, c: "70,190,255" }, { x: 675, y: 706, r: 70, c: "70,190,255" }, { x: 70, y: 330, r: 170, c: "60,150,255" }, { x: 1170, y: 330, r: 170, c: "60,150,255" }],
+    ring: { x: 661, y: 314, r: 460 },
+    voice: /^$/, pitch: 0.95, rate: 1,
+    blurb: "Founder, in cyber armor", gender: "masculine",
+  },
 ];
 
 /** Draws a picture that moves: it breathes, leans and sways, glows and sparks drift, and while it speaks the head bobs and the mouth opens like a real one
@@ -232,8 +240,9 @@ export default function DigitalPersonPage({ ask }: { ask: (q: string) => Promise
     const cur = audioRef.current; audioRef.current = null; levelRef.current = -1;
     if (!cur) return; window.clearInterval(cur.timer); cur.a.pause(); try { cur.ctx?.close(); } catch { /* ignore */ } URL.revokeObjectURL(cur.url);
   }, []);
-  const have = (v: string) => (v === "mine" ? cv.mine : v === "david" ? cv.david && ch?.id !== "zyra" : v === "zyra" ? cv.zyra && ch?.id !== "david" : false);   // Zyra offers her own voice and Revon's; David offers his own and Revon's
-  const wanted = voiceUri === "zyra" || voiceUri === "mine" || voiceUri === "david" ? voiceUri : ch?.id === "zyra" ? "zyra" : ch?.id === "david" ? "david" : "mine";   // the voices: Zyra's, David's and Revon's
+  const have = (v: string) => (v === "mine" ? cv.mine : v === "david" ? cv.david && ch?.id !== "zyra" && ch?.id !== "revon" : v === "zyra" ? cv.zyra && ch?.id !== "david" && ch?.id !== "revon" : false);   // Zyra offers her own voice and Revon's; David offers his own and Revon's
+  const wanted = voiceUri === "zyra" || voiceUri === "mine" || voiceUri === "david" ? voiceUri : ch?.id === "zyra" ? "zyra" : ch?.id === "david" ? "david" : "mine";   // Revon always starts with his own voice
+  //   // the voices: Zyra's, David's and Revon's
   const pick = have(wanted) ? wanted : ["david", "zyra", "mine"].find(have) || wanted;                                                   // if one is not set up, use one that is
   const serverWho = pick === "mine" && cv.mine ? "me" : pick === "zyra" && cv.zyra ? "zyra" : pick === "david" && cv.david ? "david" : "";   // "" means no site voice is set up, so the browser voice is the fallback
   const useCartesia = serverWho !== "";
