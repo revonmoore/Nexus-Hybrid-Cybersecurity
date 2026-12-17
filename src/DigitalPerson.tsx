@@ -27,6 +27,9 @@ const DEFAULT_AVATAR =
     "<path d='M100 40 L122 48 V68 C122 82 112 90 100 96 C88 90 78 82 78 68 V48 Z' fill='#27d3c3' fill-opacity='.9'/></svg>");
 
 
+/** The name Revon is pronounced "Rayvon": spell it that way for every voice, while the screen keeps the real spelling. */
+const forSpeech = (t: string) => t.replace(/\bRevon(?=\b|'s)/gi, "Rayvon");
+
 /* ---------- characters ---------- */
 type Glow = { x: number; y: number; r: number; c: string };
 type Char = { id: string; name: string; src: string; mx: number; my: number; hw: number; vy: number; glows: Glow[]; voice: RegExp; pitch: number; rate: number; blurb: string; custom?: boolean; gender?: "feminine" | "masculine"; ring?: { x: number; y: number; r: number } };
@@ -249,7 +252,7 @@ export default function DigitalPersonPage({ ask }: { ask: (q: string) => Promise
 
   const browserSay = useCallback((text: string) => {
     window.speechSynthesis.cancel();
-    const u = new SpeechSynthesisUtterance(text.slice(0, 600));
+    const u = new SpeechSynthesisUtterance(forSpeech(text).slice(0, 600));
     const bv = chosenVoice(); if (bv) { u.voice = bv; u.lang = bv.lang; } else u.lang = "en-US";
     u.rate = ch?.rate ?? 1; u.pitch = Math.max(0.5, Math.min(2, (ch?.pitch ?? 1)));
     u.onstart = () => { beatRef.current = performance.now() / 1000; setSpeaking(true); };
@@ -264,6 +267,7 @@ export default function DigitalPersonPage({ ask }: { ask: (q: string) => Promise
     if (ttsOk) window.speechSynthesis.cancel();
     stopAudio();
     if (!useCartesia) { if (ttsOk) browserSay(text); return; }
+    text = forSpeech(text);
     const spoken = text.length > 400 ? (text.slice(0, 400).replace(/[^.!?]*$/, "").trim() || text.slice(0, 400)) : text;   // the server speaks at most 400 characters
     setSpeaking(true); setVoiceNote("");
     fetch("/api/tts/speak", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text: spoken, who: serverWho }) })
