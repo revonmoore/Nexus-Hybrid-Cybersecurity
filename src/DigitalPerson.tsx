@@ -200,7 +200,7 @@ export default function DigitalPersonPage({ ask }: { ask: (q: string) => Promise
   const gestureRef = useRef<Gesture | null>(null);
   const move = (name: Gesture["name"]) => { gestureRef.current = { name, t0: performance.now() / 1000, dur: GEST_DUR[name], dir: Math.random() < 0.5 ? -1 : 1 }; };
   const levelRef = useRef(-1);                                       // loudness of the Cartesia voice, or -1 when the browser voice is used
-  const [cv, setCv] = useState<{ enabled: boolean; remaining: number; mine: boolean; mineLeft: number }>({ enabled: false, remaining: 0, mine: false, mineLeft: 0 });
+  const [cv, setCv] = useState<{ enabled: boolean; david: boolean; zyra: boolean; remaining: number; mine: boolean; mineLeft: number }>({ enabled: false, david: false, zyra: false, remaining: 0, mine: false, mineLeft: 0 });
   const [voiceNote, setVoiceNote] = useState("");
   const audioRef = useRef<{ a: HTMLAudioElement; url: string; ctx: AudioContext | null; timer: number } | null>(null);
   const beatRef = useRef(-10);                                       // when the voice last started a word, so the mouth can follow it
@@ -216,7 +216,7 @@ export default function DigitalPersonPage({ ask }: { ask: (q: string) => Promise
 
   useEffect(() => {
     let off = false;
-    fetch("/api/tts/status", { credentials: "same-origin" }).then((r) => (r.ok ? r.json() : null)).then((j) => { if (!off && j && (j.enabled || j.mine)) setCv({ enabled: !!j.enabled, remaining: Number(j.remaining) || 0, mine: !!j.mine, mineLeft: Number(j.mineRemaining) || 0 }); }).catch(() => { /* browser voices only */ });
+    fetch("/api/tts/status", { credentials: "same-origin" }).then((r) => (r.ok ? r.json() : null)).then((j) => { if (!off && j && (j.enabled || j.mine)) setCv({ enabled: !!j.enabled, david: !!j.david, zyra: !!j.zyra, remaining: Number(j.remaining) || 0, mine: !!j.mine, mineLeft: Number(j.mineRemaining) || 0 }); }).catch(() => { /* browser voices only */ });
     return () => { off = true; };
   }, []);
   useEffect(() => { try { setVoiceUri(localStorage.getItem(voiceKey) || ""); } catch { setVoiceUri(""); } }, [voiceKey]);
@@ -232,8 +232,10 @@ export default function DigitalPersonPage({ ask }: { ask: (q: string) => Promise
     const cur = audioRef.current; audioRef.current = null; levelRef.current = -1;
     if (!cur) return; window.clearInterval(cur.timer); cur.a.pause(); try { cur.ctx?.close(); } catch { /* ignore */ } URL.revokeObjectURL(cur.url);
   }, []);
-  const pick = voiceUri === "zyra" || voiceUri === "mine" ? voiceUri : ch?.id === "zyra" ? "zyra" : ch?.id === "david" ? "mine" : cv.mine ? "mine" : "zyra";   // only two voices: Zyra's and Revon's
-  const serverWho = pick === "mine" && cv.mine ? "me" : pick === "zyra" && cv.enabled ? "zyra" : "";   // "" means no site voice is set up, so the browser voice is the fallback
+  const have = (v: string) => (v === "mine" ? cv.mine : v === "david" ? cv.david : v === "zyra" ? cv.zyra : false);
+  const wanted = voiceUri === "zyra" || voiceUri === "mine" || voiceUri === "david" ? voiceUri : ch?.id === "zyra" ? "zyra" : ch?.id === "david" ? "david" : "mine";   // the voices: Zyra's, David's and Revon's
+  const pick = have(wanted) ? wanted : ["david", "zyra", "mine"].find(have) || wanted;                                                   // if one is not set up, use one that is
+  const serverWho = pick === "mine" && cv.mine ? "me" : pick === "zyra" && cv.zyra ? "zyra" : pick === "david" && cv.david ? "david" : "";   // "" means no site voice is set up, so the browser voice is the fallback
   const useCartesia = serverWho !== "";
 
   const browserSay = useCallback((text: string) => {
@@ -432,12 +434,13 @@ export default function DigitalPersonPage({ ask }: { ask: (q: string) => Promise
               <button style={btn2} onClick={() => { setVoiceOn(v => !v); if (ttsOk) window.speechSynthesis.cancel(); stopAudio(); setSpeaking(false); }} aria-pressed={voiceOn}>{voiceOn ? "Voice on" : "Voice off"}</button>
               <button style={btn2} onClick={() => { setAvatar(null); setCh(null); setSource(null); setMouth(null); setTurns([]); setSpeaking(false); stopAudio(); if (ttsOk) window.speechSynthesis.cancel(); }}>{ch ? "Change character" : "Change photo"}</button>
             </div>
-            {(cv.enabled || cv.mine) && (
+            {(cv.zyra || cv.david || cv.mine) && (
               <label style={{ display: "block", marginTop: 12, fontSize: 15.5, textAlign: "left" }}>
                 <span style={{ opacity: 0.8 }}>Voice</span>
                 <select value={pick} onChange={(e) => { pickVoice(e.target.value); }} aria-label="Choose the voice"
                   style={{ width: "100%", marginTop: 4, background: "rgba(0,0,0,.35)", color: "#eaf2ff", border: "1px solid rgba(255,255,255,.3)", borderRadius: 8, padding: "8px 10px" }}>
-                  {cv.enabled && <option value="zyra">Zyra&apos;s voice</option>}
+                  {cv.zyra && <option value="zyra">Zyra&apos;s voice</option>}
+                  {cv.david && <option value="david">David&apos;s voice</option>}
                   {cv.mine && <option value="mine">Revon&apos;s voice</option>}
                 </select>
                 <button type="button" style={{ ...btn2, marginTop: 8, padding: "6px 12px", fontSize: 15.5 }} onClick={() => say(`Hello, I am ${ch?.name ?? "your digital person"}. This is how I sound.`)}>Test this voice</button>

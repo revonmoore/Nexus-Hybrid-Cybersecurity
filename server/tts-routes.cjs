@@ -35,7 +35,8 @@ module.exports = function ttsRoutes({ rateLimit }) {
 
   const ID_OK = /^[0-9a-fA-F-]{20,60}$/;
   const voiceFor = (who) => {
-    const dflt = String(process.env.CARTESIA_VOICE_ID || '').trim(), zyra = String(process.env.CARTESIA_VOICE_ZYRA || '').trim();
+    const dflt = String(process.env.CARTESIA_VOICE_ID || '').trim(), zyra = String(process.env.CARTESIA_VOICE_ZYRA || '').trim(), david = String(process.env.CARTESIA_VOICE_DAVID || '').trim();
+    if (who === 'david') return ID_OK.test(david) ? david : '';
     const v = who === 'zyra' && ID_OK.test(zyra) ? zyra : dflt;
     return ID_OK.test(v) ? v : '';
   };
@@ -46,8 +47,8 @@ module.exports = function ttsRoutes({ rateLimit }) {
 
   router.get('/status', rateLimit({ windowMs: 60 * 1000, limit: 30, standardHeaders: 'draft-8', legacyHeaders: false }), (_req, res) => {
     rollMonth();
-    const on = !!key() && BUDGET > 0 && !!(voiceFor('zyra') || voiceFor('x'));
-    res.json({ enabled: on, remaining: on ? Math.max(0, BUDGET - usage.chars) : 0, mine: mineOn(), mineRemaining: mineOn() ? Math.max(0, EL_BUDGET - usage.mine) : 0 });
+    const on = !!key() && BUDGET > 0 && !!(voiceFor('zyra') || voiceFor('x') || voiceFor('david'));
+    res.json({ enabled: on, david: on && !!voiceFor('david'), zyra: on && !!(voiceFor('zyra') && String(process.env.CARTESIA_VOICE_ZYRA || '').trim()), remaining: on ? Math.max(0, BUDGET - usage.chars) : 0, mine: mineOn(), mineRemaining: mineOn() ? Math.max(0, EL_BUDGET - usage.mine) : 0 });
   });
 
   router.post('/speak', rateLimit({ windowMs: 60 * 1000, limit: 12, standardHeaders: 'draft-8', legacyHeaders: false, message: { error: 'Too many voice requests. Wait a moment.' } }), async (req, res) => {
