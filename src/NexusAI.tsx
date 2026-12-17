@@ -1453,6 +1453,7 @@ export default function NexusAI({ page, setPage, onThemeChange }: NexusAIProps) 
   // Voice choice: the site voices Zyra (default), David and Revon.
   const [voiceSel, setVoiceSel] = useState<VoiceId>(() => { try { const v = localStorage.getItem("nexus.voice2"); return v === "david" || v === "mine" ? v : "zyra"; } catch { return "zyra"; } });
   const [vStatus, setVStatus] = useState<VoiceStatus | null>(null);
+  const [voiceNote, setVoiceNote] = useState("");   // shown when a site voice could not be used
   // Ask the server which voices are set up. If it cannot be reached yet (it may be starting), keep trying, and ask again whenever the window is used again.
   useEffect(() => {
     let off = false, tries = 0, timer: ReturnType<typeof setTimeout> | undefined;
@@ -1893,7 +1894,7 @@ export default function NexusAI({ page, setPage, onThemeChange }: NexusAIProps) 
     // Short preview in the chosen voice
     const line = `Hello, I am ${VOICE_NAMES[v]}. This is how I sound.`;
     siteVoice.stop();
-    if (hasVoice(vStatus, v)) void siteVoice.speak(forSpeech(line), v, { onStart: () => setSpeaking(true), onEnd: () => setSpeaking(false), onFail: () => browserSpeak(line, v) });
+    if (hasVoice(vStatus, v)) void siteVoice.speak(forSpeech(line), v, { onStart: () => { setSpeaking(true); setVoiceNote(""); }, onEnd: () => setSpeaking(false), onFail: () => { setVoiceNote("The site voice is not available right now, so the browser voice is speaking."); browserSpeak(line, v); } });
     else browserSpeak(line, v);
   };
 
@@ -1916,7 +1917,7 @@ export default function NexusAI({ page, setPage, onThemeChange }: NexusAIProps) 
     const { first, rest } = who ? chunkSite(clean, 370) : full ? { first: clean, rest: "" } : splitForSpeech(clean);   // the site voices speak up to 400 characters at a time
     moreRef.current = rest;
     const say = pronounce(forSpeech(rest ? first + " Want me to keep going?" : first)).slice(0, 1400); // very long strings can stall browser TTS
-    if (who) { setSpeaking(true); void siteVoice.speak(say, who, { onStart: () => setSpeaking(true), onEnd: () => setSpeaking(false), onFail: () => browserSpeak(say, who) }); return; }
+    if (who) { setSpeaking(true); void siteVoice.speak(say, who, { onStart: () => { setSpeaking(true); setVoiceNote(""); }, onEnd: () => setSpeaking(false), onFail: () => { setVoiceNote("The site voice is not available right now, so the browser voice is speaking."); browserSpeak(say, who); } }); return; }
     const utter = new SpeechSynthesisUtterance(say);
     utter.volume = 1.0;
     const ch = selectVoice();
@@ -1939,7 +1940,7 @@ export default function NexusAI({ page, setPage, onThemeChange }: NexusAIProps) 
     siteVoice.stop();
     window.speechSynthesis.cancel();
     const more = pronounce(forSpeech(rest ? first + " Want me to keep going?" : first)).slice(0, 900);
-    if (who) { setSpeaking(true); void siteVoice.speak(more, who, { onStart: () => setSpeaking(true), onEnd: () => setSpeaking(false), onFail: () => browserSpeak(more, who) }); return true; }
+    if (who) { setSpeaking(true); void siteVoice.speak(more, who, { onStart: () => { setSpeaking(true); setVoiceNote(""); }, onEnd: () => setSpeaking(false), onFail: () => { setVoiceNote("The site voice is not available right now, so the browser voice is speaking."); browserSpeak(more, who); } }); return true; }
     const utter = new SpeechSynthesisUtterance(more);
     const ch = selectVoice();
     utter.rate = ch.rate; utter.pitch = ch.pitch;
@@ -2304,21 +2305,21 @@ export default function NexusAI({ page, setPage, onThemeChange }: NexusAIProps) 
         <div className="nx-panel" style={panelStyle} role="dialog" aria-label="NEXUS AI Chat">
           {/* Header */}
           <div style={{ padding: "12px 14px 10px", borderBottom: "1px solid rgba(255,255,255,0.06)", background: "rgba(0,0,0,0.25)", flexShrink: 0 }}>
-            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-              <div style={{ display: "flex", alignItems: "center", gap: 9 }}>
-                <NexusIcon size={22} />
-                <div>
-                  <div style={{ fontFamily: "var(--font-display,'Orbitron',monospace)", fontSize: 17.1, fontWeight: 700, color: "var(--primary,#00d2c8)", letterSpacing: "0.2em", lineHeight: 1.2 }}>NEXUS AI</div>
-                  <div style={{ fontFamily: "var(--font-mono,'Courier New',monospace)", fontSize: 14.3, color: "rgba(140,160,220,0.55)", letterSpacing: "0.1em", marginTop: 1 }}>SITE &amp; CYBERSECURITY ASSISTANT</div>
-                </div>
+            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10 }}>
+              <div style={{ display: "flex", alignItems: "center", gap: 9, minWidth: 0 }}>
+                <NexusIcon size={24} />
+                <div style={{ fontFamily: "var(--font-display,'Orbitron',monospace)", fontSize: 18, fontWeight: 700, color: "var(--primary,#00d2c8)", letterSpacing: "0.18em", lineHeight: 1.2, whiteSpace: "nowrap" }}>NEXUS AI</div>
               </div>
-              <div style={{ display: "flex", alignItems: "center", gap: 4 }}>
-                <OnlineDot />
-                <span style={{ fontFamily: "var(--font-mono,'Courier New',monospace)", fontSize: 14.3, color: "rgba(80,200,120,0.7)", marginRight: 6 }}>ONLINE</span>
+              <div style={{ display: "flex", alignItems: "center", gap: 6, flexShrink: 0 }}>
                 <HeaderBtn onClick={() => setMinimized(true)} title="Minimize" aria-label="Minimize NEXUS AI">—</HeaderBtn>
                 <HeaderBtn onClick={() => processInput("clear chat")} title="Clear conversation" aria-label="Clear conversation">⌫</HeaderBtn>
                 <HeaderBtn onClick={() => setOpen(false)} title="Close" aria-label="Close NEXUS AI">✕</HeaderBtn>
               </div>
+            </div>
+            <div style={{ display: "flex", alignItems: "center", gap: 8, marginTop: 6, minWidth: 0, fontSize: 15, color: "rgba(170,188,235,0.8)" }}>
+              <OnlineDot />
+              <span style={{ fontFamily: "var(--font-mono,'Courier New',monospace)", fontSize: 14.3, letterSpacing: "0.08em", color: "rgba(80,210,120,0.9)", flexShrink: 0 }}>ONLINE</span>
+              <span style={{ whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>Site and cybersecurity assistant</span>
             </div>
           </div>
 
@@ -2355,7 +2356,7 @@ export default function NexusAI({ page, setPage, onThemeChange }: NexusAIProps) 
           <div style={{ padding: "10px 12px 12px", borderTop: "1px solid rgba(255,255,255,0.05)", background: "rgba(0,0,0,0.2)", flexShrink: 0 }}>
 
             {/* Voice / error status bar */}
-            {(listening || speaking || micError) && (
+            {(listening || speaking || micError || voiceNote) && (
               <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 7, flexWrap: "wrap" }}>
                 {(listening || speaking) && (
                   <>
@@ -2368,7 +2369,7 @@ export default function NexusAI({ page, setPage, onThemeChange }: NexusAIProps) 
                     <span style={{ fontFamily: "var(--font-mono,'Courier New',monospace)", fontSize: 14.3,
                       letterSpacing: "0.12em",
                       color: listening ? "rgba(80,210,100,0.9)" : "rgba(0,210,200,0.85)" }}>
-                      {listening ? "LISTENING..." : "NEXUS SPEAKING"}
+                      {listening ? "LISTENING..." : `${siteWho ? VOICE_NAMES[siteWho].toUpperCase() : "NEXUS"} SPEAKING`}
                     </span>
                   </>
                 )}
@@ -2382,6 +2383,9 @@ export default function NexusAI({ page, setPage, onThemeChange }: NexusAIProps) 
                   }}>
                     ■ STOP SPEAKING
                   </button>
+                )}
+                {voiceNote && !listening && (
+                  <span style={{ fontSize: 14.3, color: "rgba(255,200,120,0.9)", lineHeight: 1.35 }}>{voiceNote}</span>
                 )}
                 {micError && !listening && !speaking && (
                   <span style={{ fontFamily: "var(--font-mono,'Courier New',monospace)", fontSize: 14.3,
@@ -2424,12 +2428,12 @@ export default function NexusAI({ page, setPage, onThemeChange }: NexusAIProps) 
                 value={input}
                 onChange={e => setInput(e.target.value.slice(0, 2000))}
                 onKeyDown={handleKeyDown}
-                placeholder={listening ? "Listening..." : "Ask NEXUS AI something..."}
+                placeholder={listening ? "Listening…" : "Ask NEXUS AI"}
                 rows={1}
                 maxLength={2000}
                 aria-label="Chat input"
                 style={{
-                  flex: 1,
+                  flex: 1, minWidth: 0,
                   background: "rgba(255,255,255,0.04)",
                   border: "1px solid rgba(0,210,200,0.22)",
                   borderRadius: 5,
@@ -2639,8 +2643,8 @@ function HeaderBtn({ children, onClick, title, "aria-label": label }: {
   return (
     <button onClick={onClick} title={title} aria-label={label} style={{
       background: "none", border: "1px solid rgba(100,120,200,0.15)", borderRadius: 3,
-      width: 22, height: 22, display: "flex", alignItems: "center", justifyContent: "center",
-      cursor: "pointer", color: "rgba(140,160,220,0.55)", fontSize: 14.9,
+      width: 30, height: 30, display: "flex", alignItems: "center", justifyContent: "center",
+      cursor: "pointer", color: "rgba(170,188,235,0.85)", fontSize: 16,
       transition: "background 0.15s, color 0.15s",
     }}>
       {children}
