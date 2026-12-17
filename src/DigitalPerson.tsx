@@ -443,12 +443,6 @@ export default function DigitalPersonPage({ ask }: { ask: (q: string) => Promise
                 <button type="button" style={{ ...btn2, marginTop: 8, padding: "6px 12px", fontSize: 15.5 }} onClick={() => say(`Hello, I am ${ch?.name ?? "your digital person"}. This is how I sound.`)}>Test this voice</button>
               </label>
             )}
-            <div style={{ marginTop: 12, textAlign: "left" }}>
-              <span style={{ fontSize: 15.5, opacity: 0.8 }}>Try a move</span>
-              <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginTop: 4 }}>
-                {([["nod", "Nod yes"], ["shake", "Shake no"], ["tilt", "Tilt head"], ["shrug", "Shrug"]] as const).map(([n, label]) => <button key={n} type="button" style={{ ...btn2, padding: "6px 12px", fontSize: 15.5 }} onClick={() => move(n)}>{label}</button>)}
-              </div>
-            </div>
             {(cv.enabled || serverWho === "me") && <p style={{ fontSize: 14.9, opacity: 0.7, margin: "8px 0 0", textAlign: "left" }}>The natural voice uses a small monthly allowance (about {(serverWho === "me" ? cv.mineLeft : cv.remaining).toLocaleString()} characters left this month). Choosing a browser voice in the list is unlimited.</p>}
             {voiceNote && <p role="status" style={{ fontSize: 14.9, color: "#ffd27a", margin: "6px 0 0", textAlign: "left" }}>{voiceNote}</p>}
             {ttsOk && !useCartesia && (
