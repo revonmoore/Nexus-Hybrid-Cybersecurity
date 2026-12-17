@@ -1344,6 +1344,25 @@ const isFallbackReply = (r: Reply) => r.text.startsWith(FALLBACK_PREFIX);
 
 // What NEXUS AI says about itself when someone asks it to speak or introduce itself
 const NEXUS_INTRO = "Hello, I am NEXUS AI, the virtual assistant for this website. If you have any questions about technology, feel free to ask. I will do my best to give you a clear answer, or point you to the right place on the site.";
+/* The spoken site tour: one short line per page, so each stop is quick to say. */
+const TOUR: { page: Page; title: string; line: string }[] = [
+  { page: "home", title: "Home", line: "This is the Home page. It shows what NEXUS does, lets you launch a practice attack and watch the firewall respond, and shows how an alert becomes a closed ticket." },
+  { page: "about", title: "About Revon", line: "This page is about Revon, the founder: how he learns technology, his hands-on IT experience, and what he enjoys outside of work." },
+  { page: "platform", title: "Live Console", line: "The Live Console is a simulated traffic feed with a rotating globe, a packet stream you can inspect, and a threat queue where you can block, rate-limit or dismiss incidents." },
+  { page: "monitor", title: "Network Monitor", line: "The Network Monitor measures your own connection from the browser: latency, jitter, packet loss, a quality score, and service health checks." },
+  { page: "botnet", title: "Botnet Detection", line: "This module tests two detectors trained only on normal traffic against real botnet traffic, and shows how far behind they fall." },
+  { page: "ddos", title: "DoS and DDoS Detection", line: "Here you can see how normal traffic differs from DoS and DDoS traffic, and how well a simple rule and two models catch it." },
+  { page: "models", title: "Model Comparison", line: "The same twelve models are tested on exactly the same botnet traffic, with tables, curves, and an overfitting check." },
+  { page: "xss", title: "XSS Security Lab", line: "A safe, sandboxed lab where you can see cross-site scripting, why simple filters fail, and how output encoding stops it." },
+  { page: "architecture", title: "Secure Architecture", line: "This page walks through the layers of this website, from the browser to the database, and the security controls at each layer." },
+  { page: "threat", title: "Threat Modeling", line: "A STRIDE threat model of this website, with the threats, their risk ratings, and the fixes." },
+  { page: "avatar", title: "Digital Assistant", line: "Meet the digital assistants. Pick Zyra, David or Revon, choose a voice, and talk to them or give them commands." },
+  { page: "paper", title: "Research Paper", line: "The written research report, kept in Overleaf. It covers the botnet detection study end to end." },
+];
+const TOUR_START = /\b(tour|show me around|walk me through the (site|website))\b/;
+const TOUR_NEXT = /^(next|next stop|next one|continue|go on|keep going|skip|yes|sure|ok|okay)$/;
+const TOUR_BACK = /^(back|previous|go back|last one)$/;
+const TOUR_STOP = /^(stop|stop tour|stop the tour|end tour|end the tour|exit tour|finish tour|finish the tour|finish|quit|cancel|done|no|enough)$/;
 const INTRO_RE = /^(please |hey |ok |okay )?(nexus )?(can you |could you |will you |would you )?(speak|talk|say something|say hello|say hi|introduce yourself|speak to me|talk to me|tell me about yourself|use your voice|say it out loud|speak up)( to me| for me| now| please| out loud)?$/;
 
 // Remember what the assistant could not answer from its own notes, so topics can be added later.
@@ -1483,6 +1502,7 @@ export default function NexusAI({ page, setPage, onThemeChange }: NexusAIProps) 
   const bargeInRef = useRef<(t: string) => boolean>(() => false);
   const voiceOutRef = useRef(false);
   const voiceTurnRef = useRef(false);
+  const tourRef = useRef(-1);   // current stop of the spoken tour, -1 when no tour is running
   const moreRef = useRef("");
   const [heard, setHeard] = useState("");                      // live transcript of what the microphone is hearing
   const lastVoiceRef = useRef(0);                              // when the last spoken sentence was handed to the assistant
@@ -1610,6 +1630,35 @@ export default function NexusAI({ page, setPage, onThemeChange }: NexusAIProps) 
       if (ttsSupported) { voiceOutRef.current = true; setVoiceOut(true); voiceTurnRef.current = true; }
       addMsg({ id: uid(), role: "ai", text: NEXUS_INTRO + (ttsSupported ? "" : "\n\nThis browser cannot speak aloud, so I have written it here instead."), time: ts(), full: true, suggestions: ["Where should I start?", "What can you do?", "Explore the website"] });
       return;
+    }
+
+    // Spoken site tour: "give me a tour", then Next / Back / Stop. Asking anything else leaves the tour and answers normally.
+    {
+      const tw = trimmed.toLowerCase().replace(/[.,!?']/g, "").replace(/\s+/g, " ").trim();
+      const active = tourRef.current >= 0;
+      if (active || TOUR_START.test(tw)) {
+        const nx = TOUR_NEXT.test(tw), bk = TOUR_BACK.test(tw), sp = TOUR_STOP.test(tw);
+        if (!active || nx || bk || sp) {
+          addMsg({ id: uid(), role: "user", text: trimmed, time: ts() }); setInput("");
+          try { siteVoice.stop(); window.speechSynthesis?.cancel(); } catch { /* ignore */ }
+          const N = TOUR.length;
+          const show = (n: number) => {
+            const st = TOUR[n]!; tourRef.current = n;
+            setTimeout(() => { setPage(st.page); window.scrollTo({ top: 0, behavior: "smooth" }); }, 250);
+            addMsg({ id: uid(), role: "ai", text: `Stop ${n + 1} of ${N}: ${st.title}\n\n${st.line}`, time: ts(), full: true, suggestions: n === 0 ? ["Next", "Stop tour"] : n === N - 1 ? ["Back", "Finish tour"] : ["Next", "Back", "Stop tour"] });
+          };
+          if (!active) {
+            if (ttsSupported) { voiceOutRef.current = true; setVoiceOut(true); voiceTurnRef.current = true; }
+            show(0);
+          } else if (sp || (nx && tourRef.current >= N - 1) || /^finish/.test(tw)) {
+            tourRef.current = -1;
+            addMsg({ id: uid(), role: "ai", text: tourRef.current === -1 && /^finish|^(stop|done|enough|end)/.test(tw) ? "Tour finished. Ask me anything, or say 'give me a tour' to go again." : "That was the last stop. Ask me anything, or say 'give me a tour' to go again.", time: ts(), suggestions: ["Where should I start?", "Quiz me", "Give me a tour"] });
+          } else if (bk) show(Math.max(0, tourRef.current - 1));
+          else show(Math.min(N - 1, tourRef.current + 1));
+          return;
+        }
+        tourRef.current = -1;   // a different question: leave the tour and answer it
+      }
     }
 
     // Rate limiting — max 15 requests per 60s, with a stricter burst guard (5 in 5s)
