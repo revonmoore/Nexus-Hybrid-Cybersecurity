@@ -1453,10 +1453,18 @@ export default function NexusAI({ page, setPage, onThemeChange }: NexusAIProps) 
   // Voice choice: the site voices Zyra (default), David and Revon.
   const [voiceSel, setVoiceSel] = useState<VoiceId>(() => { try { const v = localStorage.getItem("nexus.voice2"); return v === "david" || v === "mine" ? v : "zyra"; } catch { return "zyra"; } });
   const [vStatus, setVStatus] = useState<VoiceStatus | null>(null);
-  useEffect(() => { let off = false; void loadVoiceStatus().then((s) => { if (!off) setVStatus(s); }); return () => { off = true; }; }, []);
+  // Ask the server which voices are set up. If it cannot be reached yet (it may be starting), keep trying, and ask again whenever the window is used again.
+  useEffect(() => {
+    let off = false, tries = 0, timer: ReturnType<typeof setTimeout> | undefined;
+    const load = () => { void loadVoiceStatus().then((s) => { if (off) return; if (s) setVStatus(s); else if (++tries < 40) timer = setTimeout(load, 4000); }); };
+    load();
+    const again = () => { if (!off && !document.hidden) { tries = 0; if (timer) clearTimeout(timer); load(); } };
+    window.addEventListener("focus", again);
+    return () => { off = true; if (timer) clearTimeout(timer); window.removeEventListener("focus", again); };
+  }, []);
   const siteWho: VoiceId | "" = hasVoice(vStatus, voiceSel) ? voiceSel : "";   // "" = the site voice is not set up, so the browser voice is the fallback
   const siteWhoRef = useRef<VoiceId | "">(""); siteWhoRef.current = siteWho;
-  const voiceOptions: VoiceOption[] = (["zyra", "david", "mine"] as VoiceId[]).filter((v) => hasVoice(vStatus, v)).map((v) => ({ id: v, label: v === "mine" ? "Revon's voice" : `${VOICE_NAMES[v]}'s voice`, sub: v === "zyra" ? "Default" : v === "david" ? "Male" : "Cloned voice" }));
+  const voiceOptions: VoiceOption[] = (["zyra", "david", "mine"] as VoiceId[]).map((v) => ({ id: v, label: v === "mine" ? "Revon's voice" : `${VOICE_NAMES[v]}'s voice`, sub: !hasVoice(vStatus, v) ? "Not connected right now" : v === "zyra" ? "Default" : v === "david" ? "Male" : "Cloned voice" }));
   const [voiceList, setVoiceList] = useState<SpeechSynthesisVoice[]>([]);
   useEffect(() => {
     if (typeof window === "undefined" || !("speechSynthesis" in window)) return;
@@ -2442,7 +2450,7 @@ export default function NexusAI({ page, setPage, onThemeChange }: NexusAIProps) 
                 <button onClick={() => setInput("")} aria-label="Clear input" style={{ background: "none", border: "none", cursor: "pointer", color: "rgba(140,160,220,0.4)", fontSize: 17.6, paddingBottom: 4, flexShrink: 0 }}>×</button>
               )}
 
-              {ttsSupported && voiceOptions.length > 0 && <VoicePicker options={voiceOptions} value={siteWho || voiceSel} onChange={pickVoice} />}
+              {(ttsSupported || vStatus) && <VoicePicker options={voiceOptions} value={voiceSel} onChange={pickVoice} />}
 
               {/* Voice response toggle — speaker icon */}
               {ttsSupported && (
