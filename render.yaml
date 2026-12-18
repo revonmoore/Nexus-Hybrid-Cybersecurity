@@ -1,0 +1,27 @@
+# Render blueprint for the voice server (no database needed).
+# In Render: New > Blueprint > pick this repository. Then fill in the keys marked sync:false on the service's Environment tab.
+services:
+  - type: web
+    name: nexus-voice-server
+    runtime: node
+    plan: free
+    buildCommand: npm ci --omit=dev --ignore-scripts
+    startCommand: node server/voice-only.cjs
+    healthCheckPath: /health
+    envVars:
+      - key: ALLOWED_ORIGINS
+        value: https://revonmoore.github.io
+      - key: CARTESIA_API_KEY
+        sync: false
+      - key: CARTESIA_VOICE_ID
+        sync: false
+      - key: CARTESIA_VOICE_ZYRA
+        sync: false
+      - key: CARTESIA_VOICE_DAVID
+        sync: false
+      - key: ELEVENLABS_API_KEY
+        sync: false
+      - key: ELEVENLABS_VOICE_ID
+        sync: false
+      - key: ELEVENLABS_SPEED
+        value: "0.90"

@@ -9,6 +9,7 @@
     "preview": "vite preview",
     "format": "oxfmt",
     "server": "node server/index.cjs",
+    "voice-server": "node server/voice-only.cjs",
     "check": "tsc --noEmit",
     "verify": "node scripts/verify-static.cjs && tsc --noEmit",
     "collector": "node server/icmp-collector.cjs",

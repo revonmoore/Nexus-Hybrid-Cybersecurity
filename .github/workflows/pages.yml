@@ -25,6 +25,7 @@ jobs:
       - run: npm run build
         env:
           VITE_BASE: /Nexus-Hybrid-Cybersecurity/
+          VITE_API_BASE: ${{ vars.VITE_API_BASE }}   # the hosted voice server (set under Settings > Secrets and variables > Actions > Variables)
       - name: Make unknown paths load the app
         run: cp dist/index.html dist/404.html
       - uses: actions/upload-pages-artifact@v3

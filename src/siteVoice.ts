@@ -1,3 +1,4 @@
+import { API_BASE } from "./apiBase";
 /* The site voices (Zyra, David and Revon), shared by the chat box. The audio comes from the site's own server
    (/api/tts), which holds the keys and a monthly allowance; the browser never sees a voice ID. */
 
@@ -11,7 +12,7 @@ export const forSpeech = (t: string) => t.replace(/\bRevon(?=\b|'s)/gi, "Rayvon"
 
 export async function loadVoiceStatus(): Promise<VoiceStatus | null> {
   try {
-    const r = await fetch("/api/tts/status", { credentials: "same-origin" });
+    const r = await fetch(API_BASE + "/api/tts/status", { credentials: "same-origin" });
     if (!r.ok) return null;
     const j = await r.json();
     if (!j || (!j.enabled && !j.mine)) return null;
@@ -48,7 +49,7 @@ export const siteVoice = {
     const t = text.length > 400 ? (text.slice(0, 400).replace(/[^.!?]*$/, "").trim() || text.slice(0, 400)) : text;   // the server speaks at most 400 characters
     ctl = new AbortController();
     try {
-      const r = await fetch("/api/tts/speak", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text: t, who: who === "mine" ? "me" : who }), signal: ctl.signal });
+      const r = await fetch(API_BASE + "/api/tts/speak", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text: t, who: who === "mine" ? "me" : who }), signal: ctl.signal });
       if (my !== token) return;
       if (!r.ok) throw new Error(String(r.status));
       const blob = await r.blob();

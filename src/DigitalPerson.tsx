@@ -1,3 +1,4 @@
+import { API_BASE } from "./apiBase";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { asset } from "./base";
 
@@ -227,7 +228,7 @@ export default function DigitalPersonPage({ ask }: { ask: (q: string) => Promise
 
   useEffect(() => {
     let off = false;
-    fetch("/api/tts/status", { credentials: "same-origin" }).then((r) => (r.ok ? r.json() : null)).then((j) => { if (!off && j && (j.enabled || j.mine)) setCv({ enabled: !!j.enabled, david: !!j.david, zyra: !!j.zyra, remaining: Number(j.remaining) || 0, mine: !!j.mine, mineLeft: Number(j.mineRemaining) || 0 }); }).catch(() => { /* browser voices only */ });
+    fetch(API_BASE + "/api/tts/status", { credentials: "same-origin" }).then((r) => (r.ok ? r.json() : null)).then((j) => { if (!off && j && (j.enabled || j.mine)) setCv({ enabled: !!j.enabled, david: !!j.david, zyra: !!j.zyra, remaining: Number(j.remaining) || 0, mine: !!j.mine, mineLeft: Number(j.mineRemaining) || 0 }); }).catch(() => { /* browser voices only */ });
     return () => { off = true; };
   }, []);
   useEffect(() => { try { setVoiceUri(localStorage.getItem(voiceKey) || ""); } catch { setVoiceUri(""); } }, [voiceKey]);
@@ -270,7 +271,7 @@ export default function DigitalPersonPage({ ask }: { ask: (q: string) => Promise
     text = forSpeech(text);
     const spoken = text.length > 400 ? (text.slice(0, 400).replace(/[^.!?]*$/, "").trim() || text.slice(0, 400)) : text;   // the server speaks at most 400 characters
     setSpeaking(true); setVoiceNote("");
-    fetch("/api/tts/speak", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text: spoken, who: serverWho }) })
+    fetch(API_BASE + "/api/tts/speak", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text: spoken, who: serverWho }) })
       .then(async (r) => {
         const left = Number(r.headers.get("X-Voice-Remaining")); if (Number.isFinite(left) && r.headers.has("X-Voice-Remaining")) setCv((c) => (serverWho === "me" ? { ...c, mineLeft: left } : { ...c, remaining: left }));
         if (!r.ok) { const j = await r.json().catch(() => ({})); throw new Error(j.error || "error"); }
